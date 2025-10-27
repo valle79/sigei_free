@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react';
+import { Eye, Edit3, Trash2, RotateCcw } from 'lucide-react';
 import { institutionService } from '../service/Institution.service';
 import CreateInstitutionModal from '../components/CreateInstitutionModal';
 import EditInstitutionModal from '../components/EditInstitutionModal';
+import { 
+  showDeleteConfirm, 
+  showRestoreConfirm, 
+  showSuccessAlert, 
+  showErrorAlert 
+} from '../../../shared/utils/sweetAlert';
 import type { 
   InstitutionWithUsersAndClassroomsResponse
 } from '../models/Institution.interface';
@@ -56,24 +63,36 @@ export function InstitutionPage() {
       .includes(searchTerm.toLowerCase())
   );
 
-  const handleDelete = async (institutionId: string) => {
-    if (window.confirm('¿Estás seguro de que quieres eliminar esta institución?')) {
+  const handleDelete = async (institutionId: string, institutionName: string) => {
+    const result = await showDeleteConfirm(institutionName);
+    
+    if (result.isConfirmed) {
       try {
         await institutionService.deleteInstitution(institutionId);
+        await showSuccessAlert('¡Eliminado!', 'La institución ha sido eliminada correctamente');
         loadInstitutions();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Error al eliminar institución');
+        await showErrorAlert(
+          'Error al eliminar',
+          err instanceof Error ? err.message : 'No se pudo eliminar la institución'
+        );
       }
     }
   };
 
-  const handleRestore = async (institutionId: string) => {
-    if (window.confirm('¿Estás seguro de que quieres restaurar esta institución?')) {
+  const handleRestore = async (institutionId: string, institutionName: string) => {
+    const result = await showRestoreConfirm(institutionName);
+    
+    if (result.isConfirmed) {
       try {
         await institutionService.restoreInstitution(institutionId);
+        await showSuccessAlert('¡Restaurado!', 'La institución ha sido restaurada correctamente');
         loadInstitutions();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Error al restaurar institución');
+        await showErrorAlert(
+          'Error al restaurar',
+          err instanceof Error ? err.message : 'No se pudo restaurar la institución'
+        );
       }
     }
   };
@@ -300,31 +319,53 @@ export function InstitutionPage() {
                           <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => handleViewDetails(institution)}
-                              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs font-medium transition duration-200"
+                              className="inline-flex items-center px-2 py-1 border border-blue-300 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors duration-200"
+                              title="Ver detalles"
                             >
-                              Ver
+                              <Eye className="h-4 w-4 mr-1" />
+                              
                             </button>
-                            {!isDeleted && (
+                            {!isDeleted ? (
                               <button
                                 onClick={() => handleEdit(institution)}
-                                className="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1 rounded text-xs font-medium transition duration-200"
+                                className="inline-flex items-center px-2 py-1 border border-indigo-300 rounded-md text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors duration-200"
+                                title="Editar institución"
                               >
-                                Editar
+                                <Edit3 className="h-4 w-4 mr-1" />
+                                
                               </button>
-                            )}
-                            {isDeleted ? (
-                              <button
-                                onClick={() => handleRestore(institution.institutionId)}
-                                className="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs font-medium transition duration-200"
+                            ) : (
+                              <div
+                                className="inline-flex items-center px-2 py-1 border border-gray-300 rounded-md text-xs font-medium text-gray-500 bg-gray-100 cursor-not-allowed"
+                                title="Institución eliminada - No editable"
                               >
-                                Restaurar
+                                <Edit3 className="h-4 w-4 mr-1 opacity-50" />
+                                
+                              </div>
+                            )}
+                            {!isDeleted ? (
+                              <button
+                                onClick={() => handleDelete(
+                                  institution.institutionId,
+                                  institution.institutionInformation.institutionName
+                                )}
+                                className="inline-flex items-center px-2 py-1 border border-red-300 rounded-md text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors duration-200"
+                                title="Eliminar institución"
+                              >
+                                <Trash2 className="h-4 w-4 mr-1" />
+                                
                               </button>
                             ) : (
                               <button
-                                onClick={() => handleDelete(institution.institutionId)}
-                                className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs font-medium transition duration-200"
+                                onClick={() => handleRestore(
+                                  institution.institutionId,
+                                  institution.institutionInformation.institutionName
+                                )}
+                                className="inline-flex items-center px-2 py-1 border border-green-300 rounded-md text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 transition-colors duration-200"
+                                title="Restaurar institución"
                               >
-                                Eliminar
+                                <RotateCcw className="h-4 w-4 mr-1" />
+                                
                               </button>
                             )}
                           </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { institutionService } from '../service/Institution.service';
+import { showSuccessAlert, showErrorAlert, showLoadingAlert, closeAlert, showConfirmDialog } from '../../../shared/utils/sweetAlert';
 import { type InstitutionCreateWithUsersRequest } from '../models/Institution.interface';
 import { type CreateInstitutionModalProps } from '../models/CreateInstitutionModalProps';
 import { type InstitutionFormData as FormData } from '../models/InstitutionFormData';
@@ -101,9 +102,18 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
 
   const validateLogoUrl = (url: string): string | null => {
     if (!url) return 'La URL del logo es requerida';
-    const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/;
-    if (!urlPattern.test(url)) return 'URL inválida';
-    return null;
+    // Validación flexible que acepta cualquier tipo de URL válida sin límite de tamaño
+    try {
+      new URL(url);
+      return null;
+    } catch {
+      // Si no es una URL completa, verificar si al menos tiene un formato de URL básico
+      const basicUrlPattern = /^(https?:\/\/|www\.|[a-zA-Z0-9])/;
+      if (!basicUrlPattern.test(url)) {
+        return 'URL inválida. Debe comenzar con http://, https:// o www.';
+      }
+      return null;
+    }
   };
 
   const validateDepartment = (dept: string): string | null => {
@@ -165,6 +175,86 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
 
   const validateAtLeastOneContact = (): boolean => {
     return formData.contactMethods.some(cm => cm.type && cm.value);
+  };
+
+  // Validaciones de horarios
+  const validateScheduleTime = (type: string, entryTime: string, exitTime: string): string | null => {
+    if (!entryTime || !exitTime) return 'Debe ingresar ambas horas';
+
+    // Convertir horas a minutos para comparación más fácil
+    const [entryHour, entryMinute] = entryTime.split(':').map(Number);
+    const [exitHour, exitMinute] = exitTime.split(':').map(Number);
+    const entryMinutes = entryHour * 60 + entryMinute;
+    const exitMinutes = exitHour * 60 + exitMinute;
+
+    // Validar que la hora de entrada sea antes que la de salida
+    if (entryMinutes >= exitMinutes) {
+      return 'La hora de entrada debe ser antes que la de salida';
+    }
+
+    // Validaciones específicas por turno
+    if (type === 'MAÑANA') {
+      // Turno mañana: 7:00 AM (07:00) hasta 1:00 PM (13:00)
+      const minMorning = 7 * 60; // 7:00 AM
+      const maxMorning = 13 * 60; // 1:00 PM
+
+      if (entryMinutes < minMorning) {
+        return 'El turno mañana debe iniciar desde las 07:00';
+      }
+      if (exitMinutes > maxMorning) {
+        return 'El turno mañana debe terminar hasta las 13:00';
+      }
+      if (entryMinutes >= maxMorning) {
+        return 'La hora de entrada debe ser antes de las 13:00';
+      }
+    } else if (type === 'TARDE') {
+      // Turno tarde: 1:00 PM (13:00) hasta 6:00 PM (18:00)
+      const minAfternoon = 13 * 60; // 1:00 PM
+      const maxAfternoon = 18 * 60; // 6:00 PM
+
+      if (entryMinutes < minAfternoon) {
+        return 'El turno tarde debe iniciar desde las 13:00';
+      }
+      if (exitMinutes > maxAfternoon) {
+        return 'El turno tarde debe terminar hasta las 18:00';
+      }
+      if (entryMinutes >= maxAfternoon) {
+        return 'La hora de entrada debe ser antes de las 18:00';
+      }
+    }
+
+    return null;
+  };
+
+  const validateSchedules = (): { valid: boolean; error: string | null } => {
+    const validSchedules = formData.schedules.filter(s => s.type && s.entryTime && s.exitTime);
+    
+    if (validSchedules.length === 0) {
+      return { valid: false, error: 'Debe agregar al menos un horario' };
+    }
+
+    // Verificar que no haya más de 2 horarios
+    if (validSchedules.length > 2) {
+      return { valid: false, error: 'Solo se permiten máximo 2 turnos (Mañana y Tarde)' };
+    }
+
+    // Verificar que no haya turnos duplicados
+    const types = validSchedules.map(s => s.type);
+    const hasDuplicates = types.some((type, index) => types.indexOf(type) !== index);
+    
+    if (hasDuplicates) {
+      return { valid: false, error: 'No puede haber turnos duplicados. Solo un turno Mañana y/o un turno Tarde' };
+    }
+
+    // Validar cada horario individualmente
+    for (const schedule of validSchedules) {
+      const timeError = validateScheduleTime(schedule.type, schedule.entryTime, schedule.exitTime);
+      if (timeError) {
+        return { valid: false, error: `Turno ${schedule.type}: ${timeError}` };
+      }
+    }
+
+    return { valid: true, error: null };
   };
 
   // Función para obtener clases de error
@@ -291,7 +381,13 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
                  !cm.type || (!validateContactMethodType(cm.type) && !validateContactMethodValue(cm.type, cm.value))
                );
       case 3:
-        return !!(formData.gradingType && formData.classroomType);
+        // Validar campos básicos
+        const hasBasicFields = !!(formData.gradingType && formData.classroomType);
+        if (!hasBasicFields) return false;
+        
+        // Validar horarios
+        const scheduleValidation = validateSchedules();
+        return scheduleValidation.valid;
       case 4:
         return !!(formData.director.firstName &&
                  formData.director.lastName &&
@@ -365,11 +461,23 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
       setCurrentStep(5);
       return;
     }
+
+    // Mostrar confirmación antes de crear
+    const result = await showConfirmDialog(
+      '¿Crear nueva institución?',
+      `Se creará la institución "${formData.institutionInformation.institutionName}" con todos los datos proporcionados.`
+    );
+
+    if (!result.isConfirmed) {
+      return; // Si el usuario cancela, no hacer nada
+    }
     
     setLoading(true);
     setError(null);
 
     try {
+      showLoadingAlert('Creando institución...');
+      
       // Mapear el formData al formato esperado por el backend
       const requestData: InstitutionCreateWithUsersRequest = {
         institutionInformation: formData.institutionInformation,
@@ -394,10 +502,22 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
       };
 
       await institutionService.createInstitutionWithUsers(requestData);
+      
+      closeAlert();
+      await showSuccessAlert(
+        '¡Institución creada!', 
+        `La institución "${formData.institutionInformation.institutionName}" ha sido creada exitosamente`
+      );
+      
       onSuccess();
       onClose();
       resetForm();
     } catch (err) {
+      closeAlert();
+      await showErrorAlert(
+        'Error al crear institución',
+        err instanceof Error ? err.message : 'No se pudo crear la institución'
+      );
       setError(err instanceof Error ? err.message : 'Error al crear la institución');
     } finally {
       setLoading(false);
@@ -612,10 +732,7 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
                   >
                     <option value="">Seleccionar</option>
                     <option value="INICIAL">Inicial</option>
-                    <option value="PRIMARIA">Primaria</option>
-                    <option value="SECUNDARIA">Secundaria</option>
                     <option value="INICIAL_PRIMARIA">Inicial - Primaria</option>
-                    <option value="PRIMARIA_SECUNDARIA">Primaria - Secundaria</option>
                     <option value="INICIAL_PRIMARIA_SECUNDARIA">Inicial - Primaria - Secundaria</option>
                   </select>
                   {touched['institutionLevel'] && validateInstitutionLevel(formData.institutionInformation.institutionLevel) && (
@@ -959,66 +1076,103 @@ const CreateInstitutionModal: React.FC<CreateInstitutionModalProps> = ({
               </div>
 
               <h4 className="text-md font-semibold text-gray-800 mt-6">Horarios</h4>
+              <p className="text-sm text-gray-600 mb-3">
+                <strong>Turno Mañana:</strong> De 07:00 a 13:00 | <strong>Turno Tarde:</strong> De 13:00 a 18:00
+                <br />
+                Máximo 2 turnos diferentes (uno de mañana y/o uno de tarde)
+              </p>
               
-              {formData.schedules.map((schedule, index) => (
-                <div key={index} className="border p-4 rounded-md bg-gray-50">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-sm font-medium text-gray-700">Horario {index + 1}</span>
-                    {formData.schedules.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeArrayItem('schedules', index)}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        Eliminar
-                      </button>
+              {formData.schedules.map((schedule, index) => {
+                const scheduleError = schedule.type && schedule.entryTime && schedule.exitTime 
+                  ? validateScheduleTime(schedule.type, schedule.entryTime, schedule.exitTime)
+                  : null;
+                
+                return (
+                  <div key={index} className="border p-4 rounded-md bg-gray-50">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-sm font-medium text-gray-700">Horario {index + 1}</span>
+                      {formData.schedules.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeArrayItem('schedules', index)}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+                        <select
+                          className={`w-full p-2 border rounded-md focus:ring-blue-500 focus:border-blue-500 ${
+                            scheduleError ? 'border-red-500' : 'border-gray-300'
+                          }`}
+                          value={schedule.type}
+                          onChange={(e) => handleArrayChange('schedules', index, 'type', e.target.value)}
+                        >
+                          <option value="">Seleccionar</option>
+                          <option value="MAÑANA">Mañana</option>
+                          <option value="TARDE">Tarde</option>
+                        </select>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Hora de Entrada</label>
+                        <input
+                          type="time"
+                          className={`w-full p-2 border rounded-md focus:ring-blue-500 focus:border-blue-500 ${
+                            scheduleError ? 'border-red-500' : 'border-gray-300'
+                          }`}
+                          value={schedule.entryTime}
+                          onChange={(e) => handleArrayChange('schedules', index, 'entryTime', e.target.value)}
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Hora de Salida</label>
+                        <input
+                          type="time"
+                          className={`w-full p-2 border rounded-md focus:ring-blue-500 focus:border-blue-500 ${
+                            scheduleError ? 'border-red-500' : 'border-gray-300'
+                          }`}
+                          value={schedule.exitTime}
+                          onChange={(e) => handleArrayChange('schedules', index, 'exitTime', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    
+                    {scheduleError && (
+                      <p className="text-red-500 text-xs mt-2">
+                        {scheduleError}
+                      </p>
                     )}
                   </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
-                      <select
-                        className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-                        value={schedule.type}
-                        onChange={(e) => handleArrayChange('schedules', index, 'type', e.target.value)}
-                      >
-                        <option value="">Seleccionar</option>
-                        <option value="MAÑANA">Mañana</option>
-                        <option value="TARDE">Tarde</option>
-                      </select>
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Hora de Entrada</label>
-                      <input
-                        type="time"
-                        className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-                        value={schedule.entryTime}
-                        onChange={(e) => handleArrayChange('schedules', index, 'entryTime', e.target.value)}
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Hora de Salida</label>
-                      <input
-                        type="time"
-                        className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-                        value={schedule.exitTime}
-                        onChange={(e) => handleArrayChange('schedules', index, 'exitTime', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               
               <button
                 type="button"
                 onClick={() => addArrayItem('schedules')}
-                className="w-full py-2 px-4 border border-dashed border-gray-300 rounded-md text-sm text-gray-600 hover:border-gray-400 hover:text-gray-800"
+                disabled={formData.schedules.length >= 2}
+                className={`w-full py-2 px-4 border border-dashed rounded-md text-sm ${
+                  formData.schedules.length >= 2
+                    ? 'border-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'border-gray-300 text-gray-600 hover:border-gray-400 hover:text-gray-800'
+                }`}
               >
-                + Agregar Horario
+                + Agregar Horario {formData.schedules.length >= 2 && '(Máximo 2)'}
               </button>
+              
+              {(() => {
+                const validation = validateSchedules();
+                return !validation.valid && validation.error ? (
+                  <p className="text-red-500 text-sm mt-2 font-medium">
+                    {validation.error}
+                  </p>
+                ) : null;
+              })()}
 
               <h4 className="text-md font-semibold text-gray-800 mt-6">Aulas Iniciales</h4>
               
