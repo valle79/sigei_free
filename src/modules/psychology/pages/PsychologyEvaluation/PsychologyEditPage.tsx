@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
+  showSuccessAlert,
+  showErrorAlert,
+  showConfirmDialog as showConfirm,
+} from "../../../../shared/utils/sweetAlert";
+import {
   User,
   Brain,
   MessageSquare,
@@ -65,6 +70,8 @@ export function PsychologyEditPage() {
   const [currentStep, setCurrentStep] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isDirty, setIsDirty] = useState(false);
 
   // Estados para las listas del backend
   const [students, setStudents] = useState<Student[]>([]);
@@ -199,6 +206,84 @@ export function PsychologyEditPage() {
     loadReferenceData();
   }, []);
 
+  // Funciones de validación
+  const validateField = (
+    field: keyof CreatePsychologicalEvaluationDto,
+    value: string | number | boolean | undefined
+  ): string | null => {
+    switch (field) {
+      case "studentId":
+        if (!value || value === "") return "Selecciona un estudiante";
+        break;
+      case "classroomId":
+        if (!value || value === "") return "Selecciona un aula";
+        break;
+      case "institutionId":
+        if (!value || value === "") return "Selecciona una institución";
+        break;
+      case "evaluationDate":
+        if (!value || value === "") return "Selecciona una fecha";
+        break;
+      case "academicYear":
+        if (!value || value === "") return "Ingresa el año académico";
+        if (typeof value === "number" && (value < 2020 || value > 2030))
+          return "El año debe estar entre 2020 y 2030";
+        break;
+      case "evaluationType":
+        if (!value || value === "") return "Selecciona un tipo de evaluación";
+        break;
+      case "evaluationReason":
+        if (!value || value === "") return "Describe el motivo de la evaluación";
+        if (typeof value === "string" && value.length < 10)
+          return "El motivo debe tener al menos 10 caracteres";
+        break;
+      case "emotionalDevelopment":
+      case "socialDevelopment":
+      case "cognitiveDevelopment":
+      case "motorDevelopment":
+        if (!value || value === "") return "Selecciona un nivel de desarrollo";
+        break;
+      case "observations":
+        if (!value || value === "") return "Ingresa las observaciones";
+        if (typeof value === "string" && value.length < 20)
+          return "Las observaciones deben tener al menos 20 caracteres";
+        break;
+      case "recommendations":
+        if (value && typeof value === "string" && value.length > 0 && value.length < 10)
+          return "Las recomendaciones deben tener al menos 10 caracteres";
+        break;
+      case "followUpFrequency":
+        if (formData.requiresFollowUp && (!value || value === ""))
+          return "Especifica la frecuencia de seguimiento";
+        break;
+      case "evaluatedBy":
+        if (!value || value === "") return "Selecciona un evaluador";
+        break;
+    }
+    return null;
+  };
+
+  const validateCurrentStep = (): boolean => {
+    const step = steps[currentStep];
+    const errors: Record<string, string> = {};
+    let hasErrors = false;
+
+    step.fields.forEach((field) => {
+      const value = formData[field as keyof CreatePsychologicalEvaluationDto];
+      const error = validateField(
+        field as keyof CreatePsychologicalEvaluationDto,
+        value
+      );
+      if (error) {
+        errors[field] = error;
+        hasErrors = true;
+      }
+    });
+
+    setFieldErrors(errors);
+    return !hasErrors;
+  };
+
   const handleInputChange = (
     field: keyof CreatePsychologicalEvaluationDto,
     value: string | number | boolean | undefined
@@ -206,6 +291,14 @@ export function PsychologyEditPage() {
     setFormData((prev) => ({
       ...prev,
       [field]: value,
+    }));
+    setIsDirty(true);
+
+    // Validar campo en tiempo real
+    const error = validateField(field, value);
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: error || "",
     }));
   };
 
@@ -233,14 +326,20 @@ export function PsychologyEditPage() {
     return true;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (currentStep < steps.length - 1) {
-      if (canProceedToNext()) {
+      if (validateCurrentStep()) {
         setValidationMessage(null);
         setCurrentStep(currentStep + 1);
       } else {
-        setValidationMessage("Por favor, completa todos los campos requeridos antes de continuar.");
-        setTimeout(() => setValidationMessage(null), 3000);
+        showErrorAlert(
+          "Campos incompletos",
+          "Por favor, completa todos los campos requeridos antes de continuar al siguiente paso."
+        );
+        setValidationMessage(
+          "Por favor, corrige los errores antes de continuar."
+        );
+        setTimeout(() => setValidationMessage(null), 5000);
       }
     }
   };
@@ -259,21 +358,71 @@ export function PsychologyEditPage() {
 
   const handleSubmit = async () => {
     if (!evaluation?.id) return;
-    
+
+    // Validar todos los pasos antes de enviar
+    let allValid = true;
+    const allErrors: Record<string, string> = {};
+
+    steps.forEach((step) => {
+      step.fields.forEach((field) => {
+        const value = formData[field as keyof CreatePsychologicalEvaluationDto];
+        const error = validateField(
+          field as keyof CreatePsychologicalEvaluationDto,
+          value
+        );
+        if (error) {
+          allErrors[field] = error;
+          allValid = false;
+        }
+      });
+    });
+
+    if (!allValid) {
+      setFieldErrors(allErrors);
+      showErrorAlert(
+        "Formulario incompleto",
+        "Por favor, corrige todos los errores antes de guardar la evaluación."
+      );
+      setValidationMessage(
+        "Por favor, corrige todos los errores antes de guardar."
+      );
+      setTimeout(() => setValidationMessage(null), 5000);
+      return;
+    }
+
     try {
       setIsLoading(true);
       await psychologyService.updateEvaluation(evaluation.id, formData);
+      showSuccessAlert(
+        "Evaluación actualizada",
+        "La evaluación psicológica ha sido actualizada correctamente."
+      );
+      setIsDirty(false);
       navigate("/psicologia");
     } catch (error) {
       console.error("Error updating evaluation:", error);
-      setError("Error al actualizar la evaluación");
+      showErrorAlert(
+        "Error al actualizar",
+        "No se pudo actualizar la evaluación. Por favor, inténtalo de nuevo."
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleBack = () => {
-    navigate("/psicologia");
+  const handleBack = async () => {
+    if (isDirty) {
+      const result = await showConfirm(
+        "¿Salir sin guardar?",
+        "Tienes cambios sin guardar. Si sales ahora, se perderán todas las modificaciones."
+      );
+
+      if (result.isConfirmed) {
+        navigate("/psicologia");
+      }
+    } else {
+      navigate("/psicologia");
+    }
   };
 
   // Función para formatear fecha en español
@@ -324,8 +473,8 @@ export function PsychologyEditPage() {
 
   if (loadingData) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-sm border p-8 text-center">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-lg p-8 text-center">
           <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-blue-600" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">Cargando evaluación</h3>
           <p className="text-gray-600">Obteniendo datos para edición...</p>
@@ -336,8 +485,8 @@ export function PsychologyEditPage() {
 
   if (error || !evaluation) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-sm border p-8 text-center max-w-md">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-lg p-8 text-center max-w-md">
           <AlertCircle className="w-12 h-12 mx-auto mb-4 text-red-500" />
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Error</h2>
           <p className="text-gray-600 mb-6">{error || 'Evaluación no encontrada'}</p>
@@ -355,7 +504,7 @@ export function PsychologyEditPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+      <div className="bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
@@ -386,7 +535,7 @@ export function PsychologyEditPage() {
         <div className="flex gap-8">
           {/* Sidebar de navegación */}
           <div className="w-64 flex-shrink-0">
-            <div className="bg-white rounded-lg shadow-sm border p-6">
+            <div className="bg-white rounded-lg p-6">
               <h3 className="text-lg font-medium text-gray-900 mb-6">
                 Progreso del Formulario
               </h3>
@@ -398,12 +547,12 @@ export function PsychologyEditPage() {
                       disabled={!canAccessStep(index)}
                       className={`w-full flex items-center space-x-3 p-3 rounded-lg transition-all ${
                         currentStep === index
-                          ? "bg-blue-50 border-2 border-blue-200 text-blue-700"
+                          ? "bg-blue-50 text-blue-700"
                           : isStepComplete(index)
-                          ? "bg-green-50 border-2 border-green-200 text-green-700 hover:bg-green-100"
+                          ? "bg-green-50 text-green-700 hover:bg-green-100"
                           : canAccessStep(index)
-                          ? "bg-gray-50 border-2 border-gray-200 text-gray-600 hover:bg-gray-100"
-                          : "bg-gray-100 border-2 border-gray-200 text-gray-400 cursor-not-allowed"
+                          ? "bg-gray-50 text-gray-600 hover:bg-gray-100"
+                          : "bg-gray-100 text-gray-400 cursor-not-allowed"
                       }`}
                     >
                       <div
@@ -470,8 +619,8 @@ export function PsychologyEditPage() {
             <div className="flex gap-6">
               {/* Formulario */}
               <div className={`${showPreview ? "w-1/2" : "w-full"} transition-all duration-300`}>
-                <div className="bg-white rounded-lg shadow-sm border">
-                  <div className="p-6 border-b">
+                <div className="bg-white rounded-lg">
+                  <div className="p-6">
                     <div className="flex items-center space-x-3">
                       {steps[currentStep].icon}
                       <h2 className="text-xl font-semibold text-gray-900">
@@ -483,7 +632,7 @@ export function PsychologyEditPage() {
                   <div className="p-6">
                     {/* Mensaje de validación */}
                     {validationMessage && (
-                      <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                      <div className="mb-6 p-4 bg-amber-50 rounded-lg">
                         <div className="flex items-center">
                           <AlertCircle className="w-5 h-5 text-amber-600 mr-2" />
                           <p className="text-amber-800 text-sm font-medium">{validationMessage}</p>
@@ -502,7 +651,13 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.studentId}
                               onChange={(e) => handleInputChange("studentId", e.target.value)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                                fieldErrors.studentId
+                                  ? "border-red-300 bg-red-50 focus:border-red-500 focus:ring-red-200"
+                                  : formData.studentId
+                                  ? "border-green-300 bg-green-50 focus:border-green-500 focus:ring-green-200"
+                                  : "bg-gray-50 focus:bg-white focus:ring-blue-200"
+                              }`}
                               required
                             >
                               <option value="">Seleccionar estudiante</option>
@@ -521,7 +676,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.classroomId}
                               onChange={(e) => handleInputChange("classroomId", e.target.value)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar aula</option>
@@ -540,7 +695,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.institutionId}
                               onChange={(e) => handleInputChange("institutionId", e.target.value)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar institución</option>
@@ -560,7 +715,7 @@ export function PsychologyEditPage() {
                               type="date"
                               value={formData.evaluationDate}
                               onChange={(e) => handleInputChange("evaluationDate", e.target.value)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             />
                           </div>
@@ -573,7 +728,7 @@ export function PsychologyEditPage() {
                               type="number"
                               value={formData.academicYear}
                               onChange={(e) => handleInputChange("academicYear", parseInt(e.target.value))}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               min="2020"
                               max="2030"
                               required
@@ -587,7 +742,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.evaluationType}
                               onChange={(e) => handleInputChange("evaluationType", e.target.value as EvaluationType)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               {EVALUATION_TYPE_OPTIONS.map((option) => (
@@ -607,10 +762,28 @@ export function PsychologyEditPage() {
                             value={formData.evaluationReason}
                             onChange={(e) => handleInputChange("evaluationReason", e.target.value)}
                             rows={4}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            className={`w-full px-3 py-2 rounded-lg focus:ring-2 focus:ring-blue-500 ${
+                              fieldErrors.evaluationReason
+                                ? "border border-red-300 bg-red-50"
+                                : (formData.evaluationReason?.length || 0) >= 10
+                                ? "border border-green-300 bg-green-50"
+                                : "bg-gray-50 focus:bg-white"
+                            }`}
                             placeholder="Describe el motivo de la evaluación..."
                             required
                           />
+                          <div className="flex justify-between items-center mt-1">
+                            <span className="text-xs text-gray-500">
+                              Mínimo 10 caracteres
+                            </span>
+                            <span className={`text-xs ${
+                              (formData.evaluationReason?.length || 0) >= 10 
+                                ? "text-green-600" 
+                                : "text-gray-400"
+                            }`}>
+                              {formData.evaluationReason?.length || 0}/500
+                            </span>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -626,7 +799,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.emotionalDevelopment || ""}
                               onChange={(e) => handleInputChange("emotionalDevelopment", e.target.value as DevelopmentLevel)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar nivel</option>
@@ -645,7 +818,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.socialDevelopment || ""}
                               onChange={(e) => handleInputChange("socialDevelopment", e.target.value as DevelopmentLevel)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar nivel</option>
@@ -664,7 +837,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.cognitiveDevelopment || ""}
                               onChange={(e) => handleInputChange("cognitiveDevelopment", e.target.value as DevelopmentLevel)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar nivel</option>
@@ -683,7 +856,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.motorDevelopment || ""}
                               onChange={(e) => handleInputChange("motorDevelopment", e.target.value as DevelopmentLevel)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar nivel</option>
@@ -696,7 +869,7 @@ export function PsychologyEditPage() {
                           </div>
                         </div>
 
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="bg-blue-50 rounded-lg p-4">
                           <h4 className="font-medium text-blue-900 mb-2">
                             Niveles de Desarrollo
                           </h4>
@@ -721,10 +894,28 @@ export function PsychologyEditPage() {
                             value={formData.observations}
                             onChange={(e) => handleInputChange("observations", e.target.value)}
                             rows={6}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            className={`w-full px-3 py-2 rounded-lg focus:ring-2 focus:ring-blue-500 ${
+                              fieldErrors.observations
+                                ? "border border-red-300 bg-red-50"
+                                : formData.observations.length >= 20
+                                ? "border border-green-300 bg-green-50"
+                                : "bg-gray-50 focus:bg-white"
+                            }`}
                             placeholder="Observaciones detalladas sobre el estudiante..."
                             required
                           />
+                          <div className="flex justify-between items-center mt-1">
+                            <span className="text-xs text-gray-500">
+                              Mínimo 20 caracteres
+                            </span>
+                            <span className={`text-xs ${
+                              formData.observations.length >= 20 
+                                ? "text-green-600" 
+                                : "text-gray-400"
+                            }`}>
+                              {formData.observations.length}/500
+                            </span>
+                          </div>
                         </div>
 
                         <div>
@@ -735,10 +926,28 @@ export function PsychologyEditPage() {
                             value={formData.recommendations}
                             onChange={(e) => handleInputChange("recommendations", e.target.value)}
                             rows={6}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            className={`w-full px-3 py-2 rounded-lg focus:ring-2 focus:ring-blue-500 ${
+                              fieldErrors.recommendations
+                                ? "border border-red-300 bg-red-50"
+                                : (formData.recommendations?.length || 0) >= 10
+                                ? "border border-green-300 bg-green-50"
+                                : "bg-gray-50 focus:bg-white"
+                            }`}
                             placeholder="Recomendaciones para el estudiante, familia y docentes..."
                             required
                           />
+                          <div className="flex justify-between items-center mt-1">
+                            <span className="text-xs text-gray-500">
+                              Mínimo 10 caracteres
+                            </span>
+                            <span className={`text-xs ${
+                              (formData.recommendations?.length || 0) >= 10 
+                                ? "text-green-600" 
+                                : "text-gray-400"
+                            }`}>
+                              {formData.recommendations?.length || 0}/500
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex items-center space-x-3">
@@ -747,7 +956,7 @@ export function PsychologyEditPage() {
                             id="requiresFollowUp"
                             checked={formData.requiresFollowUp}
                             onChange={(e) => handleInputChange("requiresFollowUp", e.target.checked)}
-                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                           />
                           <label htmlFor="requiresFollowUp" className="text-sm font-medium text-gray-700">
                             Requiere seguimiento
@@ -762,7 +971,7 @@ export function PsychologyEditPage() {
                             <select
                               value={formData.followUpFrequency}
                               onChange={(e) => handleInputChange("followUpFrequency", e.target.value)}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                               required
                             >
                               <option value="">Seleccionar frecuencia</option>
@@ -782,7 +991,7 @@ export function PsychologyEditPage() {
                           <select
                             value={formData.evaluatedBy}
                             onChange={(e) => handleInputChange("evaluatedBy", e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
                             required
                           >
                             <option value="">Seleccionar evaluador</option>

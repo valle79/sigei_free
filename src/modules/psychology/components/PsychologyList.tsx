@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import type { PsychologicalEvaluation } from "../models/psychology.model";
 
@@ -27,6 +27,13 @@ export function PsychologyList({
   const navigate = useNavigate();
   const [sortField, setSortField] = useState<SortField>("evaluationDate");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
+  // Resetear página cuando cambien los items
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [items.length]);
 
   const handleView = (id: string) => navigate(`/psicologia/${id}`);
   const handleEdit = (id: string) => navigate(`/psicologia/${id}/editar`);
@@ -41,15 +48,11 @@ export function PsychologyList({
   };
 
   const handleDelete = (id: string) => {
-    if (confirm("¿Desactivar esta evaluación?")) {
-      onDelete?.(id);
-    }
+    onDelete?.(id);
   };
 
   const handleReactivate = (id: string) => {
-    if (confirm("¿Reactivar esta evaluación?")) {
-      onReactivate?.(id);
-    }
+    onReactivate?.(id);
   };
 
   const getStudentName = (item: PsychologicalEvaluation) => {
@@ -144,6 +147,17 @@ export function PsychologyList({
     return 0;
   });
 
+  // Lógica de paginación
+  const totalItems = sortedItems.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedItems = sortedItems.slice(startIndex, endIndex);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
   const SortIcon = ({ field }: { field: SortField }) => {
     if (sortField !== field) {
       return (
@@ -236,11 +250,11 @@ export function PsychologyList({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse">
+      <table className="w-full">
         <thead>
           <tr className="bg-gray-800 text-white">
             <th
-              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors border-r border-gray-600"
+              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors"
               onClick={() => handleSort("studentName")}
             >
               <div className="flex items-center gap-2">
@@ -249,7 +263,7 @@ export function PsychologyList({
               </div>
             </th>
             <th
-              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors border-r border-gray-600"
+              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors"
               onClick={() => handleSort("evaluationType")}
             >
               <div className="flex items-center gap-2">
@@ -258,7 +272,7 @@ export function PsychologyList({
               </div>
             </th>
             <th
-              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors border-r border-gray-600"
+              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors"
               onClick={() => handleSort("evaluationDate")}
             >
               <div className="flex items-center gap-2">
@@ -267,7 +281,7 @@ export function PsychologyList({
               </div>
             </th>
             <th
-              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors border-r border-gray-600"
+              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors"
               onClick={() => handleSort("classroomName")}
             >
               <div className="flex items-center gap-2">
@@ -276,7 +290,7 @@ export function PsychologyList({
               </div>
             </th>
             <th
-              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors border-r border-gray-600"
+              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors"
               onClick={() => handleSort("evaluatedByName")}
             >
               <div className="flex items-center gap-2">
@@ -284,11 +298,11 @@ export function PsychologyList({
                 <SortIcon field="evaluatedByName" />
               </div>
             </th>
-            <th className="px-4 py-3 text-left text-sm font-medium border-r border-gray-600">
+            <th className="px-4 py-3 text-left text-sm font-medium">
               Seguimiento
             </th>
             <th
-              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors border-r border-gray-600"
+              className="px-4 py-3 text-left text-sm font-medium cursor-pointer hover:bg-gray-700 transition-colors"
               onClick={() => handleSort("status")}
             >
               <div className="flex items-center gap-2">
@@ -302,14 +316,14 @@ export function PsychologyList({
           </tr>
         </thead>
         <tbody>
-          {sortedItems.map((item, index) => (
+          {paginatedItems.map((item, index) => (
             <tr
               key={item.id}
-              className={`border-b border-gray-200 hover:bg-blue-50 transition-colors ${
+              className={`hover:bg-blue-50 transition-colors ${
                 index % 2 === 0 ? "bg-white" : "bg-gray-50"
               }`}
             >
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <div className="font-medium text-gray-900">
                   {getStudentName(item)}
                 </div>
@@ -318,7 +332,7 @@ export function PsychologyList({
                 </div>
               </td>
 
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <span
                   className={`px-2 py-1 text-xs font-medium rounded ${
                     item.evaluationType === "INICIAL"
@@ -334,25 +348,25 @@ export function PsychologyList({
                 </span>
               </td>
 
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <div className="text-sm text-gray-900">
                   {formatDate(item.evaluationDate)}
                 </div>
               </td>
 
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <div className="text-sm text-gray-700">
                   {getClassroomName(item)}
                 </div>
               </td>
 
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <div className="text-sm text-gray-700">
                   {getEvaluatorName(item)}
                 </div>
               </td>
 
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <span
                   className={`px-2 py-1 text-xs font-medium rounded ${
                     item.requiresFollowUp
@@ -364,7 +378,7 @@ export function PsychologyList({
                 </span>
               </td>
 
-              <td className="px-4 py-3 border-r border-gray-200">
+              <td className="px-4 py-3">
                 <span
                   className={`px-2 py-1 text-xs font-medium rounded ${
                     item.status === "ACTIVE"
@@ -474,6 +488,129 @@ export function PsychologyList({
           ))}
         </tbody>
       </table>
+
+      {/* Paginación */}
+      {totalItems > 5 && (
+        <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+          <div className="flex-1 flex justify-between sm:hidden">
+            <button
+              onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+              disabled={currentPage === 1}
+              className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Anterior
+            </button>
+            <button
+              onClick={() =>
+                handlePageChange(Math.min(totalPages, currentPage + 1))
+              }
+              disabled={currentPage === totalPages}
+              className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Siguiente
+            </button>
+          </div>
+          <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm text-gray-700">
+                Mostrando <span className="font-medium">{startIndex + 1}</span>{" "}
+                a{" "}
+                <span className="font-medium">
+                  {Math.min(endIndex, totalItems)}
+                </span>{" "}
+                de <span className="font-medium">{totalItems}</span> registros
+              </p>
+            </div>
+            <div>
+              <nav
+                className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
+                aria-label="Paginación"
+              >
+                {/* Botón Anterior */}
+                <button
+                  onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+                  disabled={currentPage === 1}
+                  className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="sr-only">Anterior</span>
+                  <svg
+                    className="h-5 w-5"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+
+                {/* Números de página */}
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (page) => {
+                    // Mostrar solo algunas páginas alrededor de la actual
+                    if (
+                      page === 1 ||
+                      page === totalPages ||
+                      (page >= currentPage - 2 && page <= currentPage + 2)
+                    ) {
+                      return (
+                        <button
+                          key={page}
+                          onClick={() => handlePageChange(page)}
+                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                            page === currentPage
+                              ? "z-10 bg-indigo-50 border-indigo-500 text-indigo-600"
+                              : "bg-white border-gray-300 text-gray-500 hover:bg-gray-50"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      );
+                    } else if (
+                      page === currentPage - 3 ||
+                      page === currentPage + 3
+                    ) {
+                      return (
+                        <span
+                          key={page}
+                          className="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700"
+                        >
+                          ...
+                        </span>
+                      );
+                    }
+                    return null;
+                  }
+                )}
+
+                {/* Botón Siguiente */}
+                <button
+                  onClick={() =>
+                    handlePageChange(Math.min(totalPages, currentPage + 1))
+                  }
+                  disabled={currentPage === totalPages}
+                  className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="sr-only">Siguiente</span>
+                  <svg
+                    className="h-5 w-5"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

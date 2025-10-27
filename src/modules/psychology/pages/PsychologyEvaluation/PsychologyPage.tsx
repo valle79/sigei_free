@@ -6,6 +6,12 @@ import type {
   PsychologicalEvaluation,
   EvaluationType,
 } from "../../models/psychology.model";
+import {
+  showSuccessAlert,
+  showErrorAlert,
+  showDeleteConfirm,
+  showRestoreConfirm,
+} from "../../../../shared/utils/sweetAlert";
 
 type FilterType = "all" | "active" | "inactive";
 
@@ -278,33 +284,47 @@ export function PsychologyPage() {
     ]
   );
 
-  const handleDelete = useCallback(async (id: string) => {
-    try {
-      await psychologyService.deactivateEvaluation(id);
-      // Actualizar solo el item específico en lugar de recargar todo
-      setItems((prevItems) =>
-        prevItems.map((item) =>
-          item.id === id ? { ...item, status: "INACTIVE" as const } : item
-        )
-      );
-    } catch {
-      alert("Error al eliminar la evaluación");
-    }
-  }, []);
+  const handleDelete = useCallback(
+    async (id: string) => {
+      const result = await showDeleteConfirm("evaluación psicológica");
 
-  const handleReactivate = useCallback(async (id: string) => {
-    try {
-      await psychologyService.reactivateEvaluation(id);
-      // Actualizar solo el item específico en lugar de recargar todo
-      setItems((prevItems) =>
-        prevItems.map((item) =>
-          item.id === id ? { ...item, status: "ACTIVE" as const } : item
-        )
-      );
-    } catch {
-      alert("Error al reactivar la evaluación");
-    }
-  }, []);
+      if (result.isConfirmed) {
+        try {
+          await psychologyService.deactivateEvaluation(id);
+          // Recargar la lista completa desde el servidor
+          await fetchEvaluations();
+          showSuccessAlert(
+            "Evaluación desactivada",
+            "La evaluación ha sido desactivada correctamente"
+          );
+        } catch {
+          showErrorAlert("Error", "No se pudo desactivar la evaluación");
+        }
+      }
+    },
+    [fetchEvaluations]
+  );
+
+  const handleReactivate = useCallback(
+    async (id: string) => {
+      const result = await showRestoreConfirm("evaluación psicológica");
+
+      if (result.isConfirmed) {
+        try {
+          await psychologyService.reactivateEvaluation(id);
+          // Recargar la lista completa desde el servidor
+          await fetchEvaluations();
+          showSuccessAlert(
+            "Evaluación reactivada",
+            "La evaluación ha sido reactivada correctamente"
+          );
+        } catch {
+          showErrorAlert("Error", "No se pudo reactivar la evaluación");
+        }
+      }
+    },
+    [fetchEvaluations]
+  );
 
   const getStats = () => {
     const total = items.length;
@@ -321,19 +341,12 @@ export function PsychologyPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white p-8 rounded-xl shadow-sm border">
-          <div className="flex items-center gap-4">
-            <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-            <div>
-              <h3 className="font-semibold text-gray-900">
-                Cargando evaluaciones
-              </h3>
-              <p className="text-gray-600 text-sm">
-                Obteniendo datos del servidor...
-              </p>
-            </div>
-          </div>
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+          <span className="text-gray-600 text-lg">
+            Cargando Evaluaciones Psicologicas...
+          </span>
         </div>
       </div>
     );
@@ -341,8 +354,8 @@ export function PsychologyPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-xl shadow-sm border border-red-200 max-w-md w-full">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white p-8 rounded-xl max-w-md w-full">
           <div className="text-center">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <svg
@@ -376,11 +389,11 @@ export function PsychologyPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-full mx-auto px-6 py-4">
+    <div className="bg-gray-50">
+      <div className="max-w-full mx-auto px-6 py-4 min-h-full">
         {/* Header compacto y profesional */}
         <div className="mb-4">
-          <div className="bg-white rounded-lg shadow-sm border p-4">
+          <div className="bg-white rounded-lg border border-gray-100 p-4">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center">
@@ -429,7 +442,7 @@ export function PsychologyPage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="border-b border-gray-200 mb-4">
+            <div className="mb-4">
               <nav className="flex space-x-8">
                 <Link
                   to="/psicologia"
@@ -448,7 +461,7 @@ export function PsychologyPage() {
 
             {/* Stats compactos */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-blue-600 text-sm font-medium">Total</p>
@@ -474,7 +487,7 @@ export function PsychologyPage() {
                 </div>
               </div>
 
-              <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+              <div className="bg-green-50 border border-green-100 rounded-lg p-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-green-600 text-sm font-medium">
@@ -502,7 +515,7 @@ export function PsychologyPage() {
                 </div>
               </div>
 
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+              <div className="bg-red-50 border border-red-100 rounded-lg p-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-red-600 text-sm font-medium">
@@ -530,7 +543,7 @@ export function PsychologyPage() {
                 </div>
               </div>
 
-              <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
+              <div className="bg-orange-50 border border-orange-100 rounded-lg p-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-orange-600 text-sm font-medium">
@@ -560,7 +573,7 @@ export function PsychologyPage() {
             </div>
 
             {/* Barra de filtros moderna y profesional */}
-            <div className="bg-white border border-gray-200 rounded-xl px-6 py-4 shadow-sm">
+            <div className="bg-white border border-gray-100 rounded-xl px-6 py-4">
               <div className="flex items-center justify-between gap-4">
                 {/* Toggle Activas - Modernizado */}
                 <div className="flex items-center gap-3">
@@ -802,12 +815,18 @@ export function PsychologyPage() {
               </div>
             </div>
 
-            {/* Filtros avanzados */}
-            {showAdvancedFilters && (
-              <div className="bg-white border border-gray-200 rounded-lg px-6 py-5 mt-3 shadow-sm">
+            {/* Filtros avanzados con animación */}
+            <div
+              className={`overflow-hidden transition-all duration-500 ease-in-out ${
+                showAdvancedFilters
+                  ? "max-h-96 opacity-100 mt-3"
+                  : "max-h-0 opacity-0 mt-0"
+              }`}
+            >
+              <div className="bg-white border border-gray-100 rounded-lg px-6 py-5 shadow-sm transform transition-all duration-300">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   {/* Fecha desde */}
-                  <div>
+                  <div className="transform transition-all duration-300 delay-100">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Fecha desde
                     </label>
@@ -815,12 +834,12 @@ export function PsychologyPage() {
                       type="date"
                       value={dateFrom}
                       onChange={(e) => setDateFrom(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                     />
                   </div>
 
                   {/* Fecha hasta */}
-                  <div>
+                  <div className="transform transition-all duration-300 delay-150">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Fecha hasta
                     </label>
@@ -828,19 +847,19 @@ export function PsychologyPage() {
                       type="date"
                       value={dateTo}
                       onChange={(e) => setDateTo(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                     />
                   </div>
 
                   {/* Evaluador */}
-                  <div>
+                  <div className="transform transition-all duration-300 delay-200">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Evaluador
                     </label>
                     <select
                       value={evaluatorFilter}
                       onChange={(e) => setEvaluatorFilter(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200"
                     >
                       <option value="">Todos los evaluadores</option>
                       {getUniqueEvaluators().map((evaluator) => (
@@ -852,7 +871,7 @@ export function PsychologyPage() {
                   </div>
 
                   {/* Tipo de evaluación */}
-                  <div>
+                  <div className="transform transition-all duration-300 delay-250">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Tipo de evaluación
                     </label>
@@ -861,7 +880,7 @@ export function PsychologyPage() {
                       onChange={(e) =>
                         setTypeFilter(e.target.value as EvaluationType | "all")
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200"
                     >
                       <option value="all">Todos los tipos</option>
                       <option value="INICIAL">Inicial</option>
@@ -872,19 +891,19 @@ export function PsychologyPage() {
                   </div>
                 </div>
               </div>
-            )}
+            </div>
           </div>
         </div>
 
         {/* Lista ocupando todo el espacio */}
-        <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
+        <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+          <div className="px-6 py-4 bg-gray-50">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">
                 Resultados ({filteredItems.length})
               </h2>
               {filteredItems.length !== items.length && (
-                <span className="text-sm text-gray-600 bg-white px-2 py-1 rounded border">
+                <span className="text-sm text-gray-600 bg-white px-2 py-1 rounded">
                   Mostrando {filteredItems.length} de {items.length}
                 </span>
               )}

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import Swal from "sweetalert2";
+import { showSuccessAlert, showErrorAlert, showDeleteConfirm, showRestoreConfirm } from "../../../../shared/utils/sweetAlert";
 import { psychologyService } from "../../service/Psychology.service";
 import type { PsychologicalEvaluation } from "../../models/psychology.model";
 
@@ -79,150 +79,39 @@ export function PsychologyDetailPage() {
     });
   };
 
-  // Función para editar evaluación con confirmación
-  const handleEdit = async () => {
-    const result = await Swal.fire({
-      title: '¿Editar evaluación?',
-      text: 'Serás redirigido al formulario de edición',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#4F46E5',
-      cancelButtonColor: '#6B7280',
-      confirmButtonText: 'Sí, editar',
-      cancelButtonText: 'Cancelar',
-      background: '#ffffff',
-      customClass: {
-        popup: 'rounded-lg shadow-xl',
-        title: 'text-gray-900 font-semibold',
-        htmlContainer: 'text-gray-600',
-        confirmButton: 'rounded-lg font-medium px-6 py-3',
-        cancelButton: 'rounded-lg font-medium px-6 py-3'
-      }
-    });
-
-    if (result.isConfirmed) {
-      navigate(`/psicologia/${id}/editar`);
-    }
+  // Función para editar evaluación
+  const handleEdit = () => {
+    navigate(`/psicologia/${id}/editar`);
   };
 
   // Función para desactivar evaluación
   const handleDeactivate = async () => {
-    const result = await Swal.fire({
-      title: '¿Desactivar evaluación?',
-      text: 'Esta acción realizará un eliminado lógico. La evaluación se marcará como inactiva pero no se eliminará permanentemente.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#EF4444',
-      cancelButtonColor: '#6B7280',
-      confirmButtonText: 'Sí, desactivar',
-      cancelButtonText: 'Cancelar',
-      background: '#ffffff',
-      customClass: {
-        popup: 'rounded-lg shadow-xl',
-        title: 'text-gray-900 font-semibold',
-        htmlContainer: 'text-gray-600',
-        confirmButton: 'rounded-lg font-medium px-6 py-3',
-        cancelButton: 'rounded-lg font-medium px-6 py-3'
-      }
-    });
-
+    const result = await showDeleteConfirm("evaluación psicológica");
+    
     if (result.isConfirmed) {
       try {
         await psychologyService.deactivateEvaluation(id!);
-        
-        await Swal.fire({
-          title: '¡Evaluación desactivada!',
-          text: 'La evaluación ha sido desactivada correctamente',
-          icon: 'success',
-          confirmButtonColor: '#10B981',
-          confirmButtonText: 'Entendido',
-          background: '#ffffff',
-          customClass: {
-            popup: 'rounded-lg shadow-xl',
-            title: 'text-gray-900 font-semibold',
-            htmlContainer: 'text-gray-600',
-            confirmButton: 'rounded-lg font-medium px-6 py-3'
-          }
-        });
-
+        showSuccessAlert("¡Evaluación desactivada!", "La evaluación ha sido desactivada correctamente");
         // Recargar la evaluación para mostrar el nuevo estado
         window.location.reload();
       } catch {
-        await Swal.fire({
-          title: 'Error',
-          text: 'No se pudo desactivar la evaluación. Inténtalo nuevamente.',
-          icon: 'error',
-          confirmButtonColor: '#EF4444',
-          confirmButtonText: 'Entendido',
-          background: '#ffffff',
-          customClass: {
-            popup: 'rounded-lg shadow-xl',
-            title: 'text-gray-900 font-semibold',
-            htmlContainer: 'text-gray-600',
-            confirmButton: 'rounded-lg font-medium px-6 py-3'
-          }
-        });
+        showErrorAlert("Error", "No se pudo desactivar la evaluación. Inténtalo nuevamente.");
       }
     }
   };
 
   // Función para reactivar evaluación
   const handleReactivate = async () => {
-    const result = await Swal.fire({
-      title: '¿Reactivar evaluación?',
-      text: 'La evaluación volverá a estar activa y disponible para edición.',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#10B981',
-      cancelButtonColor: '#6B7280',
-      confirmButtonText: 'Sí, reactivar',
-      cancelButtonText: 'Cancelar',
-      background: '#ffffff',
-      customClass: {
-        popup: 'rounded-lg shadow-xl',
-        title: 'text-gray-900 font-semibold',
-        htmlContainer: 'text-gray-600',
-        confirmButton: 'rounded-lg font-medium px-6 py-3',
-        cancelButton: 'rounded-lg font-medium px-6 py-3'
-      }
-    });
-
+    const result = await showRestoreConfirm("evaluación psicológica");
+    
     if (result.isConfirmed) {
       try {
         await psychologyService.reactivateEvaluation(id!);
-        
-        await Swal.fire({
-          title: '¡Evaluación reactivada!',
-          text: 'La evaluación ha sido reactivada correctamente',
-          icon: 'success',
-          confirmButtonColor: '#10B981',
-          confirmButtonText: 'Entendido',
-          background: '#ffffff',
-          customClass: {
-            popup: 'rounded-lg shadow-xl',
-            title: 'text-gray-900 font-semibold',
-            htmlContainer: 'text-gray-600',
-            confirmButton: 'rounded-lg font-medium px-6 py-3'
-          }
-        });
-
+        showSuccessAlert("¡Evaluación reactivada!", "La evaluación ha sido reactivada correctamente");
         // Recargar la evaluación para mostrar el nuevo estado
         window.location.reload();
       } catch {
-        await Swal.fire({
-          title: 'Error',
-          text: 'No se pudo reactivar la evaluación. Inténtalo nuevamente.',
-          icon: 'error',
-          confirmButtonColor: '#EF4444',
-          confirmButtonText: 'Entendido',
-          background: '#ffffff',
-          customClass: {
-            popup: 'rounded-lg shadow-xl',
-            title: 'text-gray-900 font-semibold',
-            htmlContainer: 'text-gray-600',
-            confirmButton: 'rounded-lg font-medium px-6 py-3'
-          }
-        });
+        showErrorAlert("Error", "No se pudo reactivar la evaluación. Inténtalo nuevamente.");
       }
     }
   };
@@ -264,8 +153,8 @@ export function PsychologyDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg border shadow-sm p-8">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-lg p-8">
           <div className="flex items-center gap-4">
             <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
             <div>
@@ -284,8 +173,8 @@ export function PsychologyDetailPage() {
 
   if (error || !evaluation) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-lg border border-red-200 shadow-sm p-8 max-w-md w-full text-center">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-lg p-8 max-w-md w-full text-center">
           <div className="w-16 h-16 bg-red-100 rounded-lg flex items-center justify-center mx-auto mb-4">
             <svg
               className="w-8 h-8 text-red-600"
@@ -335,7 +224,7 @@ export function PsychologyDetailPage() {
             <span className="text-gray-900">Detalle</span>
           </nav>
 
-          <div className="bg-white rounded-lg shadow border p-6">
+          <div className="bg-white rounded-lg p-6">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
@@ -392,7 +281,7 @@ export function PsychologyDetailPage() {
                     Reactivar
                   </button>
                 )}
-                <button onClick={() => navigate("/psicologia")} className="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 rounded-lg font-medium border border-gray-300 flex items-center gap-2">
+                <button onClick={() => navigate("/psicologia")} className="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 rounded-lg font-medium flex items-center gap-2">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                   </svg>
@@ -407,7 +296,7 @@ export function PsychologyDetailPage() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3 space-y-4">
             {/* Información del estudiante */}
-            <div className="bg-white rounded-lg shadow border p-6">
+            <div className="bg-white rounded-lg border border-gray-100 p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Información del Estudiante</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -431,11 +320,11 @@ export function PsychologyDetailPage() {
             </div>
 
             {/* Áreas de desarrollo */}
-            <div className="bg-white rounded-lg shadow border p-6">
+            <div className="bg-white rounded-lg border border-gray-100 p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Áreas de Desarrollo</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="p-4 bg-gray-50 rounded-lg border">
+                <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-medium text-gray-900">Desarrollo Emocional</h3>
@@ -447,7 +336,7 @@ export function PsychologyDetailPage() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-gray-50 rounded-lg border">
+                <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-medium text-gray-900">Desarrollo Social</h3>
@@ -459,7 +348,7 @@ export function PsychologyDetailPage() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-gray-50 rounded-lg border">
+                <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-medium text-gray-900">Desarrollo Cognitivo</h3>
@@ -471,7 +360,7 @@ export function PsychologyDetailPage() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-gray-50 rounded-lg border">
+                <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-medium text-gray-900">Desarrollo Motor</h3>
@@ -486,9 +375,9 @@ export function PsychologyDetailPage() {
             </div>
 
             {/* Observaciones */}
-            <div className="bg-white rounded-lg shadow border p-6">
+            <div className="bg-white rounded-lg border border-gray-100 p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Observaciones</h2>
-              <div className="bg-gray-50 rounded-lg p-4 border">
+              <div className="bg-gray-50 rounded-lg p-4">
                 <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">
                   {evaluation.observations}
                 </p>
@@ -497,9 +386,9 @@ export function PsychologyDetailPage() {
 
             {/* Recomendaciones */}
             {evaluation.recommendations && (
-              <div className="bg-white rounded-lg shadow border p-6">
+              <div className="bg-white rounded-lg border border-gray-100 p-6">
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">Recomendaciones</h2>
-                <div className="bg-gray-50 rounded-lg p-4 border">
+                <div className="bg-gray-50 rounded-lg p-4">
                   <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">
                     {evaluation.recommendations}
                   </p>
@@ -511,7 +400,7 @@ export function PsychologyDetailPage() {
           {/* Sidebar */}
           <div className="space-y-4">
             {/* Detalles */}
-            <div className="bg-white rounded-lg shadow border p-6">
+            <div className="bg-white rounded-lg border border-gray-100 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Detalles de Evaluación</h3>
               
               <div className="space-y-4">
@@ -535,7 +424,7 @@ export function PsychologyDetailPage() {
             </div>
 
             {/* Seguimiento */}
-            <div className="bg-white rounded-lg shadow border p-6">
+            <div className="bg-white rounded-lg border border-gray-100 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Seguimiento</h3>
               
               <div className="space-y-4">
@@ -558,7 +447,7 @@ export function PsychologyDetailPage() {
             </div>
 
             {/* Registro */}
-            <div className="bg-white rounded-lg shadow border p-6">
+            <div className="bg-white rounded-lg border border-gray-100 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Información de Registro</h3>
               
               <div className="space-y-4">

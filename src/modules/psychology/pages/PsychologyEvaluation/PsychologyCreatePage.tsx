@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
+import {
+  showSuccessAlert,
+  showErrorAlert,
+  showConfirmDialog as showConfirm,
+} from "../../../../shared/utils/sweetAlert";
 import {
   User,
   Brain,
@@ -325,21 +329,10 @@ export function PsychologyCreatePage() {
         setValidationMessage(null);
         setCurrentStep(currentStep + 1);
       } else {
-        // Mostrar SweetAlert2 para errores de validación
-        await Swal.fire({
-          title: "Campos incompletos",
-          text: "Por favor, completa todos los campos requeridos antes de continuar al siguiente paso.",
-          icon: "warning",
-          confirmButtonColor: "#F59E0B",
-          confirmButtonText: "Entendido",
-          background: "#ffffff",
-          customClass: {
-            popup: "rounded-lg shadow-xl",
-            title: "text-gray-900 font-semibold",
-            htmlContainer: "text-gray-600",
-            confirmButton: "rounded-lg font-medium px-6 py-3",
-          },
-        });
+        showErrorAlert(
+          "Campos incompletos",
+          "Por favor, completa todos los campos requeridos antes de continuar al siguiente paso."
+        );
         setValidationMessage(
           "Por favor, corrige los errores antes de continuar."
         );
@@ -381,20 +374,10 @@ export function PsychologyCreatePage() {
 
     if (!allValid) {
       setFieldErrors(allErrors);
-      await Swal.fire({
-        title: "Formulario incompleto",
-        text: "Por favor, corrige todos los errores antes de guardar la evaluación.",
-        icon: "error",
-        confirmButtonColor: "#EF4444",
-        confirmButtonText: "Revisar formulario",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-lg shadow-xl",
-          title: "text-gray-900 font-semibold",
-          htmlContainer: "text-gray-600",
-          confirmButton: "rounded-lg font-medium px-6 py-3",
-        },
-      });
+      showErrorAlert(
+        "Formulario incompleto",
+        "Por favor, corrige todos los errores antes de guardar la evaluación."
+      );
       setValidationMessage(
         "Por favor, corrige todos los errores antes de guardar."
       );
@@ -403,24 +386,10 @@ export function PsychologyCreatePage() {
     }
 
     // Confirmación antes de guardar
-    const result = await Swal.fire({
-      title: "¿Guardar evaluación?",
-      text: "Se creará una nueva evaluación psicológica con la información proporcionada.",
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#10B981",
-      cancelButtonColor: "#6B7280",
-      confirmButtonText: "Sí, guardar",
-      cancelButtonText: "Cancelar",
-      background: "#ffffff",
-      customClass: {
-        popup: "rounded-lg shadow-xl",
-        title: "text-gray-900 font-semibold",
-        htmlContainer: "text-gray-600",
-        confirmButton: "rounded-lg font-medium px-6 py-3",
-        cancelButton: "rounded-lg font-medium px-6 py-3",
-      },
-    });
+    const result = await showConfirm(
+      "¿Guardar evaluación?",
+      "Se creará una nueva evaluación psicológica con la información proporcionada."
+    );
 
     if (!result.isConfirmed) {
       return;
@@ -429,40 +398,18 @@ export function PsychologyCreatePage() {
     try {
       setIsLoading(true);
       await psychologyService.createEvaluation(formData);
-
-      await Swal.fire({
-        title: "¡Evaluación creada!",
-        text: "La evaluación psicológica ha sido guardada correctamente.",
-        icon: "success",
-        confirmButtonColor: "#10B981",
-        confirmButtonText: "Continuar",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-lg shadow-xl",
-          title: "text-gray-900 font-semibold",
-          htmlContainer: "text-gray-600",
-          confirmButton: "rounded-lg font-medium px-6 py-3",
-        },
-      });
-
+      showSuccessAlert(
+        "¡Evaluación creada!",
+        "La evaluación psicológica ha sido guardada correctamente."
+      );
       setIsDirty(false);
       navigate("/psicologia");
     } catch (error) {
       console.error("Error saving evaluation:", error);
-      await Swal.fire({
-        title: "Error al guardar",
-        text: "No se pudo guardar la evaluación. Por favor, intenta nuevamente.",
-        icon: "error",
-        confirmButtonColor: "#EF4444",
-        confirmButtonText: "Entendido",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-lg shadow-xl",
-          title: "text-gray-900 font-semibold",
-          htmlContainer: "text-gray-600",
-          confirmButton: "rounded-lg font-medium px-6 py-3",
-        },
-      });
+      showErrorAlert(
+        "Error al guardar",
+        "No se pudo guardar la evaluación. Por favor, intenta nuevamente."
+      );
       setError(
         "Error al guardar la evaluación. Por favor, intenta nuevamente."
       );
@@ -473,24 +420,10 @@ export function PsychologyCreatePage() {
 
   const handleBack = async () => {
     if (isDirty) {
-      const result = await Swal.fire({
-        title: "¿Salir sin guardar?",
-        text: "Tienes cambios sin guardar. Si sales ahora, se perderán todos los datos ingresados.",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#EF4444",
-        cancelButtonColor: "#6B7280",
-        confirmButtonText: "Sí, salir",
-        cancelButtonText: "Continuar editando",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-lg shadow-xl",
-          title: "text-gray-900 font-semibold",
-          htmlContainer: "text-gray-600",
-          confirmButton: "rounded-lg font-medium px-6 py-3",
-          cancelButton: "rounded-lg font-medium px-6 py-3",
-        },
-      });
+      const result = await showConfirm(
+        "¿Salir sin guardar?",
+        "Tienes cambios sin guardar. Si sales ahora, se perderán todos los datos ingresados."
+      );
 
       if (result.isConfirmed) {
         navigate("/psicologia");
@@ -581,8 +514,8 @@ export function PsychologyCreatePage() {
 
   if (loadingData) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-sm border p-8 text-center">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-lg p-8 text-center">
           <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-blue-600" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">
             Cargando formulario
@@ -595,8 +528,8 @@ export function PsychologyCreatePage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-sm border p-8 text-center max-w-md">
+      <div className="bg-gray-50 flex items-center justify-center p-8">
+        <div className="bg-white rounded-lg p-8 text-center max-w-md">
           <AlertCircle className="w-12 h-12 mx-auto mb-4 text-red-500" />
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Error</h2>
           <p className="text-gray-600 mb-6">{error}</p>
@@ -612,11 +545,11 @@ export function PsychologyCreatePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+      <div className="bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14">
+          <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
@@ -645,11 +578,11 @@ export function PsychologyCreatePage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex gap-6">
           {/* Sidebar de navegación */}
           <div className="w-64 flex-shrink-0">
-            <div className="bg-white rounded-lg shadow-sm border p-6">
+            <div className="bg-white rounded-lg p-6">
               <h3 className="text-lg font-medium text-gray-900 mb-6">
                 Progreso del Formulario
               </h3>
@@ -661,12 +594,12 @@ export function PsychologyCreatePage() {
                       disabled={!canAccessStep(index)}
                       className={`w-full flex items-center space-x-3 p-3 rounded-lg transition-all ${
                         currentStep === index
-                          ? "bg-blue-50 border-2 border-blue-200 text-blue-700"
+                          ? "bg-blue-50 text-blue-700"
                           : isStepComplete(index)
-                          ? "bg-green-50 border-2 border-green-200 text-green-700 hover:bg-green-100"
+                          ? "bg-green-50 text-green-700 hover:bg-green-100"
                           : canAccessStep(index)
-                          ? "bg-gray-50 border-2 border-gray-200 text-gray-600 hover:bg-gray-100"
-                          : "bg-gray-100 border-2 border-gray-200 text-gray-400 cursor-not-allowed"
+                          ? "bg-gray-50 text-gray-600 hover:bg-gray-100"
+                          : "bg-gray-100 text-gray-400 cursor-not-allowed"
                       }`}
                     >
                       <div
@@ -744,8 +677,8 @@ export function PsychologyCreatePage() {
                   showPreview ? "w-1/2" : "w-full"
                 } transition-all duration-300`}
               >
-                <div className="bg-white rounded-lg shadow-sm border">
-                  <div className="p-6 border-b">
+                <div className="bg-white rounded-lg">
+                  <div className="p-6">
                     <div className="flex items-center space-x-3">
                       {steps[currentStep].icon}
                       <h2 className="text-xl font-semibold text-gray-900">
@@ -757,7 +690,7 @@ export function PsychologyCreatePage() {
                   <div className="p-6">
                     {/* Mensaje de validación */}
                     {validationMessage && (
-                      <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                      <div className="mb-6 p-4 bg-amber-50 rounded-lg">
                         <div className="flex items-center">
                           <AlertCircle className="w-5 h-5 text-amber-600 mr-2" />
                           <p className="text-amber-800 text-sm font-medium">
@@ -1111,7 +1044,7 @@ export function PsychologyCreatePage() {
                           </div>
                         </div>
 
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="bg-blue-50 rounded-lg p-4">
                           <h4 className="font-medium text-blue-900 mb-2">
                             Niveles de Desarrollo
                           </h4>
