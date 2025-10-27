@@ -1,21 +1,5 @@
-/**
- * Página: AcademicEditPage
- * Página para editar un registro de Gestión Académica
- */
+import AcademicPage from "./AcademicPage";
 
 export function AcademicEditPage() {
-  return (
-    <div className="max-w-4xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Editar - Gestión Académica</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Modifique los datos del registro
-        </p>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-6">
-        <p className="text-gray-500">Formulario de edición en desarrollo...</p>
-      </div>
-    </div>
-  )
+  return <AcademicPage />;
 }
