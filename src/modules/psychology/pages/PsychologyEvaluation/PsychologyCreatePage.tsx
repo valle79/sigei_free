@@ -82,7 +82,13 @@ export function PsychologyCreatePage() {
     studentId: "",
     classroomId: "",
     institutionId: "",
-    evaluationDate: new Date().toISOString().split("T")[0],
+    evaluationDate: (() => {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = (today.getMonth() + 1).toString().padStart(2, '0');
+      const day = today.getDate().toString().padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    })(),
     academicYear: new Date().getFullYear(),
     evaluationType: "INICIAL" as EvaluationType,
     evaluationReason: "",
@@ -190,17 +196,9 @@ export function PsychologyCreatePage() {
           return "La fecha no puede ser mayor a un año atrás";
         return null;
       }
-      case "academicYear": {
-        if (!value) return "El año académico es requerido";
-        const currentYear = new Date().getFullYear();
-        const yearValue = Number(value);
-        if (yearValue < currentYear - 2 || yearValue > currentYear + 1) {
-          return `El año debe estar entre ${currentYear - 2} y ${
-            currentYear + 1
-          }`;
-        }
+      case "academicYear":
+        // Campo readonly, no necesita validación
         return null;
-      }
       case "evaluationReason": {
         if (!value) return "El motivo de evaluación es requerido";
         const stringValue = String(value);
@@ -403,7 +401,7 @@ export function PsychologyCreatePage() {
         "La evaluación psicológica ha sido guardada correctamente."
       );
       setIsDirty(false);
-      navigate("/psicologia");
+      navigate("/psychology");
     } catch (error) {
       console.error("Error saving evaluation:", error);
       showErrorAlert(
@@ -426,16 +424,16 @@ export function PsychologyCreatePage() {
       );
 
       if (result.isConfirmed) {
-        navigate("/psicologia");
+        navigate("/psychology");
       }
     } else {
-      navigate("/psicologia");
+      navigate("/psychology");
     }
   };
 
   const confirmExit = () => {
     setShowConfirmDialog(false);
-    navigate("/psicologia");
+    navigate("/psychology");
   };
 
   const cancelExit = () => {
@@ -717,7 +715,7 @@ export function PsychologyCreatePage() {
                                 fieldErrors.studentId
                                   ? "border-red-300 bg-red-50 focus:border-red-500 focus:ring-red-200"
                                   : formData.studentId
-                                  ? "border-green-300 bg-green-50 focus:border-green-500 focus:ring-green-200"
+                                  ? "border-green-200 bg-green-50 focus:border-green-400 focus:ring-green-100"
                                   : "border-gray-300 focus:border-blue-500 focus:ring-blue-200"
                               }`}
                               required
@@ -752,7 +750,13 @@ export function PsychologyCreatePage() {
                               onChange={(e) =>
                                 handleInputChange("classroomId", e.target.value)
                               }
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className={`w-full px-3 py-2 rounded-lg focus:ring-2 transition-colors ${
+                                fieldErrors.classroomId
+                                  ? "border border-red-300 bg-red-50 focus:border-red-500 focus:ring-red-200"
+                                  : formData.classroomId
+                                  ? "border border-green-200 bg-green-50 focus:border-green-400 focus:ring-green-100"
+                                  : "bg-gray-50 focus:bg-white focus:ring-blue-200"
+                              }`}
                               required
                             >
                               <option value="">Seleccionar aula</option>
@@ -842,16 +846,9 @@ export function PsychologyCreatePage() {
                             <input
                               type="number"
                               value={formData.academicYear}
-                              onChange={(e) =>
-                                handleInputChange(
-                                  "academicYear",
-                                  parseInt(e.target.value)
-                                )
-                              }
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                              min="2020"
-                              max="2030"
-                              required
+                              readOnly
+                              className="w-full px-3 py-2 bg-gray-100 text-gray-700 rounded-lg cursor-not-allowed"
+                              title="El año académico se establece automáticamente al año actual"
                             />
                           </div>
 
@@ -898,8 +895,8 @@ export function PsychologyCreatePage() {
                                   ? "border-red-300 bg-red-50"
                                   : (formData.evaluationReason?.length || 0) >=
                                     10
-                                  ? "border-green-300 bg-green-50"
-                                  : "border-gray-300"
+                                  ? "border-green-200 bg-green-50"
+                                  : "bg-gray-50"
                               }`}
                               placeholder="Describe claramente el motivo por el cual se realiza esta evaluación psicológica..."
                               required
@@ -1092,8 +1089,8 @@ export function PsychologyCreatePage() {
                                 fieldErrors.observations
                                   ? "border-red-300 bg-red-50"
                                   : formData.observations.length >= 20
-                                  ? "border-green-300 bg-green-50"
-                                  : "border-gray-300"
+                                  ? "border-green-200 bg-green-50"
+                                  : "bg-gray-50"
                               }`}
                               placeholder="Describe detalladamente las observaciones realizadas durante la evaluación..."
                               required
@@ -1151,8 +1148,8 @@ export function PsychologyCreatePage() {
                                   ? "border-red-300 bg-red-50"
                                   : (formData.recommendations?.length || 0) >=
                                     20
-                                  ? "border-green-300 bg-green-50"
-                                  : "border-gray-300"
+                                  ? "border-green-200 bg-green-50"
+                                  : "bg-gray-50"
                               }`}
                               placeholder="Proporciona recomendaciones específicas para el estudiante, familia y docentes..."
                               required

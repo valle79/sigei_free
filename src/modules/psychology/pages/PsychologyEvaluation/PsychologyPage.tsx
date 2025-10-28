@@ -106,8 +106,11 @@ export function PsychologyPage() {
       // Filtro por fecha desde
       if (fromDate) {
         filtered = filtered.filter((item) => {
-          const itemDate = new Date(item.evaluationDate);
-          const filterDate = new Date(fromDate);
+          // Parsear fechas como locales para evitar problemas de zona horaria
+          const [itemYear, itemMonth, itemDay] = item.evaluationDate.split("-").map(Number);
+          const [filterYear, filterMonth, filterDay] = fromDate.split("-").map(Number);
+          const itemDate = new Date(itemYear, itemMonth - 1, itemDay);
+          const filterDate = new Date(filterYear, filterMonth - 1, filterDay);
           return itemDate >= filterDate;
         });
       }
@@ -115,8 +118,11 @@ export function PsychologyPage() {
       // Filtro por fecha hasta
       if (toDate) {
         filtered = filtered.filter((item) => {
-          const itemDate = new Date(item.evaluationDate);
-          const filterDate = new Date(toDate);
+          // Parsear fechas como locales para evitar problemas de zona horaria
+          const [itemYear, itemMonth, itemDay] = item.evaluationDate.split("-").map(Number);
+          const [filterYear, filterMonth, filterDay] = toDate.split("-").map(Number);
+          const itemDate = new Date(itemYear, itemMonth - 1, itemDay);
+          const filterDate = new Date(filterYear, filterMonth - 1, filterDay);
           return itemDate <= filterDate;
         });
       }
@@ -421,7 +427,7 @@ export function PsychologyPage() {
                 </div>
               </div>
               <button
-                onClick={() => navigate("/psicologia/nuevo")}
+                onClick={() => navigate("/psychology/new")}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
               >
                 <svg
@@ -445,7 +451,7 @@ export function PsychologyPage() {
             <div className="mb-4">
               <nav className="flex space-x-8">
                 <Link
-                  to="/psicologia"
+                  to="/psychology"
                   className="border-indigo-500 text-indigo-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
                 >
                   Evaluaciones Psicológicas

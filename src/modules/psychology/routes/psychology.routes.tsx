@@ -15,10 +15,10 @@ import { SpecialNeedsSupportDetailPage } from '../pages/SpecialNeedsSupport/Spec
 
 export const psychologyRoutes = (
   <>
-    <Route path="psicologia" element={<PsychologyPage />} />
-    <Route path="psicologia/nuevo" element={<PsychologyCreatePage />} />
-    <Route path="psicologia/:id" element={<PsychologyDetailPage />} />
-    <Route path="psicologia/:id/editar" element={<PsychologyEditPage />} />
+    <Route path="psychology" element={<PsychologyPage />} />
+    <Route path="psychology/new" element={<PsychologyCreatePage />} />
+    <Route path="psychology/:id" element={<PsychologyDetailPage />} />
+    <Route path="psychology/:id/edit" element={<PsychologyEditPage />} />
     <Route path="psychology/supports" element={<SpecialNeedsSupportListPage />} />
     <Route path="psychology/supports/create" element={<SpecialNeedsSupportCreatePage />} />
     <Route path="psychology/supports/edit/:id" element={<SpecialNeedsSupportEditPage />} />

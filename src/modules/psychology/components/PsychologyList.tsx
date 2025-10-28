@@ -35,8 +35,8 @@ export function PsychologyList({
     setCurrentPage(1);
   }, [items.length]);
 
-  const handleView = (id: string) => navigate(`/psicologia/${id}`);
-  const handleEdit = (id: string) => navigate(`/psicologia/${id}/editar`);
+  const handleView = (id: string) => navigate(`/psychology/${id}`);
+  const handleEdit = (id: string) => navigate(`/psychology/${id}/edit`);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -82,28 +82,17 @@ export function PsychologyList({
   const formatDate = (date: string) => {
     if (!date) return "No especificada";
 
-    // Parsear la fecha como fecha local para evitar problemas de zona horaria
+    // Método directo - usar solo los números de la fecha
     const [year, month, day] = date.split("-").map(Number);
-    const dateObj = new Date(year, month - 1, day); // month - 1 porque los meses van de 0-11
-
+    
     const months = [
-      "Enero",
-      "Febrero",
-      "Marzo",
-      "Abril",
-      "Mayo",
-      "Junio",
-      "Julio",
-      "Agosto",
-      "Septiembre",
-      "Octubre",
-      "Noviembre",
-      "Diciembre",
+      "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+      "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
     ];
 
-    const dayNumber = dateObj.getDate().toString().padStart(2, "0");
-    const monthName = months[dateObj.getMonth()];
-    const yearNumber = dateObj.getFullYear();
+    const dayNumber = day.toString().padStart(2, "0");
+    const monthName = months[month - 1]; // month - 1 porque el array empieza en 0
+    const yearNumber = year;
 
     return `${dayNumber} de ${monthName} del ${yearNumber}`;
   };
@@ -121,10 +110,14 @@ export function PsychologyList({
         aValue = a.evaluationType;
         bValue = b.evaluationType;
         break;
-      case "evaluationDate":
-        aValue = new Date(a.evaluationDate).getTime();
-        bValue = new Date(b.evaluationDate).getTime();
+      case "evaluationDate": {
+        // Parsear como fecha local para evitar problemas de zona horaria
+        const [aYear, aMonth, aDay] = a.evaluationDate.split("-").map(Number);
+        const [bYear, bMonth, bDay] = b.evaluationDate.split("-").map(Number);
+        aValue = new Date(aYear, aMonth - 1, aDay).getTime();
+        bValue = new Date(bYear, bMonth - 1, bDay).getTime();
         break;
+      }
       case "classroomName":
         aValue = getClassroomName(a).toLowerCase();
         bValue = getClassroomName(b).toLowerCase();
@@ -238,7 +231,7 @@ export function PsychologyList({
         </p>
         {!showInactive && (
           <button
-            onClick={() => navigate("/psicologia/nuevo")}
+            onClick={() => navigate("/psychology/new")}
             className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors"
           >
             Crear primera evaluación
@@ -394,11 +387,11 @@ export function PsychologyList({
                 <div className="flex justify-center gap-1">
                   <button
                     onClick={() => handleView(item.id)}
-                    className="p-1.5 text-gray-600 hover:text-blue-600 hover:bg-blue-100 rounded transition-colors"
-                    title="Ver"
+                    className="inline-flex items-center px-2 py-1 border border-blue-300 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors duration-200"
+                    title="Ver detalles"
                   >
                     <svg
-                      className="w-4 h-4"
+                      className="w-4 h-4 mr-1"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -422,11 +415,11 @@ export function PsychologyList({
                     <>
                       <button
                         onClick={() => handleEdit(item.id)}
-                        className="p-1.5 text-gray-600 hover:text-green-600 hover:bg-green-100 rounded transition-colors"
-                        title="Editar"
+                        className="inline-flex items-center px-2 py-1 border border-indigo-300 rounded-md text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors duration-200"
+                        title="Editar evaluación"
                       >
                         <svg
-                          className="w-4 h-4"
+                          className="w-4 h-4 mr-1"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -441,11 +434,11 @@ export function PsychologyList({
                       </button>
                       <button
                         onClick={() => handleDelete(item.id)}
-                        className="p-1.5 text-gray-600 hover:text-red-600 hover:bg-red-100 rounded transition-colors"
-                        title="Eliminar"
+                        className="inline-flex items-center px-2 py-1 border border-red-300 rounded-md text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors duration-200"
+                        title="Eliminar evaluación"
                       >
                         <svg
-                          className="w-4 h-4"
+                          className="w-4 h-4 mr-1"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -464,11 +457,11 @@ export function PsychologyList({
                   {item.status === "INACTIVE" && onReactivate && (
                     <button
                       onClick={() => handleReactivate(item.id)}
-                      className="p-1.5 text-gray-600 hover:text-green-600 hover:bg-green-100 rounded transition-colors"
-                      title="Reactivar"
+                      className="inline-flex items-center px-2 py-1 border border-green-300 rounded-md text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 transition-colors duration-200"
+                      title="Restaurar evaluación"
                     >
                       <svg
-                        className="w-4 h-4"
+                        className="w-4 h-4 mr-1"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"

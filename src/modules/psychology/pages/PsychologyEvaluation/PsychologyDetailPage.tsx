@@ -17,7 +17,7 @@ export function PsychologyDetailPage() {
   useEffect(() => {
     const loadEvaluation = async () => {
       if (!id) {
-        navigate("/psicologia");
+        navigate("/psychology");
         return;
       }
 
@@ -61,27 +61,33 @@ export function PsychologyDetailPage() {
   }, [id, navigate]);
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("es-ES", {
+    // Parsear la fecha como fecha local para evitar problemas de zona horaria
+    const [year, month, day] = dateString.split("-").map(Number);
+    const date = new Date(year, month - 1, day); // month - 1 porque los meses van de 0-11
+    return date.toLocaleDateString("es-PE", {
       year: "numeric",
       month: "long",
-      day: "numeric",
+      day: "numeric"
     });
   };
 
   const formatDateTime = (dateString?: string) => {
     if (!dateString) return "N/A";
-    return new Date(dateString).toLocaleDateString("es-ES", {
+    // Para fechas con hora, usar la zona horaria de Perú
+    const date = new Date(dateString);
+    return date.toLocaleDateString("es-PE", {
       year: "numeric",
       month: "long",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
+      timeZone: "America/Lima"
     });
   };
 
   // Función para editar evaluación
   const handleEdit = () => {
-    navigate(`/psicologia/${id}/editar`);
+    navigate(`/psychology/${id}/edit`);
   };
 
   // Función para desactivar evaluación
@@ -195,7 +201,7 @@ export function PsychologyDetailPage() {
             {error || "Evaluación no encontrada"}
           </p>
           <button
-            onClick={() => navigate("/psicologia")}
+            onClick={() => navigate("/psychology")}
             className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
           >
             Volver a la lista
@@ -212,7 +218,7 @@ export function PsychologyDetailPage() {
         <div className="mb-4">
           <nav className="flex items-center gap-2 text-sm text-gray-600 mb-4">
             <button
-              onClick={() => navigate("/psicologia")}
+              onClick={() => navigate("/psychology")}
               className="flex items-center gap-1 hover:text-blue-600"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -281,7 +287,7 @@ export function PsychologyDetailPage() {
                     Reactivar
                   </button>
                 )}
-                <button onClick={() => navigate("/psicologia")} className="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 rounded-lg font-medium flex items-center gap-2">
+                <button onClick={() => navigate("/psychology")} className="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 rounded-lg font-medium flex items-center gap-2">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                   </svg>

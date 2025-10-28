@@ -91,13 +91,13 @@ const menuItems: MenuItem[] = [
           id: "psychology",
           label: "Psicología",
           icon: <Brain size={20} />,
-          path: "/psicologia",
+          path: "/psychology",
           children: [
                {
                     id: "psychology-evaluations",
                     label: "Evaluaciones",
                     icon: <Brain size={16} />,
-                    path: "/psicologia",
+                    path: "/psychology",
                },
                {
                     id: "psychology-support",

@@ -83,7 +83,13 @@ export function PsychologyEditPage() {
     studentId: "",
     classroomId: "",
     institutionId: "",
-    evaluationDate: new Date().toISOString().split("T")[0],
+    evaluationDate: (() => {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = (today.getMonth() + 1).toString().padStart(2, '0');
+      const day = today.getDate().toString().padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    })(),
     academicYear: new Date().getFullYear(),
     evaluationType: "INICIAL" as EvaluationType,
     evaluationReason: "",
@@ -143,7 +149,7 @@ export function PsychologyEditPage() {
   useEffect(() => {
     const loadEvaluation = async () => {
       if (!id) {
-        navigate('/psicologia');
+        navigate('/psychology');
         return;
       }
 
@@ -225,9 +231,7 @@ export function PsychologyEditPage() {
         if (!value || value === "") return "Selecciona una fecha";
         break;
       case "academicYear":
-        if (!value || value === "") return "Ingresa el año académico";
-        if (typeof value === "number" && (value < 2020 || value > 2030))
-          return "El año debe estar entre 2020 y 2030";
+        // Campo readonly, no necesita validación
         break;
       case "evaluationType":
         if (!value || value === "") return "Selecciona un tipo de evaluación";
@@ -398,7 +402,7 @@ export function PsychologyEditPage() {
         "La evaluación psicológica ha sido actualizada correctamente."
       );
       setIsDirty(false);
-      navigate("/psicologia");
+      navigate("/psychology");
     } catch (error) {
       console.error("Error updating evaluation:", error);
       showErrorAlert(
@@ -418,10 +422,10 @@ export function PsychologyEditPage() {
       );
 
       if (result.isConfirmed) {
-        navigate("/psicologia");
+        navigate("/psychology");
       }
     } else {
-      navigate("/psicologia");
+      navigate("/psychology");
     }
   };
 
@@ -429,16 +433,18 @@ export function PsychologyEditPage() {
   const formatDateToSpanish = (dateString: string): string => {
     if (!dateString) return 'No especificada';
     
-    const date = new Date(dateString);
-    const day = date.getDate();
+    // Parsear la fecha como fecha local para evitar problemas de zona horaria
+    const [yearNum, monthNum, dayNum] = dateString.split("-").map(Number);
+    const date = new Date(yearNum, monthNum - 1, dayNum); // month - 1 porque los meses van de 0-11
+    const dayDisplay = date.getDate();
     const months = [
       'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
       'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
     ];
-    const month = months[date.getMonth()];
-    const year = date.getFullYear();
+    const monthDisplay = months[date.getMonth()];
+    const yearDisplay = date.getFullYear();
     
-    return `${day} de ${month} de ${year}`;
+    return `${dayDisplay} de ${monthDisplay} de ${yearDisplay}`;
   };
 
   const getFieldDisplayValue = (field: string): string => {
@@ -655,7 +661,7 @@ export function PsychologyEditPage() {
                                 fieldErrors.studentId
                                   ? "border-red-300 bg-red-50 focus:border-red-500 focus:ring-red-200"
                                   : formData.studentId
-                                  ? "border-green-300 bg-green-50 focus:border-green-500 focus:ring-green-200"
+                                  ? "border-green-200 bg-green-50 focus:border-green-400 focus:ring-green-100"
                                   : "bg-gray-50 focus:bg-white focus:ring-blue-200"
                               }`}
                               required
@@ -727,11 +733,9 @@ export function PsychologyEditPage() {
                             <input
                               type="number"
                               value={formData.academicYear}
-                              onChange={(e) => handleInputChange("academicYear", parseInt(e.target.value))}
-                              className="w-full px-3 py-2 bg-gray-50 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white"
-                              min="2020"
-                              max="2030"
-                              required
+                              readOnly
+                              className="w-full px-3 py-2 bg-gray-100 text-gray-700 rounded-lg cursor-not-allowed"
+                              title="El año académico no se puede modificar"
                             />
                           </div>
 
@@ -766,7 +770,7 @@ export function PsychologyEditPage() {
                               fieldErrors.evaluationReason
                                 ? "border border-red-300 bg-red-50"
                                 : (formData.evaluationReason?.length || 0) >= 10
-                                ? "border border-green-300 bg-green-50"
+                                ? "border border-green-200 bg-green-50"
                                 : "bg-gray-50 focus:bg-white"
                             }`}
                             placeholder="Describe el motivo de la evaluación..."
@@ -898,7 +902,7 @@ export function PsychologyEditPage() {
                               fieldErrors.observations
                                 ? "border border-red-300 bg-red-50"
                                 : formData.observations.length >= 20
-                                ? "border border-green-300 bg-green-50"
+                                ? "border border-green-200 bg-green-50"
                                 : "bg-gray-50 focus:bg-white"
                             }`}
                             placeholder="Observaciones detalladas sobre el estudiante..."
@@ -930,7 +934,7 @@ export function PsychologyEditPage() {
                               fieldErrors.recommendations
                                 ? "border border-red-300 bg-red-50"
                                 : (formData.recommendations?.length || 0) >= 10
-                                ? "border border-green-300 bg-green-50"
+                                ? "border border-green-200 bg-green-50"
                                 : "bg-gray-50 focus:bg-white"
                             }`}
                             placeholder="Recomendaciones para el estudiante, familia y docentes..."
