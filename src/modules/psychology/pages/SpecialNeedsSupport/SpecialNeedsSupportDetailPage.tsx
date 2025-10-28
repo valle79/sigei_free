@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import { showErrorAlert } from '../../../../shared/utils/sweetAlert';
 import { getSupportById } from '../../service/SpecialNeedsSupport.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 
@@ -21,11 +21,7 @@ export function SpecialNeedsSupportDetailPage() {
       setSupport(data);
     } catch (error) {
       console.error('Error loading support:', error);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'No se pudo cargar el soporte.',
-      });
+      showErrorAlert('Error', 'No se pudo cargar el soporte.');
       navigate('/psychology/supports');
     } finally {
       setLoading(false);

@@ -2,10 +2,17 @@ import type { SpecialNeedsSupport } from '../models/specialNeedSupport';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090/api/v1';
 
-// ------------------ LISTAR TODOS ------------------
+// ------------------ LISTAR TODOS (solo activos) ------------------
 export const getAllSupports = async (): Promise<SpecialNeedsSupport[]> => {
   const response = await fetch(`${API_URL}/special-needs-support`);
   if (!response.ok) throw new Error('Error fetching supports');
+  return response.json();
+};
+
+// ------------------ LISTAR TODOS (incluyendo inactivos) ------------------
+export const getAllSupportsIncludingInactive = async (): Promise<SpecialNeedsSupport[]> => {
+  const response = await fetch(`${API_URL}/special-needs-support/all`);
+  if (!response.ok) throw new Error('Error fetching all supports (including inactive)');
   return response.json();
 };
 

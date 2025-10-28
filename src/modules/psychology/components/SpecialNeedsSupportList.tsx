@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
   getAllSupports,
+  getAllSupportsIncludingInactive,
   deactivateSupport,
   activateSupport,
 } from '../service/SpecialNeedsSupport.service';
 import type { SpecialNeedsSupport } from '../models/specialNeedSupport';
-import Swal from 'sweetalert2';
+import { showErrorAlert, showSuccessAlert, showConfirmDialog } from '../../../shared/utils/sweetAlert';
 import { useNavigate } from 'react-router-dom';
 
-const SpecialNeedsSupportList: React.FC = () => {
+interface SpecialNeedsSupportListProps {
+  includeInactive?: boolean;
+}
+
+const SpecialNeedsSupportList: React.FC<SpecialNeedsSupportListProps> = ({ includeInactive = false }) => {
   const [supports, setSupports] = useState<SpecialNeedsSupport[]>([]);
   const [filteredSupports, setFilteredSupports] = useState<SpecialNeedsSupport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,7 +24,7 @@ const SpecialNeedsSupportList: React.FC = () => {
 
   useEffect(() => {
     loadSupports();
-  }, []);
+  }, [includeInactive]);
 
   useEffect(() => {
     applyFilters();
@@ -30,12 +35,12 @@ const SpecialNeedsSupportList: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await getAllSupports();
+      const data = includeInactive ? await getAllSupportsIncludingInactive() : await getAllSupports();
       setSupports(data);
     } catch (error) {
       console.error('Error al cargar los soportes:', error);
       setError('No se pudieron cargar los soportes');
-      Swal.fire('Error', 'No se pudieron cargar los soportes', 'error');
+      showErrorAlert('Error', 'No se pudieron cargar los soportes');
     } finally {
       setLoading(false);
     }
@@ -62,23 +67,16 @@ const SpecialNeedsSupportList: React.FC = () => {
 
   // Desactivar
   const handleDeactivate = async (id: string) => {
-    const confirmResult = await Swal.fire({
-      title: '¿Desactivar este soporte?',
-      text: '¿Está seguro que desea desactivar este soporte?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, desactivar',
-      cancelButtonText: 'Cancelar',
-    });
+    const confirmResult = await showConfirmDialog('¿Desactivar este soporte?', '¿Está seguro que desea desactivar este soporte?');
 
     if (confirmResult.isConfirmed) {
       try {
         await deactivateSupport(id);
-        Swal.fire('Desactivado', 'El soporte fue desactivado correctamente.', 'success');
+        showSuccessAlert('Desactivado', 'El soporte fue desactivado correctamente.');
         await loadSupports();
       } catch (error) {
         console.error('Error al desactivar el soporte:', error);
-        Swal.fire('Error', 'No se pudo desactivar el soporte', 'error');
+        showErrorAlert('Error', 'No se pudo desactivar el soporte');
       }
     }
   };
@@ -87,11 +85,11 @@ const SpecialNeedsSupportList: React.FC = () => {
   const handleActivate = async (id: string) => {
     try {
       await activateSupport(id);
-      Swal.fire('Reactivado', 'El soporte fue reactivado correctamente.', 'success');
+      showSuccessAlert('Reactivado', 'El soporte fue reactivado correctamente.');
       await loadSupports();
     } catch (error) {
       console.error('Error al reactivar el soporte:', error);
-      Swal.fire('Error', 'No se pudo reactivar el soporte', 'error');
+      showErrorAlert('Error', 'No se pudo reactivar el soporte');
     }
   };
 

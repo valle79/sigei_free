@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getSupportById, updateSupport } from '../../service/SpecialNeedsSupport.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
-import Swal from 'sweetalert2';
+import { showErrorAlert, showSuccessAlert } from '../../../../shared/utils/sweetAlert';
 
 export function SpecialNeedsSupportEditPage() {
   const navigate = useNavigate();
@@ -28,12 +28,7 @@ export function SpecialNeedsSupportEditPage() {
       setOriginalStatus(status);
     } catch (error) {
       console.error('Error loading support:', error);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error al cargar',
-        text: 'No se pudo cargar la información del soporte.',
-        confirmButtonColor: '#6366f1',
-      });
+      showErrorAlert('Error al cargar', 'No se pudo cargar la información del soporte.');
       navigate('/psychology/supports');
     } finally {
       setLoading(false);
@@ -57,7 +52,7 @@ export function SpecialNeedsSupportEditPage() {
     if (!formData || !adaptation.trim()) return;
 
     if (formData.adaptationsRequired.includes(adaptation.trim())) {
-      Swal.fire('Advertencia', 'Esta adaptación ya fue agregada.', 'warning');
+      showErrorAlert('Advertencia', 'Esta adaptación ya fue agregada.');
       return;
     }
 
@@ -81,7 +76,7 @@ export function SpecialNeedsSupportEditPage() {
     if (!formData || !material.trim()) return;
 
     if (formData.supportMaterials.includes(material.trim())) {
-      Swal.fire('Advertencia', 'Este material ya fue agregado.', 'warning');
+      showErrorAlert('Advertencia', 'Este material ya fue agregado.');
       return;
     }
 
@@ -115,22 +110,12 @@ export function SpecialNeedsSupportEditPage() {
 
       await updateSupport(id, supportData);
 
-      await Swal.fire({
-        icon: 'success',
-        title: 'Actualizado',
-        text: 'El soporte ha sido actualizado correctamente.',
-        confirmButtonColor: '#4f46e5',
-      });
+      await showSuccessAlert('Actualizado', 'El soporte ha sido actualizado correctamente.');
 
       navigate('/psychology/supports');
     } catch (error) {
       console.error('Error updating support:', error);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error al actualizar',
-        text: 'No se pudo actualizar el soporte.',
-        confirmButtonColor: '#ef4444',
-      });
+      showErrorAlert('Error al actualizar', 'No se pudo actualizar el soporte.');
     } finally {
       setSaving(false);
     }

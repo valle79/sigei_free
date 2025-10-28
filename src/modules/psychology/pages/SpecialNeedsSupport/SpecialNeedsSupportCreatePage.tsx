@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import { showSuccessAlert, showErrorAlert } from '../../../../shared/utils/sweetAlert';
 import { createSupport } from '../../service/SpecialNeedsSupport.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 
@@ -173,11 +173,11 @@ export function SpecialNeedsSupportCreatePage() {
 
     try {
       await createSupport({ ...formData, status: 'ACTIVE' });
-      Swal.fire('Éxito', 'Soporte creado correctamente', 'success');
+      showSuccessAlert('Éxito', 'Soporte creado correctamente');
       navigate('/psychology/supports');
     } catch (error) {
       console.error('Error creating support:', error);
-      Swal.fire('Error', 'No se pudo crear el soporte', 'error');
+      showErrorAlert('Error', 'No se pudo crear el soporte');
     } finally {
       setLoading(false);
     }
