@@ -13,6 +13,7 @@ import type {
   Schedule,
   UserCreateRequest,
   UserResponse,
+  ApiResponse,
 } from '../models/Institution.interface';
 
 // Configuración de la API
@@ -44,15 +45,21 @@ class InstitutionService {
         throw new Error(`Error ${response.status}: ${response.statusText}${errorText ? ` - ${errorText}` : ''}`);
       }
 
-      const data = await response.json();
-      console.log('✅ Datos recibidos:', data);
-      return data;
+      // Se espera que todas las respuestas exitosas sigan el formato ApiResponse
+      const apiResponse: ApiResponse<T> = await response.json();
+      console.log('✅ Datos recibidos:', apiResponse);
+
+      if (apiResponse.success) {
+        return apiResponse.data;
+      } else {
+        throw new Error(apiResponse.message || 'La operación en la API falló.');
+      }
     } catch (error) {
       console.error('💥 Error en la petición:', error);
       
       // Verificar si es un error de red/CORS
       if (error instanceof TypeError && error.message === 'Failed to fetch') {
-        throw new Error('Error de conexión: Verifica que el backend esté ejecutándose en http://localhost:8080 y que CORS esté configurado correctamente.');
+        throw new Error('Error de conexión: Verifica que el backend esté ejecutándose en http://localhost:9080 y que CORS esté configurado correctamente.');
       }
       
       throw error;
@@ -76,200 +83,49 @@ class InstitutionService {
 
   // Obtener institución por ID con información completa
   async getInstitutionById(id: string): Promise<InstitutionWithUsersAndClassroomsResponse> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error('Institución no encontrada');
-        }
-        throw new Error(`Error ${response.status}: ${response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al obtener institución por ID:', error);
-      throw error;
-    }
+    return this.makeRequest<InstitutionWithUsersAndClassroomsResponse>(`${API_BASE_URL}/${id}`);
   }
 
   // Crear institución con usuarios (director y auxiliares)
   async createInstitutionWithUsers(data: InstitutionCreateWithUsersRequest): Promise<Institution> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/with-users`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('Datos de entrada inválidos');
-        }
-        throw new Error(`Error ${response.status}: ${response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al crear institución con usuarios:', error);
-      throw error;
-    }
+    return this.makeRequest<Institution>(`${API_BASE_URL}/with-users`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   // Listar todas las instituciones con usuarios y aulas completas
   async getAllInstitutionsWithUsersAndClassrooms(): Promise<InstitutionWithUsersAndClassroomsResponse[]> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/with-users-classrooms`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Error ${response.status}: ${response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al obtener instituciones con usuarios y aulas:', error);
-      throw error;
-    }
+    return this.makeRequest<InstitutionWithUsersAndClassroomsResponse[]>(`${API_BASE_URL}/with-users-classrooms`);
   }
 
   // Actualizar institución
   async updateInstitution(id: string, data: InstitutionUpdateRequest): Promise<Institution> {
-    try {
-      console.log('Datos enviados al servidor:', JSON.stringify(data, null, 2));
-      console.log('ID de institución:', id);
-      
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      console.log('Respuesta del servidor:', response.status, response.statusText);
-
-      if (!response.ok) {
-        // Intentar obtener el mensaje de error del servidor
-        let errorMessage = 'Error desconocido';
-        try {
-          const errorData = await response.json();
-          console.log('Error del servidor:', errorData);
-          errorMessage = errorData.message || errorData.error || errorMessage;
-        } catch (e) {
-          const textError = await response.text();
-          console.log('Error text del servidor:', textError);
-          errorMessage = textError || errorMessage;
-        }
-        
-        if (response.status === 400) {
-          throw new Error(`Datos de entrada inválidos: ${errorMessage}`);
-        }
-        if (response.status === 404) {
-          throw new Error('Institución no encontrada');
-        }
-        throw new Error(`Error ${response.status}: ${errorMessage}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al actualizar institución:', error);
-      throw error;
-    }
+    return this.makeRequest<Institution>(`${API_BASE_URL}/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   }
 
   // Eliminar institución (eliminación lógica)
-  async deleteInstitution(id: string): Promise<Institution> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('La institución ya está eliminada');
-        }
-        if (response.status === 404) {
-          throw new Error('Institución no encontrada');
-        }
-        throw new Error(`Error ${response.status}: ${response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al eliminar institución:', error);
-      throw error;
-    }
+  async deleteInstitution(id: string): Promise<void> {
+    return this.makeRequest<void>(`${API_BASE_URL}/${id}`, {
+      method: 'DELETE',
+    });
   }
 
   // Restaurar institución eliminada
   async restoreInstitution(id: string): Promise<Institution> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/${id}/restore`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('La institución no está eliminada');
-        }
-        if (response.status === 404) {
-          throw new Error('Institución no encontrada');
-        }
-        throw new Error(`Error ${response.status}: ${response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al restaurar institución:', error);
-      throw error;
-    }
+    return this.makeRequest<Institution>(`${API_BASE_URL}/${id}/restore`, {
+      method: 'PUT',
+    });
   }
 
   // Eliminar aula (eliminación lógica)
   async deleteClassroom(institutionId: string, classroomId: string): Promise<void> {
-    try {
-      const response = await fetch(`${API_CLASSROOM_URL}/${classroomId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('El aula ya está eliminada');
-        }
-        if (response.status === 404) {
-          throw new Error('Aula no encontrada');
-        }
-        const errorText = await response.text();
-        throw new Error(`Error ${response.status}: ${errorText || response.statusText}`);
-      }
-
-      // El endpoint retorna NO_CONTENT (204), no hay body
-      return;
-    } catch (error) {
-      console.error('Error al eliminar aula:', error);
-      throw error;
-    }
+    return this.makeRequest<void>(`${API_CLASSROOM_URL}/${classroomId}`, {
+      method: 'DELETE',
+    });
   }
 
   // Actualizar aula
@@ -279,59 +135,17 @@ class InstitutionService {
     capacity: number;
     color: string;
   }): Promise<Classroom> {
-    try {
-      const response = await fetch(`${API_CLASSROOM_URL}/${classroomId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('Datos de entrada inválidos');
-        }
-        if (response.status === 404) {
-          throw new Error('Aula no encontrada');
-        }
-        const errorText = await response.text();
-        throw new Error(`Error ${response.status}: ${errorText || response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al actualizar aula:', error);
-      throw error;
-    }
+    return this.makeRequest<Classroom>(`${API_CLASSROOM_URL}/${classroomId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   }
 
   // Restaurar aula eliminada
   async restoreClassroom(institutionId: string, classroomId: string): Promise<Classroom> {
-    try {
-      const response = await fetch(`${API_CLASSROOM_URL}/${classroomId}/restore`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('El aula no está eliminada');
-        }
-        if (response.status === 404) {
-          throw new Error('Aula no encontrada');
-        }
-        const errorText = await response.text();
-        throw new Error(`Error ${response.status}: ${errorText || response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al restaurar aula:', error);
-      throw error;
-    }
+    return this.makeRequest<Classroom>(`${API_CLASSROOM_URL}/${classroomId}/restore`, {
+      method: 'PATCH',
+    });
   }
 
   // Crear nueva aula
@@ -342,28 +156,10 @@ class InstitutionService {
     color: string;
     institutionId: string;
   }): Promise<Classroom> {
-    try {
-      const response = await fetch(`${API_CLASSROOM_URL}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error('Datos de entrada inválidos');
-        }
-        const errorText = await response.text();
-        throw new Error(`Error ${response.status}: ${errorText || response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error al crear aula:', error);
-      throw error;
-    }
+    return this.makeRequest<Classroom>(`${API_CLASSROOM_URL}`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 }
 

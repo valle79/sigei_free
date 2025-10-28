@@ -150,6 +150,13 @@ export interface InstitutionCreateWithUsersRequest {
   dre: string;
 }
 
+// Definición de la estructura de la respuesta de la API
+export interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
 export interface InstitutionUpdateRequest {
   institutionInformation: InstitutionInformation;
   address: Address;
