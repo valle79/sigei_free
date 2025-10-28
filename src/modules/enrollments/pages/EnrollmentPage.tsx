@@ -1,6 +1,7 @@
 /**
  * Página: EnrollmentPage
  * Página principal del módulo de Matrículas - Gestión completa de matrículas y períodos académicos
+ * Consolidada con funcionalidad de IntegratedEnrollmentPage
  */
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -38,6 +39,8 @@ import type { Enrollment, AcademicPeriod } from "../models/enrollments.model";
 import { EnrollmentForm } from "../components/EnrollmentForm";
 import { AcademicPeriodForm } from "../components/AcademicPeriodForm";
 import { EnrollmentList } from "../components/EnrollmentList";
+import { IntegratedEnrollmentForm } from "../components/IntegratedEnrollmentForm";
+
 import { Modal } from "../components/Modal";
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
@@ -66,6 +69,9 @@ export function EnrollmentPage() {
   // Estados del modal de detalles
   const [showEnrollmentDetail, setShowEnrollmentDetail] = useState(false);
   const [detailEnrollment, setDetailEnrollment] = useState<Enrollment | null>(null);
+  
+  // Estado del modal de matrícula integrada
+  const [showIntegratedEnrollmentForm, setShowIntegratedEnrollmentForm] = useState(false);
   
   // Estados de búsqueda y filtros
   const [searchTerm, setSearchTerm] = useState("");
@@ -238,11 +244,7 @@ export function EnrollmentPage() {
     return { completed, total, percentage };
   }, []);
 
-  // Manejar acciones del formulario - Memoizadas para optimización
-  const handleCreateEnrollment = useCallback(() => {
-    setEditingEnrollment(null);
-    setShowEnrollmentForm(true);
-  }, []);
+
 
   const handleEditEnrollment = useCallback((enrollment: Enrollment) => {
     setEditingEnrollment(enrollment);
@@ -464,6 +466,8 @@ export function EnrollmentPage() {
     setShowEnrollmentDetail(true);
   }, []);
 
+
+
   // Filtrar matrículas localmente - Memoizado para optimización
   const filteredEnrollments = useMemo(() => {
     return enrollments.filter(enrollment => {
@@ -615,6 +619,8 @@ export function EnrollmentPage() {
         </nav>
       </div>
 
+
+
       {/* Contenido de las pestañas */}
       {activeTab === "enrollments" && (
         <>
@@ -707,9 +713,25 @@ export function EnrollmentPage() {
                   Actualizar
                 </button>
 
+                {/* Botón de exportar todas las matrículas a PDF */}
+                {filteredEnrollments.length > 0 && (
+                  <button
+                    onClick={() => {
+                      import('../service/SimplePdfExport.service').then(({ default: SimplePdfExportService }) => {
+                        SimplePdfExportService.generateMultipleEnrollmentsPdf(filteredEnrollments);
+                      });
+                    }}
+                    className="flex items-center px-4 py-2.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-medium transition-colors"
+                    title={`Exportar ${filteredEnrollments.length} matrículas a PDF`}
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    Exportar PDFs ({filteredEnrollments.length})
+                  </button>
+                )}
+
                 <button
-                  onClick={handleCreateEnrollment}
-                  className="flex items-center px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                  onClick={() => setShowIntegratedEnrollmentForm(true)}
+                  className="flex items-center px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   Nueva Matrícula
@@ -1237,6 +1259,80 @@ export function EnrollmentPage() {
               </div>
         )}
       </Modal>
+
+      {/* Modal de Nueva Matrícula Integrada */}
+      <Modal
+        isOpen={showIntegratedEnrollmentForm}
+        onClose={() => setShowIntegratedEnrollmentForm(false)}
+        title="Creando Matricula"
+        size="4xl"
+      >
+        <IntegratedEnrollmentForm
+          onEnrollmentCreated={async (enrollment) => {
+            // Agregar la nueva matrícula a la lista
+            setEnrollments(prev => [enrollment, ...prev]);
+            
+            // Cerrar el modal
+            setShowIntegratedEnrollmentForm(false);
+            
+            // Calcular progreso de documentos
+            const progress = calculateDocumentProgress(enrollment);
+            
+            // Mostrar modal de éxito con SweetAlert2 incluyendo progreso de documentos
+            await Swal.fire({
+              title: '¡Matrícula Creada Exitosamente!',
+              html: `
+                <div style="text-align: left; margin: 1rem 0;">
+                  <div style="background: #f8f9fa; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                      <strong>Código de Matrícula:</strong>
+                      <span>${enrollment.enrollmentCode || enrollment.id}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                      <strong>Año Académico:</strong>
+                      <span>${enrollment.academicYear}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                      <strong>Estado:</strong>
+                      <span style="background: #E8F5E8; color: #2E7D32; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">
+                        ${getStatusText(enrollment.enrollmentStatus || 'PENDING')}
+                      </span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                      <strong>Fecha de Matrícula:</strong>
+                      <span>${enrollment.enrollmentDate ? new Date(enrollment.enrollmentDate).toLocaleDateString('es-PE') : 'Hoy'}</span>
+                    </div>
+                    <div style="border-top: 1px solid #e0e0e0; padding-top: 1rem;">
+                      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <strong>Progreso de Documentos:</strong>
+                        <span style="font-size: 0.9rem; color: #666;">${progress.completed}/${progress.total} (${progress.percentage}%)</span>
+                      </div>
+                      <div style="background: #e0e0e0; height: 8px; border-radius: 4px; overflow: hidden;">
+                        <div style="background: linear-gradient(90deg, #4CAF50, #66BB6A); height: 100%; width: ${progress.percentage}%; border-radius: 4px; transition: width 0.3s ease;"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <p style="text-align: center; color: #666; margin: 0;">
+                    La matrícula ha sido registrada correctamente en el sistema.<br>
+                    Puede proceder con la documentación requerida y el proceso de inscripción.
+                  </p>
+                </div>
+              `,
+              icon: 'success',
+              confirmButtonText: 'Entendido',
+              confirmButtonColor: '#059669',
+              width: '500px',
+              showCloseButton: true
+            });
+            
+            // Mostrar notificación adicional
+            showNotification('success', `Matrícula creada exitosamente. Progreso de documentos: ${progress.percentage}%`);
+          }}
+          onCancel={() => setShowIntegratedEnrollmentForm(false)}
+        />
+      </Modal>
+
+
     </div>
   );
 }
