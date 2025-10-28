@@ -13,7 +13,13 @@ export const studentRoutes = (
      <>
           <Route path="estudiantes" element={<StudentPage />} />
           <Route path="estudiantes/nuevo" element={<StudentCreatePage />} />
-          <Route path="estudiantes/:id" element={<StudentDetailPage />} />
-          <Route path="estudiantes/:id/editar" element={<StudentEditPage />} />
+          <Route
+               path="estudiantes/:studentId"
+               element={<StudentDetailPage />}
+          />
+          <Route
+               path="estudiantes/:studentId/editar"
+               element={<StudentEditPage />}
+          />
      </>
 );

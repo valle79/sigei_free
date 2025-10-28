@@ -274,6 +274,7 @@ export function UserPage() {
               <option value="AUXILIAR">Auxiliar</option>
               <option value="PADRE">Padre</option>
               <option value="MADRE">Madre</option>
+              <option value="PROFESOR">Profesor</option>
             </select>
           </div>
           <div className="flex items-end">

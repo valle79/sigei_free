@@ -72,6 +72,7 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
       DIRECTOR: "Director",
       AUXILIAR: "Auxiliar",
       TUTOR: "Tutor",
+      PROFESOR: "Profesor",
     };
     return roleLabels[role] || role;
   };

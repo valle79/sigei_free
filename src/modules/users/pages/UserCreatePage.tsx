@@ -156,6 +156,7 @@ export function UserCreatePage() {
   const roles: { value: UserRole; label: string }[] = [
     { value: "ADMIN", label: "Administrador" },
     { value: "DIRECTOR", label: "Director" },
+    { value: "PROFESOR", label: "Profesor" },
     { value: "TUTOR", label: "Tutor" },
     { value: "AUXILIAR", label: "Auxiliar" },
     { value: "PADRE", label: "Padre" },
