@@ -66,8 +66,6 @@ class PsychologyService {
     return enrichedEvaluations;
   }
 
-
-
   async getAllEvaluations(): Promise<PsychologicalEvaluation[]> {
     const data = await this.fetchData<PsychologicalEvaluation[]>(API_BASE_URL);
     return this.enrichWithNames(data);
