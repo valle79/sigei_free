@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import type { Event, EventCreateRequest } from "../models/events.model"
 import { TIPO_EVENTO, TIPO_EVENTO_LABELS } from "../models/events.model"
 import { EventsService } from "../service/Events.service"
@@ -34,11 +34,7 @@ export function Events() {
     createdBy: "admin",
   })
 
-  useEffect(() => {
-    cargarDatos()
-  }, [showInactivos])
-
-  const cargarDatos = async (inactivos?: boolean) => {
+  const cargarDatos = useCallback(async (inactivos?: boolean) => {
     try {
       setLoading(true)
       const isInactive = inactivos !== undefined ? inactivos : showInactivos
@@ -46,14 +42,34 @@ export function Events() {
         isInactive ? EventsService.listInactiveEvents() : EventsService.listActiveEvents(),
         EventsService.getTestInstitutions(),
       ])
-      setEventos(eventosData)
-      setInstituciones(institucionesData)
+
+      // Validate that eventosData is an array
+      if (!Array.isArray(eventosData)) {
+        console.error("Error: La respuesta de eventos no es un array", eventosData)
+        setEventos([])
+      } else {
+        setEventos(eventosData)
+      }
+
+      // Validate that institucionesData is an array
+      if (!Array.isArray(institucionesData)) {
+        console.error("Error: La respuesta de instituciones no es un array", institucionesData)
+        setInstituciones([])
+      } else {
+        setInstituciones(institucionesData)
+      }
     } catch (error) {
       console.error("Error al cargar datos:", error)
+      setEventos([]) // Initialize as empty array in case of error
+      setInstituciones([]) // Initialize as empty array in case of error
     } finally {
       setLoading(false)
     }
-  }
+  }, [showInactivos])
+
+  useEffect(() => {
+    cargarDatos()
+  }, [cargarDatos])
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {}
