@@ -93,15 +93,51 @@ export default function AcademicPage() {
     navigate("/gestion-academica/nuevo", { replace: false });
   };
 
-  const handleView = (item: CatalogRegistration) => {
+  const handleViewDetails = (item: CatalogRegistration) => {
     setSelected(item);
-    if (item.course.id) navigate(`/gestion-academica/${item.course.id}`, { replace: false });
+    if (item.course.id) {
+      navigate(`/gestion-academica/${item.course.id}`, { replace: false });
+    }
   };
 
   const handleEdit = (item: CatalogRegistration) => {
     setSelected(item);
     setFormOpen(true);
-    if (item.course.id) navigate(`/gestion-academica/${item.course.id}/editar`, { replace: false });
+    if (item.course.id) {
+      navigate(`/gestion-academica/${item.course.id}/editar`, { replace: false });
+    }
+  };
+
+  const handleDelete = async (id: UUID, name: string) => {
+    const result = await showDeleteConfirm(`el curso "${name}"`);
+    if (!result.isConfirmed) return;
+
+    showLoadingAlert("Desactivando...");
+    try {
+      await academicApi.deactivate(id);
+      closeAlert();
+      await showSuccessAlert("Curso desactivado");
+      await load();
+    } catch (e: any) {
+      closeAlert();
+      showErrorAlert("Error al desactivar", e.message || "Error desconocido");
+    }
+  };
+
+  const handleRestore = async (id: UUID, name: string) => {
+    const result = await showRestoreConfirm(`el curso "${name}"`);
+    if (!result.isConfirmed) return;
+
+    showLoadingAlert("Activando...");
+    try {
+      await academicApi.activate(id);
+      closeAlert();
+      await showSuccessAlert("Curso activado");
+      await load();
+    } catch (e: any) {
+      closeAlert();
+      showErrorAlert("Error al activar", e.message || "Error desconocido");
+    }
   };
 
   const closeForm = () => {
@@ -146,49 +182,15 @@ export default function AcademicPage() {
       showErrorAlert("Error al guardar", e.message || "Error desconocido");
     }
   };
-
-  const askDeactivate = async (courseId: UUID) => {
-    const result = await showDeleteConfirm("el curso");
-    if (!result.isConfirmed) return;
-
-    showLoadingAlert("Desactivando...");
-    try {
-      await academicApi.deactivate(courseId);
-      closeAlert();
-      await showSuccessAlert("Curso desactivado");
-      await load();
-    } catch (e: any) {
-      closeAlert();
-      showErrorAlert("Error al desactivar", e.message || "Error desconocido");
-    }
-  };
-
-  const askActivate = async (courseId: UUID) => {
-    const result = await showRestoreConfirm("el curso");
-    if (!result.isConfirmed) return;
-
-    showLoadingAlert("Activando...");
-    try {
-      await academicApi.activate(courseId);
-      closeAlert();
-      await showSuccessAlert("Curso activado");
-      await load();
-    } catch (e: any) {
-      closeAlert();
-      showErrorAlert("Error al activar", e.message || "Error desconocido");
-    }
-  };
-
-  return (
-  <div className="max-w-7xl mx-auto">
-    {/* Encabezado y filtros */}
+return (
+  <div className="max-w-7xl mx-auto px-4 py-6 scroll-smooth">
     {!formOpen && (
       <>
         {/* Encabezado */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
           <div>
-            <h1 className="text-xl font-semibold text-gray-800 flex items-center">
-              <BookOpen className="h-6 w-6 mr-2 text-indigo-600" />
+            <h1 className="text-2xl font-bold text-gray-900 flex items-center">
+              <BookOpen className="h-7 w-7 mr-2 text-indigo-600" />
               Gestión Académica
             </h1>
             <p className="text-sm text-gray-500">
@@ -197,31 +199,54 @@ export default function AcademicPage() {
           </div>
           <button
             onClick={handleCreate}
-            className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded hover:bg-indigo-700"
+            className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
           >
             + Nuevo Registro
           </button>
         </div>
 
-        {/* Filtros en contenedor rectangular */}
-        <div className="bg-white border border-gray-300 rounded-md p-4 mb-4 shadow-sm">
+        {/* Filtros */}
+        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <input
               type="text"
-              placeholder="Nombre del curso..."
+              placeholder="Buscar curso..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-md text-sm w-full md:w-64"
+              className="px-3 py-2 border border-gray-300 rounded-md text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as FilterType)}
-              className="px-3 py-2 border border-gray-300 rounded-md text-sm w-full md:w-48"
-            >
-              <option value="all">Todos los estados</option>
-              <option value="active">Activos</option>
-              <option value="inactive">Inactivos</option>
-            </select>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setFilter("all")}
+                className={`px-3 py-1.5 text-sm rounded-md border ${
+                  filter === "all"
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-white text-gray-700 border-gray-300"
+                }`}
+              >
+                Todos
+              </button>
+              <button
+                onClick={() => setFilter("active")}
+                className={`px-3 py-1.5 text-sm rounded-md border ${
+                  filter === "active"
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-white text-gray-700 border-gray-300"
+                }`}
+              >
+                Activos
+              </button>
+              <button
+                onClick={() => setFilter("inactive")}
+                className={`px-3 py-1.5 text-sm rounded-md border ${
+                  filter === "inactive"
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-white text-gray-700 border-gray-300"
+                }`}
+              >
+                Inactivos
+              </button>
+            </div>
           </div>
         </div>
       </>
@@ -235,7 +260,7 @@ export default function AcademicPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="p-8 border rounded-lg text-center text-gray-500">
-          <p className="text-lg">No hay registros para mostrar</p>
+          <p className="text-lg font-medium">No hay registros para mostrar</p>
           <p className="text-sm mt-2">
             {filter === "all"
               ? "Haz clic en 'Nuevo Registro' para comenzar"
@@ -245,20 +270,25 @@ export default function AcademicPage() {
       ) : (
         <AcademicTable
           data={filtered}
-          onView={handleView}
+          onViewDetails={handleViewDetails}
           onEdit={handleEdit}
-          onDeactivate={askDeactivate}
-          onActivate={askActivate}
+          onDelete={handleDelete}
+          onRestore={handleRestore}
         />
       )
     )}
 
-    {/* Formulario */}
-    <AcademicForm
-      initialData={selected}
-      isOpen={formOpen}
-      onSubmit={submitForm}
-      onCancel={closeForm}
-    />
+    {/* Formulario con scroll interno */}
+    {formOpen && (
+      <div className="overflow-y-auto max-h-[85vh]">
+        <AcademicForm
+          initialData={selected}
+          isOpen={formOpen}
+          onSubmit={submitForm}
+          onCancel={closeForm}
+        />
+      </div>
+    )}
   </div>
-);}
+);
+}

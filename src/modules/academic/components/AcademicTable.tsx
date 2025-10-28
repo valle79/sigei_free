@@ -1,41 +1,57 @@
 import type { CatalogRegistration, UUID } from "../models/catalog";
-import { Eye, Pencil, Trash2, RotateCcw } from "lucide-react";
+import { Eye, Edit3, Trash2, RotateCcw } from "lucide-react";
 
 interface Props {
   data: CatalogRegistration[];
-  onView: (item: CatalogRegistration) => void;
+  onViewDetails: (item: CatalogRegistration) => void;
   onEdit: (item: CatalogRegistration) => void;
-  onDeactivate: (courseId: UUID) => void;
-  onActivate: (courseId: UUID) => void;
+  onDelete: (id: UUID, name: string) => Promise<void>;
+  onRestore: (id: UUID, name: string) => Promise<void>;
 }
 
-export default function AcademicTable({ data, onView, onEdit, onDeactivate, onActivate }: Props) {
+export default function AcademicTable({
+  data,
+  onViewDetails,
+  onEdit,
+  onDelete,
+  onRestore,
+}: Props) {
   return (
-    <div className="overflow-x-auto bg-white rounded-lg shadow border border-gray-200">
-      <table className="min-w-full text-sm">
-        <thead className="bg-gray-100 text-gray-600 uppercase text-xs">
+    <div className="overflow-x-auto bg-white rounded-lg shadow-sm border border-gray-200">
+      <table className="min-w-full text-sm text-gray-700">
+        <thead className="bg-white text-gray-700 uppercase text-xs font-semibold border-b border-gray-200">
           <tr>
-            <th className="px-4 py-3">Código</th>
-            <th className="px-4 py-3">Nombre</th>
-            <th className="px-4 py-3">Área</th>
-            <th className="px-4 py-3">Nivel</th>
-            <th className="px-4 py-3">Estado</th>
+            <th className="px-4 py-3 text-left">Código</th>
+            <th className="px-4 py-3 text-left">Nombre</th>
+            <th className="px-4 py-3 text-left">Área</th>
+            <th className="px-4 py-3 text-left">Nivel</th>
+            <th className="px-4 py-3 text-left">Estado</th>
             <th className="px-4 py-3 text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-200">
+        <tbody className="divide-y divide-gray-100">
           {data.map((item) => {
             const c = item.course;
+            const nivel = ["3 años", "4 años", "5 años"].includes(c.ageLevel)
+              ? c.ageLevel
+              : c.ageLevel || "—";
+
             return (
-              <tr key={c.id ?? c.code} className="hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-700">{c.code}</td>
-                <td className="px-4 py-3 text-gray-700">{c.name}</td>
-                <td className="px-4 py-3 text-gray-700">{c.areaCurricular}</td>
-                <td className="px-4 py-3 text-gray-700">{c.ageLevel}</td>
+              <tr key={c.id ?? c.code} className="hover:bg-gray-50 transition-colors">
+                <td className="px-4 py-3">{c.code}</td>
+                <td className="px-4 py-3 font-medium">{c.name}</td>
+                <td className="px-4 py-3">{c.areaCurricular}</td>
+                <td className="px-4 py-3">
+                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
+                    {nivel}
+                  </span>
+                </td>
                 <td className="px-4 py-3">
                   <span
                     className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                      c.active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                      c.active
+                        ? "bg-green-100 text-green-700"
+                        : "bg-red-100 text-red-700"
                     }`}
                   >
                     {c.active ? "Activo" : "Inactivo"}
@@ -44,34 +60,45 @@ export default function AcademicTable({ data, onView, onEdit, onDeactivate, onAc
                 <td className="px-4 py-3 text-center">
                   <div className="flex justify-center gap-2">
                     <button
-                      onClick={() => onView(item)}
-                      className="p-2 bg-gray-200 rounded hover:bg-gray-300 text-gray-700"
-                      title="Ver"
+                      onClick={() => onViewDetails(item)}
+                      className="inline-flex items-center px-2 py-1 border border-blue-300 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors duration-200"
+                      title="Ver detalles"
                     >
-                      <Eye className="w-4 h-4" />
+                      <Eye className="h-4 w-4 mr-1" />
                     </button>
-                    <button
-                      onClick={() => onEdit(item)}
-                      className="p-2 bg-blue-600 rounded hover:bg-blue-700 text-white"
-                      title="Editar"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
+
                     {c.active ? (
                       <button
-                        onClick={() => c.id && onDeactivate(c.id)}
-                        className="p-2 bg-red-600 rounded hover:bg-red-700 text-white"
-                        title="Eliminar"
+                        onClick={() => onEdit(item)}
+                        className="inline-flex items-center px-2 py-1 border border-indigo-300 rounded-md text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors duration-200"
+                        title="Editar curso"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Edit3 className="h-4 w-4 mr-1" />
+                      </button>
+                    ) : (
+                      <div
+                        className="inline-flex items-center px-2 py-1 border border-gray-300 rounded-md text-xs font-medium text-gray-500 bg-gray-100 cursor-not-allowed"
+                        title="Curso inactivo - No editable"
+                      >
+                        <Edit3 className="h-4 w-4 mr-1 opacity-50" />
+                      </div>
+                    )}
+
+                    {c.active ? (
+                      <button
+                        onClick={() => c.id && onDelete(c.id, c.name)}
+                        className="inline-flex items-center px-2 py-1 border border-red-300 rounded-md text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors duration-200"
+                        title="Eliminar curso"
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
                       </button>
                     ) : (
                       <button
-                        onClick={() => c.id && onActivate(c.id)}
-                        className="p-2 bg-green-600 rounded hover:bg-green-700 text-white"
-                        title="Restaurar"
+                        onClick={() => c.id && onRestore(c.id, c.name)}
+                        className="inline-flex items-center px-2 py-1 border border-green-300 rounded-md text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 transition-colors duration-200"
+                        title="Restaurar curso"
                       >
-                        <RotateCcw className="w-4 h-4" />
+                        <RotateCcw className="h-4 w-4 mr-1" />
                       </button>
                     )}
                   </div>
