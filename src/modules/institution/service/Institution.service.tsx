@@ -66,12 +66,12 @@ class InstitutionService {
 
   // Listar instituciones activas
   async getActiveInstitutions(): Promise<InstitutionCompleteResponse[]> {
-    return this.makeRequest<InstitutionCompleteResponse[]>(`${API_BASE_URL}/activos`);
+    return this.makeRequest<InstitutionCompleteResponse[]>(`${API_BASE_URL}/active`);
   }
 
   // Listar instituciones inactivas
   async getInactiveInstitutions(): Promise<InstitutionCompleteResponse[]> {
-    return this.makeRequest<InstitutionCompleteResponse[]>(`${API_BASE_URL}/inactivos`);
+    return this.makeRequest<InstitutionCompleteResponse[]>(`${API_BASE_URL}/inactive`);
   }
 
   // Obtener institución por ID con información completa
@@ -219,7 +219,7 @@ class InstitutionService {
   // Restaurar institución eliminada
   async restoreInstitution(id: string): Promise<Institution> {
     try {
-      const response = await fetch(`${API_BASE_URL}/${id}/restaurar`, {
+      const response = await fetch(`${API_BASE_URL}/${id}/restore`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -309,7 +309,7 @@ class InstitutionService {
   // Restaurar aula eliminada
   async restoreClassroom(institutionId: string, classroomId: string): Promise<Classroom> {
     try {
-      const response = await fetch(`${API_CLASSROOM_URL}/${classroomId}/restaurar`, {
+      const response = await fetch(`${API_CLASSROOM_URL}/${classroomId}/restore`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
