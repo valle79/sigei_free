@@ -206,17 +206,18 @@ export function SpecialNeedsSupportCreatePage() {
                 <InputField label="Diagnóstico" name="diagnosis" value={formData.diagnosis} onChange={handleChange} required />
                 <InputField label="Fecha de Diagnóstico" name="diagnosisDate" type="date" value={formData.diagnosisDate} onChange={handleChange} required />
                 <InputField label="Diagnosticado Por" name="diagnosedBy" value={formData.diagnosedBy} onChange={handleChange} required />
-                <SelectField
+                 <SelectField
                   label="Tipo de Soporte"
                   name="supportType"
                   value={formData.supportType}
                   onChange={handleChange}
                   options={[
+                    { label: 'Cognitivo', value: 'COGNITIVO' },
                     { label: 'Motor', value: 'MOTOR' },
-                    { label: 'Cognitivo', value: 'COGNITIVE' },
-                    { label: 'Visual', value: 'VISUAL' },
-                    { label: 'Auditivo', value: 'AUDITORY' },
-                    { label: 'Otro', value: 'OTHER' },
+                    { label: 'Sensorial', value: 'SENSORIAL' },
+                    { label: 'Emocional', value: 'EMOCIONAL' },
+                    { label: 'Lenguaje', value: 'LENGUAJE' },
+                    { label: 'Conductual', value: 'CONDUCTUAL' },
                   ]}
                 />
               </div>

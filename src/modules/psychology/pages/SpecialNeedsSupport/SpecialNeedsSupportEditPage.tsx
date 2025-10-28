@@ -202,69 +202,69 @@ export function SpecialNeedsSupportEditPage() {
             </div>
           </section>
 
- {/* Diagnóstico */}
-<section>
-  <h2 className="text-lg font-semibold text-gray-700 mb-4">Diagnóstico</h2>
-  <div className="grid md:grid-cols-2 gap-4">
-    {/* Campo: Diagnóstico */}
-    <div>
-      <label className="block text-sm font-medium text-gray-700">Diagnóstico</label>
-      <input
-        type="text"
-        name="diagnosis"
-        value={formData.diagnosis}
-        onChange={handleChange}
-        required
-        className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
-      />
-    </div>
+          {/* Diagnóstico */}
+          <section>
+            <h2 className="text-lg font-semibold text-gray-700 mb-4">Diagnóstico</h2>
+            <div className="grid md:grid-cols-2 gap-4">
+              {/* Campo: Diagnóstico */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Diagnóstico</label>
+                <input
+                  type="text"
+                  name="diagnosis"
+                  value={formData.diagnosis}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
 
-    {/* Campo: Fecha de Diagnóstico */}
-    <div>
-      <label className="block text-sm font-medium text-gray-700">Fecha de Diagnóstico</label>
-      <input
-        type="date"
-        name="diagnosisDate"
-        value={formData.diagnosisDate}
-        onChange={handleChange}
-        required
-        className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
-      />
-    </div>
+              {/* Campo: Fecha de Diagnóstico */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Fecha de Diagnóstico</label>
+                <input
+                  type="date"
+                  name="diagnosisDate"
+                  value={formData.diagnosisDate}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
 
-    {/* Campo: Diagnosticado por */}
-    <div>
-      <label className="block text-sm font-medium text-gray-700">Diagnosticado por</label>
-      <input
-        type="text"
-        name="diagnosedBy"
-        value={formData.diagnosedBy}
-        onChange={handleChange}
-        required
-        className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
-      />
-    </div>
+              {/* Campo: Diagnosticado por */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Diagnosticado por</label>
+                <input
+                  type="text"
+                  name="diagnosedBy"
+                  value={formData.diagnosedBy}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
 
-    {/* Campo: Tipo de soporte */}
-    <div>
-      <label className="block text-sm font-medium text-gray-700">Tipo de Soporte</label>
-      <select
-        name="supportType"
-        value={formData.supportType}
-        onChange={handleChange}
-        required
-        className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
-      >
-        <option value="MOTOR">Motor</option>
-        <option value="COGNITIVE">Cognitivo</option>
-        <option value="VISUAL">Visual</option>
-        <option value="AUDITORY">Auditivo</option>
-        <option value="OTHER">Otro</option>
-      </select>
-    </div>
-  </div>
-</section>
-
+              {/* Campo: Tipo de soporte */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Tipo de Soporte</label>
+                <select
+                  name="supportType"
+                  value={formData.supportType}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                >
+                  <option value="COGNITIVO">Cognitivo</option>
+                  <option value="MOTOR">Motor</option>
+                  <option value="SENSORIAL">Sensorial</option>
+                  <option value="EMOCIONAL">Emocional</option>
+                  <option value="LENGUAJE">Lenguaje</option>
+                  <option value="CONDUCTUAL">Conductual</option>
+                </select>
+              </div>
+            </div>
+          </section>
 
           {/* Adaptaciones y Materiales */}
           <section>
