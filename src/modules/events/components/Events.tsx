@@ -1,12 +1,17 @@
 "use client"
 
-import type React from "react"
-import { useState, useEffect, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
+import { 
+  showSuccessAlert, 
+  showErrorAlert, 
+  showDeleteConfirm, 
+  showRestoreConfirm,
+  showConfirmDialog
+} from "../../../shared/utils/sweetAlert"
 import type { Event, EventCreateRequest } from "../models/events.model"
 import { TIPO_EVENTO, TIPO_EVENTO_LABELS } from "../models/events.model"
 import { EventsService } from "../service/Events.service"
 import { Plus, Edit2, Trash2, RotateCcw, X, Calendar, AlertCircle, CheckCircle, Eye } from "lucide-react"
-import Swal from "sweetalert2"
 
 export function Events() {
   const [eventos, setEventos] = useState<Event[]>([])
@@ -98,96 +103,16 @@ export function Events() {
     return Object.keys(errors).length === 0
   }
 
-  const showEventPreview = (evento: EventCreateRequest) => {
-    const attributes = []
-    if (evento.isHoliday) attributes.push("🎉 Feriado")
-    if (evento.isRecurring) attributes.push("🔄 Recurrente")
-    if (evento.isNational) attributes.push("🇵🇪 Nacional")
-    if (evento.affectsClasses) attributes.push("⚠️ Afecta Clases")
 
-    const previewHTML = `
-      <div style="text-align: left; padding: 20px; background: #f8f9fa; border-radius: 12px;">
-        <div style="margin-bottom: 16px;">
-          <p style="font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 0; font-weight: 600;">Título</p>
-          <p style="margin: 0; color: #333; font-weight: 500; font-size: 14px;">${evento.title}</p>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-          <div>
-            <p style="font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 0; font-weight: 600;">Fecha Inicio</p>
-            <p style="margin: 0; color: #333; font-weight: 500; font-size: 14px;">${new Date(evento.startDate).toLocaleDateString("es-PE")}</p>
-          </div>
-          ${
-            evento.endDate
-              ? `
-            <div>
-              <p style="font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 0; font-weight: 600;">Fecha Fin</p>
-              <p style="margin: 0; color: #333; font-weight: 500; font-size: 14px;">${new Date(evento.endDate).toLocaleDateString("es-PE")}</p>
-            </div>
-          `
-              : ""
-          }
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <p style="font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 0; font-weight: 600;">Descripción</p>
-          <p style="margin: 0; color: #555; font-size: 13px; line-height: 1.5;">${evento.description}</p>
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <p style="font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 0; font-weight: 600;">Tipo de Evento</p>
-          <p style="margin: 0; color: #333; font-weight: 500; font-size: 14px;">${TIPO_EVENTO_LABELS[evento.eventType]?.label}</p>
-        </div>
-
-        ${
-          attributes.length > 0
-            ? `
-          <div>
-            <p style="font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 8px 0; font-weight: 600;">Atributos</p>
-            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-              ${attributes.map((attr) => `<span style="display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;">${attr}</span>`).join("")}
-            </div>
-          </div>
-        `
-            : ""
-        }
-      </div>
-    `
-
-    return previewHTML
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!validateForm()) return
 
-    const previewHTML = showEventPreview(formData)
-
-    const result = await Swal.fire({
-      title: editingEvento ? "¿Actualizar Evento?" : "¿Agregar Evento?",
-      html: `
-        <div style="text-align: left;">
-          <p style="margin-bottom: 15px; color: #666;">
-            ${editingEvento ? "¿Estás seguro de actualizar este evento?" : "¿Estás seguro de agregar este evento?"}
-          </p>
-          ${previewHTML}
-        </div>
-      `,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#3b82f6",
-      cancelButtonColor: "#6b7280",
-      confirmButtonText: editingEvento ? "Actualizar" : "Agregar",
-      cancelButtonText: "Cancelar",
-      backdrop: true,
-      customClass: {
-        popup: "swal-popup",
-        title: "swal-title",
-        htmlContainer: "swal-html",
-        confirmButton: "swal-confirm-btn",
-        cancelButton: "swal-cancel-btn",
-      },
-    })
+    const result = await showConfirmDialog(
+      editingEvento ? "¿Actualizar Evento?" : "¿Agregar Evento?",
+      editingEvento ? "¿Estás seguro de actualizar este evento?" : "¿Estás seguro de agregar este evento?"
+    )
 
     if (!result.isConfirmed) return
 
@@ -200,31 +125,13 @@ export function Events() {
       setShowModal(false)
       resetForm()
       cargarDatos()
-
-      Swal.fire({
-        title: "¡Éxito!",
-        text: editingEvento ? "Evento actualizado correctamente" : "Evento creado correctamente",
-        icon: "success",
-        confirmButtonColor: "#3b82f6",
-        customClass: {
-          popup: "swal-popup",
-          title: "swal-title",
-          confirmButton: "swal-confirm-btn",
-        },
-      })
+      
+      showSuccessAlert(
+        editingEvento ? "Evento actualizado correctamente" : "Evento creado correctamente"
+      )
     } catch (error) {
       console.error("Error al guardar evento:", error)
-      Swal.fire({
-        title: "Error",
-        text: "Hubo un error al guardar el evento",
-        icon: "error",
-        confirmButtonColor: "#ef4444",
-        customClass: {
-          popup: "swal-popup",
-          title: "swal-title",
-          confirmButton: "swal-confirm-btn",
-        },
-      })
+      showErrorAlert("Error", "Hubo un error al guardar el evento")
     }
   }
 
@@ -248,33 +155,7 @@ export function Events() {
   }
 
   const handleDelete = async (evento: Event) => {
-  const previewHTML = showEventPreview(evento)
-
-  const result = await Swal.fire({
-    title: "¿Eliminar Evento?",
-    html: `
-      <div style="text-align: left;">
-        <p style="margin-bottom: 15px; color: #666;">
-          ¿Estás seguro de eliminar este evento?
-        </p>
-        ${previewHTML}
-      </div>
-    `,
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#ef4444",
-    cancelButtonColor: "#6b7280",
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
-    backdrop: true,
-    customClass: {
-      popup: "swal-popup",
-      title: "swal-title",
-      htmlContainer: "swal-html",
-      confirmButton: "swal-confirm-btn",
-      cancelButton: "swal-cancel-btn",
-    },
-  })
+  const result = await showDeleteConfirm(`${evento.title}`)
 
   if (!result.isConfirmed) return
 
@@ -284,94 +165,26 @@ export function Events() {
 
     await EventsService.logicalDeleteEvent(evento.eventId)
     cargarDatos()
-
-    Swal.fire({
-      title: "¡Eliminado!",
-      text: "Evento eliminado correctamente",
-      icon: "success",
-      confirmButtonColor: "#3b82f6",
-      customClass: {
-        popup: "swal-popup",
-        title: "swal-title",
-        confirmButton: "swal-confirm-btn",
-      },
-    })
+    showSuccessAlert("Evento eliminado correctamente")
   } catch (error) {
     console.error("Error al eliminar evento:", error)
-    Swal.fire({
-      title: "Error",
-      text: "Hubo un error al eliminar el evento",
-      icon: "error",
-      confirmButtonColor: "#ef4444",
-      customClass: {
-        popup: "swal-popup",
-        title: "swal-title",
-        confirmButton: "swal-confirm-btn",
-      },
-    })
+    showErrorAlert("Error", "Hubo un error al eliminar el evento")
   }
 }
 
 
   const handleRestore = async (evento: Event) => {
-    const previewHTML = showEventPreview(evento)
-
-    const result = await Swal.fire({
-      title: "¿Restaurar Evento?",
-      html: `
-        <div style="text-align: left;">
-          <p style="margin-bottom: 15px; color: #666; font-size: 14px;">
-            ¿Estás seguro que quieres restaurar este evento?
-          </p>
-          ${previewHTML}
-        </div>
-      `,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#10b981",
-      cancelButtonColor: "#6b7280",
-      confirmButtonText: "Restaurar",
-      cancelButtonText: "Cancelar",
-      backdrop: true,
-      customClass: {
-        popup: "swal-popup",
-        title: "swal-title",
-        htmlContainer: "swal-html",
-        confirmButton: "swal-confirm-btn",
-        cancelButton: "swal-cancel-btn",
-      },
-    })
+    const result = await showRestoreConfirm(`${evento.title}`)
 
     if (!result.isConfirmed) return
 
     try {
       await EventsService.restoreEvent(evento.eventId)
       await cargarDatos(false)
-
-      Swal.fire({
-        title: "¡Restaurado!",
-        text: "Evento restaurado correctamente",
-        icon: "success",
-        confirmButtonColor: "#3b82f6",
-        customClass: {
-          popup: "swal-popup",
-          title: "swal-title",
-          confirmButton: "swal-confirm-btn",
-        },
-      })
+      showSuccessAlert("Evento restaurado correctamente")
     } catch (error) {
       console.error("Error al restaurar evento:", error)
-      Swal.fire({
-        title: "Error",
-        text: "Hubo un error al restaurar el evento",
-        icon: "error",
-        confirmButtonColor: "#ef4444",
-        customClass: {
-          popup: "swal-popup",
-          title: "swal-title",
-          confirmButton: "swal-confirm-btn",
-        },
-      })
+      showErrorAlert("Error", "Hubo un error al restaurar el evento")
     }
   }
 
@@ -924,84 +737,6 @@ export function Events() {
         </div>
       )}
 
-      <style>{`
-        @keyframes fade-in {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-
-        @keyframes scale-in {
-          from {
-            opacity: 0;
-            transform: scale(0.95);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
-        }
-
-        .animate-fade-in {
-          animation: fade-in 0.2s ease-in-out;
-        }
-
-        .animate-scale-in {
-          animation: scale-in 0.2s ease-in-out;
-        }
-
-        /* improved SweetAlert styling */
-        .swal-popup {
-          border-radius: 12px !important;
-          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15) !important;
-          padding: 30px !important;
-          background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%) !important;
-        }
-
-        .swal-title {
-          font-size: 24px !important;
-          font-weight: 700 !important;
-          color: #1f2937 !important;
-          margin-bottom: 15px !important;
-        }
-
-        .swal-html {
-          font-size: 14px !important;
-          color: #4b5563 !important;
-          line-height: 1.6 !important;
-        }
-
-        .swal-confirm-btn {
-          border-radius: 8px !important;
-          padding: 10px 24px !important;
-          font-weight: 600 !important;
-          font-size: 14px !important;
-          transition: all 0.3s ease !important;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
-        }
-
-        .swal-confirm-btn:hover {
-          transform: translateY(-2px) !important;
-          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15) !important;
-        }
-
-        .swal-cancel-btn {
-          border-radius: 8px !important;
-          padding: 10px 24px !important;
-          font-weight: 600 !important;
-          font-size: 14px !important;
-          background-color: #e5e7eb !important;
-          color: #374151 !important;
-          transition: all 0.3s ease !important;
-        }
-
-        .swal-cancel-btn:hover {
-          background-color: #d1d5db !important;
-        }
-      `}</style>
     </div>
   )
 }
