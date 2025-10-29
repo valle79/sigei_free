@@ -5,7 +5,24 @@ import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 import { showErrorAlert, showSuccessAlert } from '../../../../shared/utils/sweetAlert';
 import { Stepper } from '../../components/Stepper';
-import '../../components/FormStyles.css';
+// FormStyles.css classes are now integrated directly into the component
+
+// ---------- CSS Styles ----------
+const formStyles = `
+  /* Blue color classes */
+  .bg-blue-100 { background-color: #dbeafe; }
+  .text-blue-800 { color: #1e40af; }
+  .text-blue-600 { color: #2563eb; }
+  .text-blue-900 { color: #1e3a8a; }
+  .hover\\:text-blue-900:hover { color: #1e3a8a; }
+  
+  /* Green color classes */
+  .bg-green-100 { background-color: #dcfce7; }
+  .text-green-800 { color: #166534; }
+  .text-green-600 { color: #16a34a; }
+  .text-green-900 { color: #14532d; }
+  .hover\\:text-green-900:hover { color: #14532d; }
+`;
 
 export function SpecialNeedsSupportEditPage() {
   const navigate = useNavigate();
@@ -215,6 +232,7 @@ export function SpecialNeedsSupportEditPage() {
   // ---------------------- Formulario ----------------------
   return (
     <div className="min-h-screen bg-gray-50 py-10">
+      <style>{formStyles}</style>
       <div className="max-w-5xl mx-auto bg-white shadow-md rounded-lg p-8">
         <h1 className="text-2xl font-bold text-gray-800 mb-6">
           Editar Apoyo para Necesidades Especiales

@@ -5,7 +5,24 @@ import { createSupport } from '../../service/SpecialNeedsSupport.service';
 import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 import { Stepper } from '../../components/Stepper';
-import '../../components/FormStyles.css';
+// FormStyles.css classes are now integrated directly into the component
+
+// ---------- CSS Styles ----------
+const formStyles = `
+  /* Blue color classes */
+  .bg-blue-100 { background-color: #dbeafe; }
+  .text-blue-800 { color: #1e40af; }
+  .text-blue-600 { color: #2563eb; }
+  .text-blue-900 { color: #1e3a8a; }
+  .hover\\:text-blue-900:hover { color: #1e3a8a; }
+  
+  /* Green color classes */
+  .bg-green-100 { background-color: #dcfce7; }
+  .text-green-800 { color: #166534; }
+  .text-green-600 { color: #16a34a; }
+  .text-green-900 { color: #14532d; }
+  .hover\\:text-green-900:hover { color: #14532d; }
+`;
 
 // ---------- Inicialización del formulario ----------
 const initialFormState: Omit<SpecialNeedsSupport, 'status'> = {
@@ -270,6 +287,7 @@ export function SpecialNeedsSupportCreatePage() {
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
+      <style>{formStyles}</style>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white shadow rounded-lg">
           <div className="px-4 py-5 sm:px-6 border-b border-gray-200">

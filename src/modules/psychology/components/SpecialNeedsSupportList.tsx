@@ -21,6 +21,23 @@ interface SpecialNeedsSupportListProps {
   includeInactive?: boolean;
 }
 
+// ---------- CSS Styles ----------
+const formStyles = `
+  /* Blue color classes */
+  .bg-blue-100 { background-color: #dbeafe; }
+  .text-blue-800 { color: #1e40af; }
+  .text-blue-600 { color: #2563eb; }
+  .text-blue-900 { color: #1e3a8a; }
+  .hover\\:text-blue-900:hover { color: #1e3a8a; }
+  
+  /* Green color classes */
+  .bg-green-100 { background-color: #dcfce7; }
+  .text-green-800 { color: #166534; }
+  .text-green-600 { color: #16a34a; }
+  .text-green-900 { color: #14532d; }
+  .hover\\:text-green-900:hover { color: #14532d; }
+`;
+
 const SpecialNeedsSupportList: React.FC<SpecialNeedsSupportListProps> = ({ includeInactive = false }) => {
   const [supports, setSupports] = useState<EnrichedSupport[]>([]);
   const [filteredSupports, setFilteredSupports] = useState<EnrichedSupport[]>([]);
@@ -163,7 +180,8 @@ const SpecialNeedsSupportList: React.FC<SpecialNeedsSupportListProps> = ({ inclu
     return labels[type] || type;
   };
 
-  const getStatusBadge = (status: 'ACTIVE' | 'INACTIVE') => (
+  // ------------------ BADGE DE ESTADO ------------------
+  const getStatusBadge = (status: 'ACTIVE' | 'INACTIVE') =>
     status === 'ACTIVE' ? (
       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
         Activo
@@ -172,8 +190,7 @@ const SpecialNeedsSupportList: React.FC<SpecialNeedsSupportListProps> = ({ inclu
       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
         Inactivo
       </span>
-    )
-  );
+    );
 
   if (loading) {
     return (
@@ -203,6 +220,7 @@ const SpecialNeedsSupportList: React.FC<SpecialNeedsSupportListProps> = ({ inclu
 
   return (
     <div className="space-y-6">
+      <style>{formStyles}</style>
       {/* Resumen de estadísticas - Arriba */}
       {supports.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

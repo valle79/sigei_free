@@ -18,6 +18,16 @@ export function SpecialNeedsSupportDetailPage() {
   const [support, setSupport] = useState<EnrichedSupport | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // ---------- CSS Styles ----------
+  const formStyles = `
+    /* Green color classes */
+    .bg-green-100 { background-color: #dcfce7; }
+    .text-green-800 { color: #166534; }
+    .text-green-600 { color: #16a34a; }
+    .text-green-900 { color: #14532d; }
+    .hover\\:text-green-900:hover { color: #14532d; }
+  `;
+
   // ------------------ CARGAR DATOS ------------------
   useEffect(() => {
     if (id) loadSupport(id);
@@ -151,6 +161,7 @@ export function SpecialNeedsSupportDetailPage() {
   // ------------------ DETALLE ------------------
   return (
     <div className="min-h-screen bg-gray-50">
+      <style>{formStyles}</style>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="bg-white shadow rounded-lg">
           {/* HEADER */}
