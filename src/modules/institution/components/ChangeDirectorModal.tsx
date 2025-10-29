@@ -41,7 +41,7 @@ const ChangeDirectorModal: React.FC<ChangeDirectorModalProps> = ({
       const directors = allUsers.filter(
         user => 
           user.role === 'DIRECTOR' && 
-          user.status === 'A' && 
+          user.status === 'ACTIVE' && 
           (!user.institutionId || user.institutionId === '' || user.institutionId.trim() === '')
       );
       
