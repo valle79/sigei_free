@@ -5,7 +5,7 @@
 
 import type { User, CreateUserDto, UpdateUserDto, ApiResponse, UserFilters, UserStatus } from '../models/users.model'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9083/api'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9083/api/v1'
 
 export const usersService = {
   async getAll(): Promise<User[]> {

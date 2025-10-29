@@ -11,7 +11,7 @@ import type {
      StudentFilters,
 } from "../models/student.model";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9081/api";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9081/api/v1";
 
 export const studentsService = {
      async getAll(): Promise<Student[]> {
