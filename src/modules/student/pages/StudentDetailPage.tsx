@@ -46,11 +46,11 @@ export function StudentDetailPage() {
      }, [studentId, navigate]);
 
      const getStatusText = (status: string) => {
-          return status === "A" ? "Activo" : "Inactivo";
+          return status === "ACTIVE" ? "Activo" : "Inactivo";
      };
 
      const getStatusClass = (status: string) => {
-          return status === "A"
+          return status === "ACTIVE"
                ? "bg-green-100 text-green-800"
                : "bg-red-100 text-red-800";
      };
@@ -102,7 +102,7 @@ export function StudentDetailPage() {
                          </div>
                     </div>
                     <div className="flex space-x-3">
-                         {student.status === "A" && (
+                         {student.status === "ACTIVE" && (
                               <button
                                    onClick={() =>
                                         navigate(

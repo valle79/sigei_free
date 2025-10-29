@@ -11,13 +11,13 @@ interface StudentDetailProps {
 
 export function StudentDetail({ student }: StudentDetailProps) {
      const getStatusClass = (status: string) => {
-          return status === "A"
+          return status === "ACTIVE"
                ? "bg-green-100 text-green-800"
                : "bg-red-100 text-red-800";
      };
 
      const getStatusText = (status: string) => {
-          return status === "A" ? "Activo" : "Inactivo";
+          return status === "ACTIVE" ? "Activo" : "Inactivo";
      };
 
      return (

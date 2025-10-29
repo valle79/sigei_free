@@ -55,13 +55,13 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
      };
 
      const getStatusClass = (status: string) => {
-          return status === "A"
+          return status === "ACTIVE"
                ? "bg-green-100 text-green-800"
                : "bg-red-100 text-red-800";
      };
 
      const getStatusText = (status: string) => {
-          return status === "A" ? "Activo" : "Inactivo";
+          return status === "ACTIVE" ? "Activo" : "Inactivo";
      };
 
      const formatAge = (age: number) => {
@@ -211,9 +211,8 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                        title="Ver detalles"
                                                   >
                                                        <Eye className="h-4 w-4 mr-1" />
-                                                       Ver
                                                   </button>
-                                                  {student.status === "A" && (
+                                                  {student.status === "ACTIVE" && (
                                                        <>
                                                             <button
                                                                  onClick={() =>
@@ -225,7 +224,6 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                                  title="Editar estudiante"
                                                             >
                                                                  <Edit3 className="h-4 w-4 mr-1" />
-                                                                 Editar
                                                             </button>
                                                             <button
                                                                  onClick={() =>
@@ -238,11 +236,10 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                                  title="Eliminar estudiante"
                                                             >
                                                                  <Trash2 className="h-4 w-4 mr-1" />
-                                                                 Eliminar
                                                             </button>
                                                        </>
                                                   )}
-                                                  {student.status === "I" && (
+                                                  {student.status === "INACTIVE" && (
                                                        <button
                                                             onClick={() =>
                                                                  handleRestore(
@@ -254,7 +251,6 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                             title="Restaurar estudiante"
                                                        >
                                                             <RotateCcw className="h-4 w-4 mr-1" />
-                                                            Restaurar
                                                        </button>
                                                   )}
                                              </div>

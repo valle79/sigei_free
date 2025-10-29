@@ -136,9 +136,9 @@ export const studentsService = {
 
      async restore(studentId: string): Promise<string> {
           const response = await fetch(
-               `${API_URL}/students/${studentId}/restore`,
+               `${API_URL}/students/restore/${studentId}`,
                {
-                    method: "PATCH",
+                    method: "PUT",
                }
           );
           if (!response.ok) {

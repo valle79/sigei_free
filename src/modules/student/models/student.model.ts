@@ -69,7 +69,7 @@ export interface HealthControl {
      bmi: number
 }
 
-export type StudentStatus = 'A' | 'I'
+export type StudentStatus = 'ACTIVE' | 'INACTIVE'
 export type DocumentType = 'DNI' | 'CE' | 'PASAPORTE'
 export type Gender = 'MASCULINO' | 'FEMENINO'
 export type GuardianRole = 'PADRE' | 'MADRE' | 'TUTOR' | 'OTRO'

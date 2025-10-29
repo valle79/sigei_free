@@ -98,7 +98,7 @@ export function StudentPage() {
                setStudents((prev) =>
                     prev.map((student) =>
                          student.studentId === studentId
-                              ? { ...student, status: "I" }
+                              ? { ...student, status: "INACTIVE" }
                               : student
                     )
                );
@@ -125,7 +125,7 @@ export function StudentPage() {
                setStudents((prev) =>
                     prev.map((student) =>
                          student.studentId === studentId
-                              ? { ...student, status: "A" }
+                              ? { ...student, status: "ACTIVE" }
                               : student
                     )
                );
@@ -247,8 +247,8 @@ export function StudentPage() {
                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                               >
                                    <option value="">Todos los estados</option>
-                                   <option value="A">Activos</option>
-                                   <option value="I">Inactivos</option>
+                                   <option value="ACTIVE">Activos</option>
+                                   <option value="INACTIVE">Inactivos</option>
                               </select>
                          </div>
                          <div className="flex items-end">

@@ -178,12 +178,12 @@ export function StudentEdit({ student, onSubmit }: StudentEditProps) {
                               </label>
                               <select
                                    name="status"
-                                   value={formData.status || "A"}
+                                   value={formData.status || "ACTIVE"}
                                    onChange={handleChange}
                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                               >
-                                   <option value="A">Activo</option>
-                                   <option value="I">Inactivo</option>
+                                   <option value="ACTIVE">Activo</option>
+                                   <option value="INACTIVE">Inactivo</option>
                               </select>
                          </div>
 

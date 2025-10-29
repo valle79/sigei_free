@@ -157,7 +157,6 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                       title="Ver detalles"
                     >
                       <Eye className="h-4 w-4 mr-1" />
-                      Ver
                     </button>
                     {user.status === "A" ? (
                       <button
@@ -170,7 +169,6 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                         title="Editar usuario"
                       >
                         <Edit3 className="h-4 w-4 mr-1" />
-                        Editar
                       </button>
                     ) : (
                       <div
@@ -178,7 +176,6 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                         title="Usuario inactivo - No editable"
                       >
                         <Edit3 className="h-4 w-4 mr-1 opacity-50" />
-                        No Editable
                       </div>
                     )}
                     {user.status === "A" ? (
@@ -193,7 +190,6 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                         title="Eliminar usuario"
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
-                        Eliminar
                       </button>
                     ) : (
                       <button
@@ -207,7 +203,6 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                         title="Restaurar usuario"
                       >
                         <RotateCcw className="h-4 w-4 mr-1" />
-                        Restaurar
                       </button>
                     )}
                   </div>
