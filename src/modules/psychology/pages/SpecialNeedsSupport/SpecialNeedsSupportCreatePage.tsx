@@ -4,6 +4,8 @@ import { showSuccessAlert, showErrorAlert } from '../../../../shared/utils/sweet
 import { createSupport } from '../../service/SpecialNeedsSupport.service';
 import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
+import { Stepper } from '../../components/Stepper';
+import '../../components/FormStyles.css';
 
 // ---------- Inicialización del formulario ----------
 const initialFormState: Omit<SpecialNeedsSupport, 'status'> = {
@@ -138,12 +140,21 @@ export function SpecialNeedsSupportCreatePage() {
   const [material, setMaterial] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
+  const [currentStep, setCurrentStep] = useState(1);
 
   // Estados para las opciones de los selectores
   const [students, setStudents] = useState<Array<{ id: string; name: string }>>([]);
   const [classrooms, setClassrooms] = useState<Array<{ id: string; name: string }>>([]);
   const [institutions, setInstitutions] = useState<Array<{ id: string; name: string }>>([]);
   const [evaluators, setEvaluators] = useState<Array<{ id: string; name: string }>>([]);
+
+  // Definición de pasos
+  const steps = [
+    'Información Básica',
+    'Diagnóstico',
+    'Adaptaciones y Materiales',
+    'Información Adicional'
+  ];
 
   // Cargar datos de referencia al montar el componente
   useEffect(() => {
@@ -224,6 +235,23 @@ export function SpecialNeedsSupportCreatePage() {
     }
   };
 
+  const nextStep = () => {
+    if (currentStep < steps.length) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  // Función para ir directamente a un paso específico
+  const goToStep = (step: number) => {
+    setCurrentStep(step);
+  };
+
   if (loadingData) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -249,159 +277,221 @@ export function SpecialNeedsSupportCreatePage() {
             <p className="mt-1 text-sm text-gray-500">Agregar un nuevo apoyo para un estudiante</p>
           </div>
           <div className="p-6">
+            <Stepper steps={steps} currentStep={currentStep} />
+            
+            {/* Botones para saltar a cualquier paso */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              {steps.map((step, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => goToStep(index + 1)}
+                  className={`px-3 py-1 text-sm rounded-md ${
+                    currentStep === index + 1
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  {step}
+                </button>
+              ))}
+            </div>
+            
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Información Básica */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <SelectField
-                  label="Estudiante"
-                  name="studentId"
-                  value={formData.studentId}
-                  onChange={handleChange}
-                  options={students.map(s => ({ label: s.name, value: s.id }))}
-                  required
-                />
-                <SelectField
-                  label="Aula"
-                  name="classroomId"
-                  value={formData.classroomId}
-                  onChange={handleChange}
-                  options={classrooms.map(c => ({ label: c.name, value: c.id }))}
-                  required
-                />
-                <SelectField
-                  label="Institución"
-                  name="institutionId"
-                  value={formData.institutionId}
-                  onChange={handleChange}
-                  options={institutions.map(i => ({ label: i.name, value: i.id }))}
-                  required
-                />
-                <InputField
-                  label="Año Académico"
-                  name="academicYear"
-                  type="number"
-                  value={formData.academicYear}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              {/* Paso 1: Información Básica */}
+              {currentStep === 1 && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <SelectField
+                      label="Estudiante"
+                      name="studentId"
+                      value={formData.studentId}
+                      onChange={handleChange}
+                      options={students.map(s => ({ label: s.name, value: s.id }))}
+                      required
+                    />
+                    <SelectField
+                      label="Aula"
+                      name="classroomId"
+                      value={formData.classroomId}
+                      onChange={handleChange}
+                      options={classrooms.map(c => ({ label: c.name, value: c.id }))}
+                      required
+                    />
+                    <SelectField
+                      label="Institución"
+                      name="institutionId"
+                      value={formData.institutionId}
+                      onChange={handleChange}
+                      options={institutions.map(i => ({ label: i.name, value: i.id }))}
+                      required
+                    />
+                    <InputField
+                      label="Año Académico"
+                      name="academicYear"
+                      type="number"
+                      value={formData.academicYear}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+                </div>
+              )}
 
-              {/* Diagnóstico */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <InputField
-                  label="Diagnóstico"
-                  name="diagnosis"
-                  value={formData.diagnosis}
-                  onChange={handleChange}
-                  required
-                />
-                <InputField
-                  label="Fecha de Diagnóstico"
-                  name="diagnosisDate"
-                  type="date"
-                  value={formData.diagnosisDate}
-                  onChange={handleChange}
-                  required
-                />
-                <SelectField
-                  label="Diagnosticado Por"
-                  name="diagnosedBy"
-                  value={formData.diagnosedBy}
-                  onChange={handleChange}
-                  options={evaluators.map(e => ({ label: e.name, value: e.id }))}
-                  required
-                />
-                <SelectField
-                  label="Tipo de Soporte"
-                  name="supportType"
-                  value={formData.supportType}
-                  onChange={handleChange}
-                  options={[
-                    { label: 'Cognitivo', value: 'COGNITIVO' },
-                    { label: 'Motor', value: 'MOTOR' },
-                    { label: 'Sensorial', value: 'SENSORIAL' },
-                    { label: 'Emocional', value: 'EMOCIONAL' },
-                    { label: 'Lenguaje', value: 'LENGUAJE' },
-                    { label: 'Conductual', value: 'CONDUCTUAL' },
-                  ]}
-                  required
-                />
-              </div>
+              {/* Paso 2: Diagnóstico */}
+              {currentStep === 2 && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <InputField
+                      label="Diagnóstico"
+                      name="diagnosis"
+                      value={formData.diagnosis}
+                      onChange={handleChange}
+                      required
+                    />
+                    <InputField
+                      label="Fecha de Diagnóstico"
+                      name="diagnosisDate"
+                      type="date"
+                      value={formData.diagnosisDate}
+                      onChange={handleChange}
+                      required
+                    />
+                    <SelectField
+                      label="Diagnosticado Por"
+                      name="diagnosedBy"
+                      value={formData.diagnosedBy}
+                      onChange={handleChange}
+                      options={evaluators.map(e => ({ label: e.name, value: e.id }))}
+                      required
+                    />
+                    <SelectField
+                      label="Tipo de Soporte"
+                      name="supportType"
+                      value={formData.supportType}
+                      onChange={handleChange}
+                      options={[
+                        { label: 'Cognitivo', value: 'COGNITIVO' },
+                        { label: 'Motor', value: 'MOTOR' },
+                        { label: 'Sensorial', value: 'SENSORIAL' },
+                        { label: 'Emocional', value: 'EMOCIONAL' },
+                        { label: 'Lenguaje', value: 'LENGUAJE' },
+                        { label: 'Conductual', value: 'CONDUCTUAL' },
+                      ]}
+                      required
+                    />
+                  </div>
 
-              <TextAreaField
-                label="Descripción"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-              />
+                  <TextAreaField
+                    label="Descripción"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                  />
+                </div>
+              )}
 
-              <TagListField
-                label="Adaptaciones Requeridas"
-                items={formData.adaptationsRequired}
-                value={adaptation}
-                setValue={setAdaptation}
-                addItem={handleAddAdaptation}
-                removeItem={handleRemoveAdaptation}
-                colorClass="blue"
-              />
+              {/* Paso 3: Adaptaciones y Materiales */}
+              {currentStep === 3 && (
+                <div className="space-y-6">
+                  <TagListField
+                    label="Adaptaciones Requeridas"
+                    items={formData.adaptationsRequired}
+                    value={adaptation}
+                    setValue={setAdaptation}
+                    addItem={handleAddAdaptation}
+                    removeItem={handleRemoveAdaptation}
+                    colorClass="blue"
+                  />
 
-              <TagListField
-                label="Materiales de Soporte"
-                items={formData.supportMaterials}
-                value={material}
-                setValue={setMaterial}
-                addItem={handleAddMaterial}
-                removeItem={handleRemoveMaterial}
-                colorClass="green"
-              />
+                  <TagListField
+                    label="Materiales de Soporte"
+                    items={formData.supportMaterials}
+                    value={material}
+                    setValue={setMaterial}
+                    addItem={handleAddMaterial}
+                    removeItem={handleRemoveMaterial}
+                    colorClass="green"
+                  />
+                </div>
+              )}
 
-              {/* Información Adicional */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <InputField
-                  label="Especialista Involucrado"
-                  name="specialistInvolved"
-                  value={formData.specialistInvolved}
-                  onChange={handleChange}
-                />
-                <InputField
-                  label="Fecha de Última Revisión"
-                  name="lastReviewDate"
-                  type="date"
-                  value={formData.lastReviewDate}
-                  onChange={handleChange}
-                />
-                <InputField
-                  label="Fecha de Próxima Revisión"
-                  name="nextReviewDate"
-                  type="date"
-                  value={formData.nextReviewDate}
-                  onChange={handleChange}
-                />
-              </div>
+              {/* Paso 4: Información Adicional */}
+              {currentStep === 4 && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <InputField
+                      label="Especialista Involucrado"
+                      name="specialistInvolved"
+                      value={formData.specialistInvolved}
+                      onChange={handleChange}
+                    />
+                    <InputField
+                      label="Fecha de Última Revisión"
+                      name="lastReviewDate"
+                      type="date"
+                      value={formData.lastReviewDate}
+                      onChange={handleChange}
+                    />
+                    <InputField
+                      label="Fecha de Próxima Revisión"
+                      name="nextReviewDate"
+                      type="date"
+                      value={formData.nextReviewDate}
+                      onChange={handleChange}
+                    />
+                  </div>
 
-              <TextAreaField
-                label="Notas de Progreso"
-                name="progressNotes"
-                value={formData.progressNotes}
-                onChange={handleChange}
-              />
+                  <TextAreaField
+                    label="Notas de Progreso"
+                    name="progressNotes"
+                    value={formData.progressNotes}
+                    onChange={handleChange}
+                  />
+                </div>
+              )}
 
-              {/* Botones */}
-              <div className="flex justify-end space-x-3">
+              {/* Botones de navegación */}
+              <div className="flex justify-between pt-6">
                 <button
                   type="button"
-                  onClick={() => navigate('/psychology/supports')}
-                  className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                  onClick={prevStep}
+                  disabled={currentStep === 1}
+                  className={`px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium ${
+                    currentStep === 1 
+                      ? 'text-gray-400 bg-gray-100 cursor-not-allowed' 
+                      : 'text-gray-700 bg-white hover:bg-gray-50'
+                  }`}
                 >
-                  Cancelar
+                  Anterior
                 </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
-                >
-                  {loading ? 'Creando...' : 'Crear Soporte'}
-                </button>
+                
+                {currentStep < steps.length ? (
+                  <button
+                    type="button"
+                    onClick={nextStep}
+                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+                  >
+                    Siguiente
+                  </button>
+                ) : (
+                  <div className="flex space-x-3">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/psychology/supports')}
+                      className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {loading ? 'Creando...' : 'Crear Soporte'}
+                    </button>
+                  </div>
+                )}
               </div>
             </form>
           </div>
