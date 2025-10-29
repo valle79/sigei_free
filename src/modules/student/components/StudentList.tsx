@@ -105,9 +105,7 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                                  student.photoPerfil
                                                             }
                                                             alt={
-                                                                 student
-                                                                      .personalInfo
-                                                                      .names
+                                                                 student.personalInfo?.names || "Estudiante"
                                                             }
                                                             className="h-10 w-10 rounded-full object-cover"
                                                        />
@@ -118,18 +116,10 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                   )}
                                                   <div className="ml-4">
                                                        <div className="text-sm font-medium text-gray-900">
-                                                            {
-                                                                 student
-                                                                      .personalInfo
-                                                                      .names
-                                                            }
+                                                            {student.personalInfo?.names || "N/A"}
                                                        </div>
                                                        <div className="text-sm text-gray-500">
-                                                            {
-                                                                 student
-                                                                      .personalInfo
-                                                                      .lastNames
-                                                            }
+                                                            {student.personalInfo?.lastNames || "N/A"}
                                                        </div>
                                                   </div>
                                              </div>
@@ -140,36 +130,26 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                        <span className="font-medium">
                                                             CUI:
                                                        </span>{" "}
-                                                       {student.cui}
+                                                       {student.cui || "N/A"}
                                                   </div>
                                                   <div className="text-sm text-gray-500">
-                                                       {
-                                                            student.personalInfo
-                                                                 .documentType
-                                                       }
+                                                       {student.personalInfo?.documentType || "N/A"}
                                                        :{" "}
-                                                       {
-                                                            student.personalInfo
-                                                                 .documentNumber
-                                                       }
+                                                       {student.personalInfo?.documentNumber || "N/A"}
                                                   </div>
                                                   <div className="text-sm text-gray-500">
-                                                       {formatAge(
-                                                            student.personalInfo
-                                                                 .age
-                                                       )}{" "}
+                                                       {student.personalInfo?.age
+                                                            ? formatAge(student.personalInfo.age)
+                                                            : "N/A"}{" "}
                                                        •{" "}
-                                                       {
-                                                            student.personalInfo
-                                                                 .gender
-                                                       }
+                                                       {student.personalInfo?.gender || "N/A"}
                                                   </div>
                                              </div>
                                         </td>
                                         <td className="px-6 py-4">
                                              <div className="text-sm text-gray-900">
-                                                  {student.guardians.length >
-                                                       0 && (
+                                                  {student.guardians && student.guardians.length >
+                                                       0 ? (
                                                        <>
                                                             <div className="font-medium">
                                                                  {
@@ -193,16 +173,18 @@ export function StudentList({ items, onDelete, onRestore }: StudentListProps) {
                                                             {student.guardians
                                                                  .length >
                                                                  1 && (
-                                                                 <div className="text-xs text-gray-400 mt-1">
-                                                                      +
-                                                                      {student
-                                                                           .guardians
-                                                                           .length -
-                                                                           1}{" "}
-                                                                      más
-                                                                 </div>
-                                                            )}
+                                                                      <div className="text-xs text-gray-400 mt-1">
+                                                                           +
+                                                                           {student
+                                                                                .guardians
+                                                                                .length -
+                                                                                1}{" "}
+                                                                           más
+                                                                      </div>
+                                                                 )}
                                                        </>
+                                                  ) : (
+                                                       <span className="text-gray-400 text-xs">Sin tutores registrados</span>
                                                   )}
                                              </div>
                                         </td>

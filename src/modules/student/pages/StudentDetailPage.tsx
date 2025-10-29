@@ -32,9 +32,9 @@ export function StudentDetailPage() {
                     console.error("Error al cargar estudiante:", error);
                     alert(
                          "Error al cargar estudiante: " +
-                              (error instanceof Error
-                                   ? error.message
-                                   : "Error desconocido")
+                         (error instanceof Error
+                              ? error.message
+                              : "Error desconocido")
                     );
                     navigate("/estudiantes");
                } finally {
@@ -280,7 +280,7 @@ export function StudentDetailPage() {
                                    </div>
                                    {student.healthInfo.controls &&
                                         student.healthInfo.controls.length >
-                                             0 && (
+                                        0 && (
                                              <div>
                                                   <dt className="text-sm font-medium text-gray-500 mb-2">
                                                        Último Control de Salud
@@ -362,22 +362,22 @@ export function StudentDetailPage() {
                                         <dd className="mt-1 text-sm text-gray-900">
                                              {student.developmentInfo
                                                   .hasAuditoryDisability && (
-                                                  <div>
-                                                       • Discapacidad Auditiva
-                                                  </div>
-                                             )}
+                                                       <div>
+                                                            • Discapacidad Auditiva
+                                                       </div>
+                                                  )}
                                              {student.developmentInfo
                                                   .hasVisualDisability && (
-                                                  <div>
-                                                       • Discapacidad Visual
-                                                  </div>
-                                             )}
+                                                       <div>
+                                                            • Discapacidad Visual
+                                                       </div>
+                                                  )}
                                              {student.developmentInfo
                                                   .hasMotorDisability && (
-                                                  <div>
-                                                       • Discapacidad Motora
-                                                  </div>
-                                             )}
+                                                       <div>
+                                                            • Discapacidad Motora
+                                                       </div>
+                                                  )}
                                              {!student.developmentInfo
                                                   .hasAuditoryDisability &&
                                                   !student.developmentInfo

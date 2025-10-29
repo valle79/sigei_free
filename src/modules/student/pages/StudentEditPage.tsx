@@ -129,17 +129,17 @@ export function StudentEditPage() {
                     ...formData,
                     personalInfo: formData.personalInfo
                          ? {
-                                names: formData.personalInfo.names,
-                                lastNames: formData.personalInfo.lastNames,
-                                documentType:
-                                     formData.personalInfo.documentType,
-                                documentNumber:
-                                     formData.personalInfo.documentNumber,
-                                gender: formData.personalInfo.gender,
-                                dateOfBirth: formatDateForBackend(
-                                     formData.personalInfo.dateOfBirth
-                                ),
-                           }
+                              names: formData.personalInfo.names,
+                              lastNames: formData.personalInfo.lastNames,
+                              documentType:
+                                   formData.personalInfo.documentType,
+                              documentNumber:
+                                   formData.personalInfo.documentNumber,
+                              gender: formData.personalInfo.gender,
+                              dateOfBirth: formatDateForBackend(
+                                   formData.personalInfo.dateOfBirth
+                              ),
+                         }
                          : undefined,
                };
 
