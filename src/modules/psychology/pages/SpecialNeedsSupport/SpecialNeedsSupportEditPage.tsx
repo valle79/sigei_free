@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getSupportById, updateSupport } from '../../service/SpecialNeedsSupport.service';
+import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 import { showErrorAlert, showSuccessAlert } from '../../../../shared/utils/sweetAlert';
 
@@ -15,10 +16,38 @@ export function SpecialNeedsSupportEditPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  // Estados para las opciones de los selectores
+  const [students, setStudents] = useState<Array<{ id: string; name: string }>>([]);
+  const [classrooms, setClassrooms] = useState<Array<{ id: string; name: string }>>([]);
+  const [institutions, setInstitutions] = useState<Array<{ id: string; name: string }>>([]);
+  const [evaluators, setEvaluators] = useState<Array<{ id: string; name: string }>>([]);
+
   // ---------------------- Cargar datos del soporte ----------------------
   useEffect(() => {
-    if (id) loadSupport(id);
+    if (id) {
+      loadReferenceData();
+      loadSupport(id);
+    }
   }, [id]);
+
+  const loadReferenceData = async () => {
+    try {
+      const [studentsData, classroomsData, institutionsData, evaluatorsData] = await Promise.all([
+        psychologyService.getAllStudents(),
+        psychologyService.getAllClassrooms(),
+        psychologyService.getAllInstitutions(),
+        psychologyService.getAllEvaluators(),
+      ]);
+
+      setStudents(studentsData);
+      setClassrooms(classroomsData);
+      setInstitutions(institutionsData);
+      setEvaluators(evaluatorsData);
+    } catch (error) {
+      console.error('Error loading reference data:', error);
+      showErrorAlert('Error', 'No se pudieron cargar los datos de referencia');
+    }
+  };
 
   const loadSupport = async (supportId: string) => {
     try {
@@ -168,25 +197,53 @@ export function SpecialNeedsSupportEditPage() {
           <section>
             <h2 className="text-lg font-semibold text-gray-700 mb-4">Información básica</h2>
             <div className="grid md:grid-cols-2 gap-4">
-              {['studentId', 'classroomId', 'institutionId'].map(field => (
-                <div key={field}>
-                  <label className="block text-sm font-medium text-gray-700">
-                    {field === 'studentId'
-                      ? 'ID del Estudiante'
-                      : field === 'classroomId'
-                      ? 'ID del Aula'
-                      : 'ID de la Institución'}
-                  </label>
-                  <input
-                    type="text"
-                    name={field}
-                    value={(formData as any)[field]}
-                    onChange={handleChange}
-                    required
-                    className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-              ))}
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Estudiante</label>
+                <select
+                  name="studentId"
+                  value={formData.studentId}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                >
+                  <option value="">Seleccione un estudiante</option>
+                  {students.map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Aula</label>
+                <select
+                  name="classroomId"
+                  value={formData.classroomId}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                >
+                  <option value="">Seleccione un aula</option>
+                  {classrooms.map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Institución</label>
+                <select
+                  name="institutionId"
+                  value={formData.institutionId}
+                  onChange={handleChange}
+                  required
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                >
+                  <option value="">Seleccione una institución</option>
+                  {institutions.map(i => (
+                    <option key={i.id} value={i.id}>{i.name}</option>
+                  ))}
+                </select>
+              </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700">Año Académico</label>
@@ -206,7 +263,6 @@ export function SpecialNeedsSupportEditPage() {
           <section>
             <h2 className="text-lg font-semibold text-gray-700 mb-4">Diagnóstico</h2>
             <div className="grid md:grid-cols-2 gap-4">
-              {/* Campo: Diagnóstico */}
               <div>
                 <label className="block text-sm font-medium text-gray-700">Diagnóstico</label>
                 <input
@@ -219,7 +275,6 @@ export function SpecialNeedsSupportEditPage() {
                 />
               </div>
 
-              {/* Campo: Fecha de Diagnóstico */}
               <div>
                 <label className="block text-sm font-medium text-gray-700">Fecha de Diagnóstico</label>
                 <input
@@ -232,20 +287,22 @@ export function SpecialNeedsSupportEditPage() {
                 />
               </div>
 
-              {/* Campo: Diagnosticado por */}
               <div>
                 <label className="block text-sm font-medium text-gray-700">Diagnosticado por</label>
-                <input
-                  type="text"
+                <select
                   name="diagnosedBy"
                   value={formData.diagnosedBy}
                   onChange={handleChange}
                   required
                   className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
-                />
+                >
+                  <option value="">Seleccione un evaluador</option>
+                  {evaluators.map(e => (
+                    <option key={e.id} value={e.id}>{e.name}</option>
+                  ))}
+                </select>
               </div>
 
-              {/* Campo: Tipo de soporte */}
               <div>
                 <label className="block text-sm font-medium text-gray-700">Tipo de Soporte</label>
                 <select
@@ -264,6 +321,17 @@ export function SpecialNeedsSupportEditPage() {
                 </select>
               </div>
             </div>
+
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700">Descripción</label>
+              <textarea
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                rows={3}
+                className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
           </section>
 
           {/* Adaptaciones y Materiales */}
@@ -278,6 +346,7 @@ export function SpecialNeedsSupportEditPage() {
                     type="text"
                     value={adaptation}
                     onChange={e => setAdaptation(e.target.value)}
+                    onKeyPress={e => e.key === 'Enter' && (e.preventDefault(), handleAddAdaptation())}
                     className="flex-1 border border-gray-300 rounded-l-md p-2"
                     placeholder="Agregar adaptación"
                   />
@@ -299,7 +368,7 @@ export function SpecialNeedsSupportEditPage() {
                       <button
                         type="button"
                         onClick={() => handleRemoveAdaptation(index)}
-                        className="ml-2 text-indigo-600 hover:text-indigo-900"
+                        className="ml-2 text-indigo-600 hover:text-indigo-900 font-bold"
                       >
                         ×
                       </button>
@@ -316,6 +385,7 @@ export function SpecialNeedsSupportEditPage() {
                     type="text"
                     value={material}
                     onChange={e => setMaterial(e.target.value)}
+                    onKeyPress={e => e.key === 'Enter' && (e.preventDefault(), handleAddMaterial())}
                     className="flex-1 border border-gray-300 rounded-l-md p-2"
                     placeholder="Agregar material"
                   />
@@ -337,7 +407,7 @@ export function SpecialNeedsSupportEditPage() {
                       <button
                         type="button"
                         onClick={() => handleRemoveMaterial(index)}
-                        className="ml-2 text-green-600 hover:text-green-900"
+                        className="ml-2 text-green-600 hover:text-green-900 font-bold"
                       >
                         ×
                       </button>
@@ -345,6 +415,56 @@ export function SpecialNeedsSupportEditPage() {
                   ))}
                 </div>
               </div>
+            </div>
+          </section>
+
+          {/* Información Adicional */}
+          <section>
+            <h2 className="text-lg font-semibold text-gray-700 mb-4">Información adicional</h2>
+            <div className="grid md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Especialista Involucrado</label>
+                <input
+                  type="text"
+                  name="specialistInvolved"
+                  value={formData.specialistInvolved}
+                  onChange={handleChange}
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Fecha de Última Revisión</label>
+                <input
+                  type="date"
+                  name="lastReviewDate"
+                  value={formData.lastReviewDate}
+                  onChange={handleChange}
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Fecha de Próxima Revisión</label>
+                <input
+                  type="date"
+                  name="nextReviewDate"
+                  value={formData.nextReviewDate}
+                  onChange={handleChange}
+                  className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700">Notas de Progreso</label>
+              <textarea
+                name="progressNotes"
+                value={formData.progressNotes}
+                onChange={handleChange}
+                rows={3}
+                className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
             </div>
           </section>
 

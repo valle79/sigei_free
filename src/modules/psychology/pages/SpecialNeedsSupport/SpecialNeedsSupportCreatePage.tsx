@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { showSuccessAlert, showErrorAlert } from '../../../../shared/utils/sweetAlert';
 import { createSupport } from '../../service/SpecialNeedsSupport.service';
+import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 
 // ---------- Inicialización del formulario ----------
@@ -34,9 +35,10 @@ interface FieldProps {
   required?: boolean;
   rows?: number;
   options?: { label: string; value: string }[];
+  disabled?: boolean;
 }
 
-const InputField = ({ label, name, value, onChange, type = 'text', required }: FieldProps) => (
+const InputField = ({ label, name, value, onChange, type = 'text', required, disabled }: FieldProps) => (
   <div>
     <label className="block text-sm font-medium text-gray-700">{label}</label>
     <input
@@ -45,7 +47,8 @@ const InputField = ({ label, name, value, onChange, type = 'text', required }: F
       value={value}
       onChange={onChange}
       required={required}
-      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500"
+      disabled={disabled}
+      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-gray-100"
     />
   </div>
 );
@@ -63,15 +66,18 @@ const TextAreaField = ({ label, name, value, onChange, rows = 3 }: FieldProps) =
   </div>
 );
 
-const SelectField = ({ label, name, value, onChange, options = [] }: FieldProps) => (
+const SelectField = ({ label, name, value, onChange, options = [], required, disabled }: FieldProps) => (
   <div>
     <label className="block text-sm font-medium text-gray-700">{label}</label>
     <select
       name={name}
       value={value}
       onChange={onChange}
-      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500"
+      required={required}
+      disabled={disabled}
+      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-gray-100"
     >
+      <option value="">Seleccione una opción</option>
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
           {opt.label}
@@ -99,10 +105,11 @@ const TagListField = ({ label, items, value, setValue, addItem, removeItem, colo
         type="text"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className={`flex-1 border border-gray-300 rounded-l-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500`}
+        onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addItem())}
+        className="flex-1 border border-gray-300 rounded-l-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500"
         placeholder={`Agregar ${label.toLowerCase()}`}
       />
-      <button type="button" onClick={addItem} className={`bg-indigo-600 text-white px-4 py-2 rounded-r-md hover:bg-indigo-700`}>
+      <button type="button" onClick={addItem} className="bg-indigo-600 text-white px-4 py-2 rounded-r-md hover:bg-indigo-700">
         Agregar
       </button>
     </div>
@@ -113,7 +120,7 @@ const TagListField = ({ label, items, value, setValue, addItem, removeItem, colo
           <button
             type="button"
             onClick={() => removeItem(index)}
-            className={`ml-2 text-${colorClass}-600 hover:text-${colorClass}-900`}
+            className={`ml-2 text-${colorClass}-600 hover:text-${colorClass}-900 font-bold`}
           >
             ×
           </button>
@@ -130,6 +137,40 @@ export function SpecialNeedsSupportCreatePage() {
   const [adaptation, setAdaptation] = useState('');
   const [material, setMaterial] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
+
+  // Estados para las opciones de los selectores
+  const [students, setStudents] = useState<Array<{ id: string; name: string }>>([]);
+  const [classrooms, setClassrooms] = useState<Array<{ id: string; name: string }>>([]);
+  const [institutions, setInstitutions] = useState<Array<{ id: string; name: string }>>([]);
+  const [evaluators, setEvaluators] = useState<Array<{ id: string; name: string }>>([]);
+
+  // Cargar datos de referencia al montar el componente
+  useEffect(() => {
+    loadReferenceData();
+  }, []);
+
+  const loadReferenceData = async () => {
+    try {
+      setLoadingData(true);
+      const [studentsData, classroomsData, institutionsData, evaluatorsData] = await Promise.all([
+        psychologyService.getAllStudents(),
+        psychologyService.getAllClassrooms(),
+        psychologyService.getAllInstitutions(),
+        psychologyService.getAllEvaluators(),
+      ]);
+
+      setStudents(studentsData);
+      setClassrooms(classroomsData);
+      setInstitutions(institutionsData);
+      setEvaluators(evaluatorsData);
+    } catch (error) {
+      console.error('Error loading reference data:', error);
+      showErrorAlert('Error', 'No se pudieron cargar los datos de referencia');
+    } finally {
+      setLoadingData(false);
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -183,6 +224,22 @@ export function SpecialNeedsSupportCreatePage() {
     }
   };
 
+  if (loadingData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white p-8 rounded-xl shadow-md border">
+          <div className="flex items-center gap-4">
+            <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+            <div>
+              <h3 className="font-semibold text-gray-900">Cargando datos</h3>
+              <p className="text-gray-600 text-sm">Preparando formulario...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -195,18 +252,66 @@ export function SpecialNeedsSupportCreatePage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Información Básica */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <InputField label="ID del Estudiante" name="studentId" value={formData.studentId} onChange={handleChange} required />
-                <InputField label="ID del Aula" name="classroomId" value={formData.classroomId} onChange={handleChange} required />
-                <InputField label="ID de la Institución" name="institutionId" value={formData.institutionId} onChange={handleChange} required />
-                <InputField label="Año Académico" name="academicYear" type="number" value={formData.academicYear} onChange={handleChange} required />
+                <SelectField
+                  label="Estudiante"
+                  name="studentId"
+                  value={formData.studentId}
+                  onChange={handleChange}
+                  options={students.map(s => ({ label: s.name, value: s.id }))}
+                  required
+                />
+                <SelectField
+                  label="Aula"
+                  name="classroomId"
+                  value={formData.classroomId}
+                  onChange={handleChange}
+                  options={classrooms.map(c => ({ label: c.name, value: c.id }))}
+                  required
+                />
+                <SelectField
+                  label="Institución"
+                  name="institutionId"
+                  value={formData.institutionId}
+                  onChange={handleChange}
+                  options={institutions.map(i => ({ label: i.name, value: i.id }))}
+                  required
+                />
+                <InputField
+                  label="Año Académico"
+                  name="academicYear"
+                  type="number"
+                  value={formData.academicYear}
+                  onChange={handleChange}
+                  required
+                />
               </div>
 
               {/* Diagnóstico */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <InputField label="Diagnóstico" name="diagnosis" value={formData.diagnosis} onChange={handleChange} required />
-                <InputField label="Fecha de Diagnóstico" name="diagnosisDate" type="date" value={formData.diagnosisDate} onChange={handleChange} required />
-                <InputField label="Diagnosticado Por" name="diagnosedBy" value={formData.diagnosedBy} onChange={handleChange} required />
-                 <SelectField
+                <InputField
+                  label="Diagnóstico"
+                  name="diagnosis"
+                  value={formData.diagnosis}
+                  onChange={handleChange}
+                  required
+                />
+                <InputField
+                  label="Fecha de Diagnóstico"
+                  name="diagnosisDate"
+                  type="date"
+                  value={formData.diagnosisDate}
+                  onChange={handleChange}
+                  required
+                />
+                <SelectField
+                  label="Diagnosticado Por"
+                  name="diagnosedBy"
+                  value={formData.diagnosedBy}
+                  onChange={handleChange}
+                  options={evaluators.map(e => ({ label: e.name, value: e.id }))}
+                  required
+                />
+                <SelectField
                   label="Tipo de Soporte"
                   name="supportType"
                   value={formData.supportType}
@@ -219,10 +324,16 @@ export function SpecialNeedsSupportCreatePage() {
                     { label: 'Lenguaje', value: 'LENGUAJE' },
                     { label: 'Conductual', value: 'CONDUCTUAL' },
                   ]}
+                  required
                 />
               </div>
 
-              <TextAreaField label="Descripción" name="description" value={formData.description} onChange={handleChange} />
+              <TextAreaField
+                label="Descripción"
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+              />
 
               <TagListField
                 label="Adaptaciones Requeridas"
@@ -246,12 +357,34 @@ export function SpecialNeedsSupportCreatePage() {
 
               {/* Información Adicional */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <InputField label="Especialista Involucrado" name="specialistInvolved" value={formData.specialistInvolved} onChange={handleChange} />
-                <InputField label="Fecha de Última Revisión" name="lastReviewDate" type="date" value={formData.lastReviewDate} onChange={handleChange} />
-                <InputField label="Fecha de Próxima Revisión" name="nextReviewDate" type="date" value={formData.nextReviewDate} onChange={handleChange} />
+                <InputField
+                  label="Especialista Involucrado"
+                  name="specialistInvolved"
+                  value={formData.specialistInvolved}
+                  onChange={handleChange}
+                />
+                <InputField
+                  label="Fecha de Última Revisión"
+                  name="lastReviewDate"
+                  type="date"
+                  value={formData.lastReviewDate}
+                  onChange={handleChange}
+                />
+                <InputField
+                  label="Fecha de Próxima Revisión"
+                  name="nextReviewDate"
+                  type="date"
+                  value={formData.nextReviewDate}
+                  onChange={handleChange}
+                />
               </div>
 
-              <TextAreaField label="Notas de Progreso" name="progressNotes" value={formData.progressNotes} onChange={handleChange} />
+              <TextAreaField
+                label="Notas de Progreso"
+                name="progressNotes"
+                value={formData.progressNotes}
+                onChange={handleChange}
+              />
 
               {/* Botones */}
               <div className="flex justify-end space-x-3">

@@ -2,12 +2,20 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { showErrorAlert } from '../../../../shared/utils/sweetAlert';
 import { getSupportById } from '../../service/SpecialNeedsSupport.service';
+import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
+
+interface EnrichedSupport extends SpecialNeedsSupport {
+  studentName?: string;
+  classroomName?: string;
+  institutionName?: string;
+  diagnosedByName?: string;
+}
 
 export function SpecialNeedsSupportDetailPage() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const [support, setSupport] = useState<SpecialNeedsSupport | null>(null);
+  const [support, setSupport] = useState<EnrichedSupport | null>(null);
   const [loading, setLoading] = useState(true);
 
   // ------------------ CARGAR DATOS ------------------
@@ -18,7 +26,34 @@ export function SpecialNeedsSupportDetailPage() {
   const loadSupport = async (supportId: string) => {
     try {
       const data = await getSupportById(supportId);
-      setSupport(data);
+      
+      // Enriquecer con nombres reales
+      try {
+        const [studentName, classroomName, institutionName, diagnosedByName] = await Promise.all([
+          psychologyService.getStudentName(data.studentId),
+          psychologyService.getClassroomName(data.classroomId),
+          psychologyService.getInstitutionName(data.institutionId),
+          psychologyService.getEvaluatorName(data.diagnosedBy),
+        ]);
+
+        setSupport({
+          ...data,
+          studentName,
+          classroomName,
+          institutionName,
+          diagnosedByName,
+        });
+      } catch (nameError) {
+        console.warn('Error loading names:', nameError);
+        // Si falla, usar IDs truncados como fallback
+        setSupport({
+          ...data,
+          studentName: `Estudiante ${data.studentId.substring(0, 8)}`,
+          classroomName: `Aula ${data.classroomId.substring(0, 8)}`,
+          institutionName: `Institución ${data.institutionId.substring(0, 8)}`,
+          diagnosedByName: `Evaluador ${data.diagnosedBy.substring(0, 8)}`,
+        });
+      }
     } catch (error) {
       console.error('Error loading support:', error);
       showErrorAlert('Error', 'No se pudo cargar el soporte.');
@@ -32,6 +67,11 @@ export function SpecialNeedsSupportDetailPage() {
   const getSupportTypeLabel = (type: string) => {
     const labels: Record<string, string> = {
       MOTOR: 'Motor',
+      COGNITIVO: 'Cognitivo',
+      SENSORIAL: 'Sensorial',
+      EMOCIONAL: 'Emocional',
+      LENGUAJE: 'Lenguaje',
+      CONDUCTUAL: 'Conductual',
       COGNITIVE: 'Cognitivo',
       VISUAL: 'Visual',
       AUDITORY: 'Auditivo',
@@ -132,7 +172,7 @@ export function SpecialNeedsSupportDetailPage() {
               </button>
               <button
                 onClick={() =>
-                  navigate(`/psychology/supports/edit/${support.studentId}`)
+                  navigate(`/psychology/supports/edit/${support.id}`)
                 }
                 className="px-4 py-2 rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500"
               >
@@ -152,9 +192,9 @@ export function SpecialNeedsSupportDetailPage() {
                     Información General
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="ID del Estudiante" value={support.studentId} />
-                    <Field label="ID del Aula" value={support.classroomId} />
-                    <Field label="ID de la Institución" value={support.institutionId} />
+                    <Field label="Estudiante" value={support.studentName || support.studentId} />
+                    <Field label="Aula" value={support.classroomName || support.classroomId} />
+                    <Field label="Institución" value={support.institutionName || support.institutionId} />
                     <Field label="Año Académico" value={String(support.academicYear)} />
                   </div>
                 </section>
@@ -168,7 +208,7 @@ export function SpecialNeedsSupportDetailPage() {
                     <Field label="Diagnóstico" value={support.diagnosis} />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <Field label="Fecha de Diagnóstico" value={support.diagnosisDate} />
-                      <Field label="Diagnosticado Por" value={support.diagnosedBy} />
+                      <Field label="Diagnosticado Por" value={support.diagnosedByName || support.diagnosedBy} />
                       <Field label="Tipo de Soporte" value={getSupportTypeLabel(support.supportType)} />
                     </div>
                     <Field label="Descripción" value={support.description ?? 'No disponible'} />
@@ -193,18 +233,20 @@ export function SpecialNeedsSupportDetailPage() {
                   <h2 className="text-lg font-medium text-gray-900 mb-4">
                     Información Adicional
                   </h2>
-                  <Field label="Especialista Involucrado" value={support.specialistInvolved ?? 'No especificado'} />
-                  <Field label="Fecha de Última Revisión" value={support.lastReviewDate ?? 'No disponible'} />
-                  <Field label="Fecha de Próxima Revisión" value={support.nextReviewDate ?? 'No disponible'} />
-                  <div>
-                    <label className="block text-sm font-medium text-gray-500">Estado</label>
-                    <div className="mt-1">{getStatusBadge(support.status)}</div>
+                  <div className="space-y-3">
+                    <Field label="Especialista Involucrado" value={support.specialistInvolved ?? 'No especificado'} />
+                    <Field label="Fecha de Última Revisión" value={support.lastReviewDate ?? 'No disponible'} />
+                    <Field label="Fecha de Próxima Revisión" value={support.nextReviewDate ?? 'No disponible'} />
+                    <div>
+                      <label className="block text-sm font-medium text-gray-500">Estado</label>
+                      <div className="mt-1">{getStatusBadge(support.status)}</div>
+                    </div>
                   </div>
                 </section>
 
                 <section className="bg-gray-50 p-4 rounded-lg">
                   <h2 className="text-lg font-medium text-gray-900 mb-4">Notas de Progreso</h2>
-                  <Field label="Notas" value={support.progressNotes ?? 'No hay notas de progreso'} />
+                  <Field label="" value={support.progressNotes ?? 'No hay notas de progreso'} />
                 </section>
               </div>
             </div>
@@ -219,7 +261,7 @@ export function SpecialNeedsSupportDetailPage() {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-500">{label}</label>
+      {label && <label className="block text-sm font-medium text-gray-500">{label}</label>}
       <p className="mt-1 text-sm text-gray-900">{value}</p>
     </div>
   );
