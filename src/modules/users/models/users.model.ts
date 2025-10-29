@@ -22,7 +22,7 @@ export interface User {
 
 export type UserRole = 'ADMIN' | 'PADRE' | 'MADRE' | 'DIRECTOR' | 'AUXILIAR' | 'TUTOR'
 
-export type UserStatus = 'A' | 'I'
+export type UserStatus = 'ACTIVE' | 'INACTIVE'
 
 export interface CreateUserDto {
   institutionId: string
