@@ -77,11 +77,12 @@ export function SpecialNeedsSupportListPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
+        <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-6">
             <SpecialNeedsSupportList includeInactive={true} />
           </div>
         </div>
+
       </div>
     </div>
   );
