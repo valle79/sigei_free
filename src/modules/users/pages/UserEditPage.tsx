@@ -109,9 +109,8 @@ export function UserEditPage() {
 
                case "phone":
                     if (!value) return "Este campo es requerido";
-                    if (!/^\d{9}$/.test(value))
-                         return "Debe tener exactamente 9 dígitos numéricos";
-                    if (!value.startsWith("9")) return "Debe comenzar con 9";
+                    if (!/^9\d{8}$/.test(value))
+                         return "Debe comenzar con 9 y tener 9 dígitos numéricos";
                     return "";
 
                case "email":
@@ -201,8 +200,7 @@ export function UserEditPage() {
           for (const field of fieldsToValidate) {
                const value = formData[field as keyof UpdateUserDto] as string;
                console.log(
-                    `${field}: "${value || ""}" (${
-                         value ? "CON VALOR" : "VACÍO"
+                    `${field}: "${value || ""}" (${value ? "CON VALOR" : "VACÍO"
                     })`
                );
           }
@@ -330,11 +328,10 @@ export function UserEditPage() {
                                         value={formData.firstName || ""}
                                         onChange={handleChange}
                                         onBlur={handleBlur}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("firstName")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("firstName")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="Ingrese los nombres"
                                    />
                                    {getFieldError("firstName") && (
@@ -358,11 +355,10 @@ export function UserEditPage() {
                                         value={formData.lastName || ""}
                                         onChange={handleChange}
                                         onBlur={handleBlur}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("lastName")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("lastName")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="Ingrese los apellidos"
                                    />
                                    {getFieldError("lastName") && (
@@ -409,11 +405,10 @@ export function UserEditPage() {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         maxLength={8}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("documentNumber")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("documentNumber")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="12345678"
                                    />
                                    {getFieldError("documentNumber") && (
@@ -440,11 +435,10 @@ export function UserEditPage() {
                                              onChange={handleChange}
                                              onBlur={handleBlur}
                                              maxLength={9}
-                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                                  getFieldError("phone")
+                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("phone")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                              placeholder="912345678"
                                         />
                                    </div>
@@ -471,11 +465,10 @@ export function UserEditPage() {
                                              value={formData.email || ""}
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                                  getFieldError("email")
+                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("email")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                              placeholder="usuario@ejemplo.com"
                                         />
                                    </div>
@@ -502,11 +495,10 @@ export function UserEditPage() {
                                              value={formData.address || ""}
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                                  getFieldError("address")
+                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("address")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                              placeholder="Ingrese la dirección completa"
                                         />
                                    </div>
@@ -562,11 +554,10 @@ export function UserEditPage() {
                                         value={formData.userName || ""}
                                         onChange={handleChange}
                                         onBlur={handleBlur}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("userName")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("userName")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="usuario123"
                                    />
                                    {getFieldError("userName") && (

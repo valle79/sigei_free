@@ -163,7 +163,7 @@ export function StudentEditPage() {
                case "personalInfo.documentNumber":
                     if (!value) return "El número de documento es requerido";
                     if (!/^\d{8}$/.test(value))
-                         return "Debe tener exactamente 8 dígitos";
+                         return "Debe tener exactamente 8 dígitos numéricos";
                     return "";
 
                case "personalInfo.dateOfBirth": {
@@ -195,21 +195,23 @@ export function StudentEditPage() {
           if (name.startsWith("personalInfo.")) {
                const field = name.split(".")[1];
 
+               // Filtrar valor para documentNumber (solo números, máximo 8)
+               let filteredValue = value;
+               if (field === "documentNumber") {
+                    filteredValue = value.replace(/\D/g, "").slice(0, 8);
+               }
+
                // Si es documentNumber, también actualizar el CUI
-               if (
-                    field === "documentNumber" &&
-                    /^\d*$/.test(value) &&
-                    value.length <= 8
-               ) {
+               if (field === "documentNumber") {
                     setFormData((prev) => ({
                          ...prev,
                          cui:
-                              value.length === 8
-                                   ? value + (prev.cui?.slice(8) || "")
-                                   : value,
+                              filteredValue.length === 8
+                                   ? filteredValue + (prev.cui?.slice(8) || "")
+                                   : filteredValue,
                          personalInfo: {
                               ...prev.personalInfo!,
-                              [field]: value,
+                              [field]: filteredValue,
                          },
                     }));
                } else {
@@ -221,17 +223,15 @@ export function StudentEditPage() {
                          },
                     }));
                }
-          } else if (
-               name === "cui" &&
-               /^\d*$/.test(value) &&
-               value.length <= 9
-          ) {
+          } else if (name === "cui") {
+               // Filtrar solo números, máximo 9 dígitos
+               const filteredCUI = value.replace(/\D/g, "").slice(0, 9);
                setFormData((prev) => ({
                     ...prev,
-                    cui: value,
+                    cui: filteredCUI,
                     personalInfo: {
                          ...prev.personalInfo!,
-                         documentNumber: value.slice(0, 8),
+                         documentNumber: filteredCUI.slice(0, 8),
                     },
                }));
           } else if (name !== "cui") {
@@ -311,17 +311,17 @@ export function StudentEditPage() {
                     ...formData,
                     personalInfo: formData.personalInfo
                          ? {
-                                names: formData.personalInfo.names,
-                                lastNames: formData.personalInfo.lastNames,
-                                documentType:
-                                     formData.personalInfo.documentType,
-                                documentNumber:
-                                     formData.personalInfo.documentNumber,
-                                gender: formData.personalInfo.gender,
-                                dateOfBirth: formatDateForBackend(
-                                     formData.personalInfo.dateOfBirth
-                                ),
-                           }
+                              names: formData.personalInfo.names,
+                              lastNames: formData.personalInfo.lastNames,
+                              documentType:
+                                   formData.personalInfo.documentType,
+                              documentNumber:
+                                   formData.personalInfo.documentNumber,
+                              gender: formData.personalInfo.gender,
+                              dateOfBirth: formatDateForBackend(
+                                   formData.personalInfo.dateOfBirth
+                              ),
+                         }
                          : undefined,
                };
 
@@ -398,11 +398,10 @@ export function StudentEditPage() {
                                              onChange={handleChange}
                                              onBlur={handleBlur}
                                              maxLength={9}
-                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                                                  getFieldError("cui")
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getFieldError("cui")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                         />
                                         {getFieldError("cui") && (
                                              <p className="mt-1 text-sm text-red-600">
@@ -426,23 +425,22 @@ export function StudentEditPage() {
                                              }
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                                                  getFieldError(
-                                                       "personalInfo.names"
-                                                  )
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getFieldError(
+                                                  "personalInfo.names"
+                                             )
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                         />
                                         {getFieldError(
                                              "personalInfo.names"
                                         ) && (
-                                             <p className="mt-1 text-sm text-red-600">
-                                                  {getFieldError(
-                                                       "personalInfo.names"
-                                                  )}
-                                             </p>
-                                        )}
+                                                  <p className="mt-1 text-sm text-red-600">
+                                                       {getFieldError(
+                                                            "personalInfo.names"
+                                                       )}
+                                                  </p>
+                                             )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -457,23 +455,22 @@ export function StudentEditPage() {
                                              }
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                                                  getFieldError(
-                                                       "personalInfo.lastNames"
-                                                  )
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getFieldError(
+                                                  "personalInfo.lastNames"
+                                             )
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                         />
                                         {getFieldError(
                                              "personalInfo.lastNames"
                                         ) && (
-                                             <p className="mt-1 text-sm text-red-600">
-                                                  {getFieldError(
-                                                       "personalInfo.lastNames"
-                                                  )}
-                                             </p>
-                                        )}
+                                                  <p className="mt-1 text-sm text-red-600">
+                                                       {getFieldError(
+                                                            "personalInfo.lastNames"
+                                                       )}
+                                                  </p>
+                                             )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -552,23 +549,22 @@ export function StudentEditPage() {
                                              }
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                                                  getFieldError(
-                                                       "personalInfo.dateOfBirth"
-                                                  )
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getFieldError(
+                                                  "personalInfo.dateOfBirth"
+                                             )
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                         />
                                         {getFieldError(
                                              "personalInfo.dateOfBirth"
                                         ) && (
-                                             <p className="mt-1 text-sm text-red-600">
-                                                  {getFieldError(
-                                                       "personalInfo.dateOfBirth"
-                                                  )}
-                                             </p>
-                                        )}
+                                                  <p className="mt-1 text-sm text-red-600">
+                                                       {getFieldError(
+                                                            "personalInfo.dateOfBirth"
+                                                       )}
+                                                  </p>
+                                             )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -580,11 +576,10 @@ export function StudentEditPage() {
                                              value={formData.address}
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                                                  getFieldError("address")
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getFieldError("address")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                         />
                                         {getFieldError("address") && (
                                              <p className="mt-1 text-sm text-red-600">

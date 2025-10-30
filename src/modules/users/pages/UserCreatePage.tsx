@@ -86,7 +86,7 @@ export function UserCreatePage() {
                case "phone":
                     if (!value) return "Este campo es requerido";
                     if (!/^9\d{8}$/.test(value))
-                         return "Debe comenzar con 9 y tener 9 dígitos";
+                         return "Debe comenzar con 9 y tener 9 dígitos numéricos";
                     return "";
 
                case "email":
@@ -112,9 +112,20 @@ export function UserCreatePage() {
           e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
      ) => {
           const { name, value } = e.target;
-          setFormData((prev) => ({ ...prev, [name]: value }));
 
-          const error = validateField(name, value);
+          // Filtrar valores para campos numéricos
+          let filteredValue = value;
+          if (name === "documentNumber") {
+               // Solo números, máximo 8 dígitos
+               filteredValue = value.replace(/\D/g, "").slice(0, 8);
+          } else if (name === "phone") {
+               // Solo números, máximo 9 dígitos
+               filteredValue = value.replace(/\D/g, "").slice(0, 9);
+          }
+
+          setFormData((prev) => ({ ...prev, [name]: filteredValue }));
+
+          const error = validateField(name, filteredValue);
           setErrors((prev) => ({ ...prev, [name]: error }));
      };
 
@@ -233,11 +244,10 @@ export function UserCreatePage() {
                                         value={formData.firstName}
                                         onChange={handleChange}
                                         onBlur={handleBlur}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("firstName")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("firstName")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="Ingrese los nombres"
                                    />
                                    {getFieldError("firstName") && (
@@ -261,11 +271,10 @@ export function UserCreatePage() {
                                         value={formData.lastName}
                                         onChange={handleChange}
                                         onBlur={handleBlur}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("lastName")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("lastName")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="Ingrese los apellidos"
                                    />
                                    {getFieldError("lastName") && (
@@ -312,11 +321,10 @@ export function UserCreatePage() {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         maxLength={8}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("documentNumber")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("documentNumber")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="12345678"
                                    />
                                    {getFieldError("documentNumber") && (
@@ -343,11 +351,10 @@ export function UserCreatePage() {
                                              onChange={handleChange}
                                              onBlur={handleBlur}
                                              maxLength={9}
-                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                                  getFieldError("phone")
+                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("phone")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                              placeholder="912345678"
                                         />
                                    </div>
@@ -374,11 +381,10 @@ export function UserCreatePage() {
                                              value={formData.email}
                                              onChange={handleChange}
                                              onBlur={handleBlur}
-                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                                  getFieldError("email")
+                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("email")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                              placeholder="usuario@ejemplo.com"
                                         />
                                    </div>
@@ -434,11 +440,10 @@ export function UserCreatePage() {
                                              onChange={handleChange}
                                              onBlur={handleBlur}
                                              disabled={loadingInstitutions}
-                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed ${
-                                                  getFieldError("institutionId")
+                                             className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed ${getFieldError("institutionId")
                                                        ? "border-red-500"
                                                        : "border-gray-300"
-                                             }`}
+                                                  }`}
                                         >
                                              <option value="">
                                                   {loadingInstitutions
@@ -488,11 +493,10 @@ export function UserCreatePage() {
                                         value={formData.userName}
                                         onChange={handleChange}
                                         onBlur={handleBlur}
-                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                                             getFieldError("userName")
+                                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("userName")
                                                   ? "border-red-500"
                                                   : "border-gray-300"
-                                        }`}
+                                             }`}
                                         placeholder="usuario123"
                                    />
                                    {getFieldError("userName") && (

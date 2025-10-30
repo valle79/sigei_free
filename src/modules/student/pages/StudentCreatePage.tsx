@@ -205,6 +205,7 @@ export function StudentCreatePage() {
           if (!value.trim()) return "El teléfono es requerido";
           if (!/^\d+$/.test(value)) return "Solo se permiten números";
           if (value.length !== 9) return "El teléfono debe tener 9 dígitos";
+          if (!value.startsWith("9")) return "El teléfono debe comenzar con 9";
           return "";
      };
 
@@ -217,7 +218,7 @@ export function StudentCreatePage() {
           switch (documentType) {
                case "DNI":
                     if (!/^\d{8}$/.test(value))
-                         return "El DNI debe tener 8 dígitos";
+                         return "El DNI debe tener exactamente 8 dígitos numéricos";
                     break;
                case "CE":
                     if (!/^\d{9}$/.test(value))
@@ -240,18 +241,27 @@ export function StudentCreatePage() {
 
           if (name.startsWith("personalInfo.")) {
                const field = name.split(".")[1];
+
+               // Filtrar valor para documentNumber (solo números, máximo 8)
+               let filteredValue = value;
+               if (field === "documentNumber") {
+                    filteredValue = value.replace(/\D/g, "").slice(0, 8);
+               }
+
                setFormData((prev) => ({
                     ...prev,
-                    personalInfo: { ...prev.personalInfo, [field]: value },
+                    personalInfo: { ...prev.personalInfo, [field]: filteredValue },
                }));
           } else if (name === "cui") {
                // Sincronizar CUI con documentNumber automáticamente
+               // Filtrar solo números, máximo 9 dígitos
+               const filteredCUI = value.replace(/\D/g, "").slice(0, 9);
                setFormData((prev) => ({
                     ...prev,
-                    cui: value,
+                    cui: filteredCUI,
                     personalInfo: {
                          ...prev.personalInfo,
-                         documentNumber: value, // El documentNumber es igual al CUI
+                         documentNumber: filteredCUI.slice(0, 8), // Los primeros 8 dígitos del CUI
                     },
                }));
           } else if (name === "institutionId") {
@@ -327,8 +337,24 @@ export function StudentCreatePage() {
           field: string,
           value: string
      ) => {
+          // Filtrar solo números para teléfono y documento (DNI/CE)
+          let filteredValue = value;
+          if (field === "phone") {
+               // Solo números, máximo 9 dígitos
+               filteredValue = value.replace(/\D/g, "").slice(0, 9);
+          } else if (field === "documentNumber") {
+               const guardian = formData.guardians[index];
+               if (guardian.documentType === "DNI") {
+                    // Solo números, máximo 8 dígitos
+                    filteredValue = value.replace(/\D/g, "").slice(0, 8);
+               } else if (guardian.documentType === "CE") {
+                    // Solo números, máximo 9 dígitos
+                    filteredValue = value.replace(/\D/g, "").slice(0, 9);
+               }
+          }
+
           const newGuardians = [...formData.guardians];
-          newGuardians[index] = { ...newGuardians[index], [field]: value };
+          newGuardians[index] = { ...newGuardians[index], [field]: filteredValue };
           setFormData((prev) => ({ ...prev, guardians: newGuardians }));
 
           // Validar campos de guardián en tiempo real
@@ -336,12 +362,12 @@ export function StudentCreatePage() {
           let error = "";
 
           if (field === "names" || field === "lastNames") {
-               error = validateNames(value);
+               error = validateNames(filteredValue);
           } else if (field === "phone") {
-               error = validatePhone(value);
+               error = validatePhone(filteredValue);
           } else if (field === "documentNumber") {
                error = validateGuardianDocumentNumber(
-                    value,
+                    filteredValue,
                     newGuardians[index].documentType
                );
           }
@@ -507,12 +533,12 @@ export function StudentCreatePage() {
                                         {getFieldError(
                                              "personalInfo.names"
                                         ) && (
-                                             <p className="mt-1 text-sm text-red-600">
-                                                  {getFieldError(
-                                                       "personalInfo.names"
-                                                  )}
-                                             </p>
-                                        )}
+                                                  <p className="mt-1 text-sm text-red-600">
+                                                       {getFieldError(
+                                                            "personalInfo.names"
+                                                       )}
+                                                  </p>
+                                             )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -543,12 +569,12 @@ export function StudentCreatePage() {
                                         {getFieldError(
                                              "personalInfo.lastNames"
                                         ) && (
-                                             <p className="mt-1 text-sm text-red-600">
-                                                  {getFieldError(
-                                                       "personalInfo.lastNames"
-                                                  )}
-                                             </p>
-                                        )}
+                                                  <p className="mt-1 text-sm text-red-600">
+                                                       {getFieldError(
+                                                            "personalInfo.lastNames"
+                                                       )}
+                                                  </p>
+                                             )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -634,12 +660,12 @@ export function StudentCreatePage() {
                                         {getFieldError(
                                              "personalInfo.dateOfBirth"
                                         ) && (
-                                             <p className="mt-1 text-sm text-red-600">
-                                                  {getFieldError(
-                                                       "personalInfo.dateOfBirth"
-                                                  )}
-                                             </p>
-                                        )}
+                                                  <p className="mt-1 text-sm text-red-600">
+                                                       {getFieldError(
+                                                            "personalInfo.dateOfBirth"
+                                                       )}
+                                                  </p>
+                                             )}
                                         <p className="mt-1 text-xs text-gray-500">
                                              Edad permitida: 3 a 5 años (Nivel
                                              Inicial)
@@ -740,10 +766,10 @@ export function StudentCreatePage() {
                                                   {!formData.institutionId
                                                        ? "Primero seleccione una institución"
                                                        : loadingClassrooms
-                                                       ? "Cargando aulas..."
-                                                       : classrooms.length === 0
-                                                       ? "No hay aulas disponibles"
-                                                       : "Seleccione un aula"}
+                                                            ? "Cargando aulas..."
+                                                            : classrooms.length === 0
+                                                                 ? "No hay aulas disponibles"
+                                                                 : "Seleccione un aula"}
                                              </option>
                                              {classrooms.map((classroom) => (
                                                   <option
@@ -887,12 +913,12 @@ export function StudentCreatePage() {
                                                   {getFieldError(
                                                        `guardian.${index}.names`
                                                   ) && (
-                                                       <p className="mt-1 text-sm text-red-600">
-                                                            {getFieldError(
-                                                                 `guardian.${index}.names`
-                                                            )}
-                                                       </p>
-                                                  )}
+                                                            <p className="mt-1 text-sm text-red-600">
+                                                                 {getFieldError(
+                                                                      `guardian.${index}.names`
+                                                                 )}
+                                                            </p>
+                                                       )}
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -927,12 +953,12 @@ export function StudentCreatePage() {
                                                   {getFieldError(
                                                        `guardian.${index}.lastNames`
                                                   ) && (
-                                                       <p className="mt-1 text-sm text-red-600">
-                                                            {getFieldError(
-                                                                 `guardian.${index}.lastNames`
-                                                            )}
-                                                       </p>
-                                                  )}
+                                                            <p className="mt-1 text-sm text-red-600">
+                                                                 {getFieldError(
+                                                                      `guardian.${index}.lastNames`
+                                                                 )}
+                                                            </p>
+                                                       )}
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -966,12 +992,12 @@ export function StudentCreatePage() {
                                                   {getFieldError(
                                                        `guardian.${index}.phone`
                                                   ) && (
-                                                       <p className="mt-1 text-sm text-red-600">
-                                                            {getFieldError(
-                                                                 `guardian.${index}.phone`
-                                                            )}
-                                                       </p>
-                                                  )}
+                                                            <p className="mt-1 text-sm text-red-600">
+                                                                 {getFieldError(
+                                                                      `guardian.${index}.phone`
+                                                                 )}
+                                                            </p>
+                                                       )}
                                                   <p className="mt-1 text-xs text-gray-500">
                                                        9 dígitos
                                                   </p>
@@ -1037,23 +1063,23 @@ export function StudentCreatePage() {
                                                        )}
                                                        placeholder={
                                                             guardian.documentType ===
-                                                            "DNI"
+                                                                 "DNI"
                                                                  ? "8 dígitos"
                                                                  : guardian.documentType ===
-                                                                   "CE"
-                                                                 ? "9 dígitos"
-                                                                 : "6-12 caracteres"
+                                                                      "CE"
+                                                                      ? "9 dígitos"
+                                                                      : "6-12 caracteres"
                                                        }
                                                   />
                                                   {getFieldError(
                                                        `guardian.${index}.documentNumber`
                                                   ) && (
-                                                       <p className="mt-1 text-sm text-red-600">
-                                                            {getFieldError(
-                                                                 `guardian.${index}.documentNumber`
-                                                            )}
-                                                       </p>
-                                                  )}
+                                                            <p className="mt-1 text-sm text-red-600">
+                                                                 {getFieldError(
+                                                                      `guardian.${index}.documentNumber`
+                                                                 )}
+                                                            </p>
+                                                       )}
                                              </div>
                                         </div>
                                    </div>
