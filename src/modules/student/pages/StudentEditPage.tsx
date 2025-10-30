@@ -5,15 +5,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import {
-     Save,
-     X,
-     User,
-     Building2,
-     School,
-     UserPlus,
-     Trash2,
-} from "lucide-react";
+import { Save, X, User, Building2, School } from "lucide-react";
 import { studentsService } from "../service/Student.service";
 import { institutionService } from "../../institution/service/Institution.service";
 import {
@@ -27,8 +19,6 @@ import type {
      UpdateStudentRequest,
      DocumentType,
      Gender,
-     Guardian,
-     GuardianRole,
 } from "../models/student.model";
 
 // Helper para convertir fecha de dd/MM/yyyy a yyyy-MM-dd
@@ -145,6 +135,58 @@ export function StudentEditPage() {
           fetchStudent();
      }, [studentId, navigate]);
 
+     // Función de validación
+     const validateField = (name: string, value: string): string => {
+          switch (name) {
+               case "cui":
+                    if (!value) return "El CUI es requerido";
+                    if (!/^\d{8,9}$/.test(value))
+                         return "El CUI debe tener 8 o 9 dígitos";
+                    return "";
+
+               case "personalInfo.names":
+                    if (!value) return "Los nombres son requeridos";
+                    if (value.length < 2)
+                         return "Debe tener al menos 2 caracteres";
+                    if (!/^[a-zA-ZñÑáéíóúÁÉÍÓÚüÜ\s]+$/.test(value))
+                         return "Solo se permiten letras y espacios";
+                    return "";
+
+               case "personalInfo.lastNames":
+                    if (!value) return "Los apellidos son requeridos";
+                    if (value.length < 2)
+                         return "Debe tener al menos 2 caracteres";
+                    if (!/^[a-zA-ZñÑáéíóúÁÉÍÓÚüÜ\s]+$/.test(value))
+                         return "Solo se permiten letras y espacios";
+                    return "";
+
+               case "personalInfo.documentNumber":
+                    if (!value) return "El número de documento es requerido";
+                    if (!/^\d{8}$/.test(value))
+                         return "Debe tener exactamente 8 dígitos";
+                    return "";
+
+               case "personalInfo.dateOfBirth": {
+                    if (!value) return "La fecha de nacimiento es requerida";
+                    const birthDate = new Date(value);
+                    const today = new Date();
+                    const age = today.getFullYear() - birthDate.getFullYear();
+                    if (age < 3 || age > 5)
+                         return "El estudiante debe tener entre 3 y 5 años";
+                    return "";
+               }
+
+               case "address":
+                    if (!value) return "La dirección es requerida";
+                    if (value.length < 5)
+                         return "Debe tener al menos 5 caracteres";
+                    return "";
+
+               default:
+                    return "";
+          }
+     };
+
      const handleChange = (
           e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
      ) => {
@@ -152,19 +194,113 @@ export function StudentEditPage() {
 
           if (name.startsWith("personalInfo.")) {
                const field = name.split(".")[1];
+
+               // Si es documentNumber, también actualizar el CUI
+               if (
+                    field === "documentNumber" &&
+                    /^\d*$/.test(value) &&
+                    value.length <= 8
+               ) {
+                    setFormData((prev) => ({
+                         ...prev,
+                         cui:
+                              value.length === 8
+                                   ? value + (prev.cui?.slice(8) || "")
+                                   : value,
+                         personalInfo: {
+                              ...prev.personalInfo!,
+                              [field]: value,
+                         },
+                    }));
+               } else {
+                    setFormData((prev) => ({
+                         ...prev,
+                         personalInfo: {
+                              ...prev.personalInfo!,
+                              [field]: value,
+                         },
+                    }));
+               }
+          } else if (
+               name === "cui" &&
+               /^\d*$/.test(value) &&
+               value.length <= 9
+          ) {
                setFormData((prev) => ({
                     ...prev,
-                    personalInfo: { ...prev.personalInfo!, [field]: value },
+                    cui: value,
+                    personalInfo: {
+                         ...prev.personalInfo!,
+                         documentNumber: value.slice(0, 8),
+                    },
                }));
-          } else {
+          } else if (name !== "cui") {
                setFormData((prev) => ({ ...prev, [name]: value }));
           }
+
+          const error = validateField(name, value);
+          setErrors((prev) => ({ ...prev, [name]: error }));
+     };
+
+     const handleBlur = (
+          e: React.FocusEvent<HTMLInputElement | HTMLSelectElement>
+     ) => {
+          const { name } = e.target;
+          setTouched((prev) => ({ ...prev, [name]: true }));
+     };
+
+     const getFieldError = (fieldName: string) => {
+          return touched[fieldName] && errors[fieldName]
+               ? errors[fieldName]
+               : "";
      };
 
      const handleSubmit = async (e: React.FormEvent) => {
           e.preventDefault();
 
           if (!studentId) return;
+
+          // Validar todos los campos
+          const newErrors: Record<string, string> = {};
+          const fieldsToValidate = [
+               "cui",
+               "personalInfo.names",
+               "personalInfo.lastNames",
+               "personalInfo.documentNumber",
+               "personalInfo.dateOfBirth",
+               "address",
+          ];
+
+          for (const field of fieldsToValidate) {
+               let value = "";
+               if (field.startsWith("personalInfo.")) {
+                    const subField = field.split(
+                         "."
+                    )[1] as keyof typeof formData.personalInfo;
+                    value = String(formData.personalInfo?.[subField] ?? "");
+               } else {
+                    value =
+                         (formData[field as keyof typeof formData] as string) ||
+                         "";
+               }
+               const error = validateField(field, value);
+               if (error) newErrors[field] = error;
+          }
+
+          if (Object.keys(newErrors).length > 0) {
+               setErrors(newErrors);
+               setTouched(
+                    Object.keys(newErrors).reduce(
+                         (acc, key) => ({ ...acc, [key]: true }),
+                         {}
+                    )
+               );
+               showErrorAlert(
+                    "Formulario inválido",
+                    "Por favor corrige los errores antes de continuar"
+               );
+               return;
+          }
 
           setSaving(true);
           showLoadingAlert("Actualizando estudiante...");
@@ -260,9 +396,23 @@ export function StudentEditPage() {
                                              name="cui"
                                              value={formData.cui}
                                              onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             onBlur={handleBlur}
+                                             maxLength={9}
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                                  getFieldError("cui")
+                                                       ? "border-red-500"
+                                                       : "border-gray-300"
+                                             }`}
                                         />
+                                        {getFieldError("cui") && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError("cui")}
+                                             </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             Los primeros 8 dígitos se
+                                             sincronizan con el DNI
+                                        </p>
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -275,9 +425,24 @@ export function StudentEditPage() {
                                                   formData.personalInfo?.names
                                              }
                                              onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             onBlur={handleBlur}
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                                  getFieldError(
+                                                       "personalInfo.names"
+                                                  )
+                                                       ? "border-red-500"
+                                                       : "border-gray-300"
+                                             }`}
                                         />
+                                        {getFieldError(
+                                             "personalInfo.names"
+                                        ) && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "personalInfo.names"
+                                                  )}
+                                             </p>
+                                        )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -291,9 +456,24 @@ export function StudentEditPage() {
                                                        ?.lastNames
                                              }
                                              onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             onBlur={handleBlur}
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                                  getFieldError(
+                                                       "personalInfo.lastNames"
+                                                  )
+                                                       ? "border-red-500"
+                                                       : "border-gray-300"
+                                             }`}
                                         />
+                                        {getFieldError(
+                                             "personalInfo.lastNames"
+                                        ) && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "personalInfo.lastNames"
+                                                  )}
+                                             </p>
+                                        )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -329,10 +509,13 @@ export function StudentEditPage() {
                                                   formData.personalInfo
                                                        ?.documentNumber
                                              }
-                                             onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             disabled
+                                             className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600 cursor-not-allowed"
                                         />
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             El DNI se sincroniza
+                                             automáticamente con el CUI
+                                        </p>
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -368,9 +551,24 @@ export function StudentEditPage() {
                                                        ?.dateOfBirth
                                              }
                                              onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             onBlur={handleBlur}
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                                  getFieldError(
+                                                       "personalInfo.dateOfBirth"
+                                                  )
+                                                       ? "border-red-500"
+                                                       : "border-gray-300"
+                                             }`}
                                         />
+                                        {getFieldError(
+                                             "personalInfo.dateOfBirth"
+                                        ) && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "personalInfo.dateOfBirth"
+                                                  )}
+                                             </p>
+                                        )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -381,9 +579,18 @@ export function StudentEditPage() {
                                              name="address"
                                              value={formData.address}
                                              onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             onBlur={handleBlur}
+                                             className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                                  getFieldError("address")
+                                                       ? "border-red-500"
+                                                       : "border-gray-300"
+                                             }`}
                                         />
+                                        {getFieldError("address") && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError("address")}
+                                             </p>
+                                        )}
                                    </div>
 
                                    <div>
