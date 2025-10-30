@@ -43,14 +43,24 @@ export const StudentSelector: React.FC<StudentSelectorProps> = ({
       }
 
       if (response.success && response.data) {
-        // Verificar que el estudiante esté activo
-        if (!integrationUtils.isStudentActive(response.data.status)) {
-          setError('El estudiante no está activo y no puede ser matriculado');
-          return;
-        }
+        // Debug: mostrar información del estado del estudiante
+        console.log('🔍 Debug - Datos del estudiante:', {
+          studentId: response.data.studentId,
+          cui: response.data.cui,
+          status: response.data.status,
+          statusType: typeof response.data.status,
+          isActive: integrationUtils.isStudentActive(response.data.status)
+        });
 
+        // Mostrar el estudiante encontrado independientemente del estado
         setSearchResults(response.data);
-        setError(null);
+        
+        // Verificar que el estudiante esté activo y mostrar advertencia si no lo está
+        if (!integrationUtils.isStudentActive(response.data.status)) {
+          setError(`⚠️ Advertencia: El estudiante tiene estado "${response.data.status}" (${integrationUtils.getStatusText(response.data.status)}). Verifique si puede ser matriculado.`);
+        } else {
+          setError(null);
+        }
       } else {
         setError(response.message || 'No se encontró el estudiante');
       }
@@ -216,11 +226,16 @@ export const StudentSelector: React.FC<StudentSelectorProps> = ({
                 <button
                   type="button"
                   onClick={handleSelectStudent}
-                  className="select-button"
+                  className={`select-button ${!integrationUtils.isStudentActive(searchResults.status) ? 'warning' : ''}`}
                   disabled={disabled}
+                  title={!integrationUtils.isStudentActive(searchResults.status) ? 
+                    `Estudiante con estado: ${integrationUtils.getStatusText(searchResults.status)}` : 
+                    'Seleccionar estudiante activo'}
                 >
-                  <i className="fas fa-check"></i>
-                  Seleccionar Estudiante
+                  <i className={`fas ${integrationUtils.isStudentActive(searchResults.status) ? 'fa-check' : 'fa-exclamation-triangle'}`}></i>
+                  {integrationUtils.isStudentActive(searchResults.status) ? 
+                    'Seleccionar Estudiante' : 
+                    `Seleccionar (${integrationUtils.getStatusText(searchResults.status)})`}
                 </button>
                 <button
                   type="button"
@@ -529,6 +544,14 @@ export const StudentSelector: React.FC<StudentSelectorProps> = ({
 
         .select-button:hover:not(:disabled), .change-button:hover:not(:disabled) {
           background: #45a049;
+        }
+
+        .select-button.warning {
+          background: #FF9800;
+        }
+
+        .select-button.warning:hover:not(:disabled) {
+          background: #F57C00;
         }
 
         .cancel-button {

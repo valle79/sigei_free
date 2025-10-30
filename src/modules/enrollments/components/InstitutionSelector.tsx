@@ -38,11 +38,36 @@ export const InstitutionSelector: React.FC<InstitutionSelectorProps> = ({
     setError(null);
 
     try {
+      console.log('🏫 Cargando instituciones...');
       const institutionsData = await institutionIntegrationService.getAvailableInstitutions();
+      
+      console.log('🏫 Instituciones cargadas:', institutionsData);
+      
+      // Validar que sea un array
+      if (!Array.isArray(institutionsData)) {
+        throw new Error(`Datos inválidos recibidos: esperaba array, recibió ${typeof institutionsData}`);
+      }
+      
       setInstitutions(institutionsData);
+      console.log(`✅ ${institutionsData.length} instituciones cargadas correctamente`);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Error al cargar instituciones';
+      console.error('❌ Error al cargar instituciones:', err);
+      
+      let errorMessage = 'Error al cargar instituciones';
+      if (err instanceof Error) {
+        if (err.message.includes('ECONNREFUSED')) {
+          errorMessage = 'No se puede conectar al servicio de instituciones. Verifique que esté ejecutándose en puerto 9080.';
+        } else if (err.message.includes('404')) {
+          errorMessage = 'Endpoint de instituciones no encontrado. Verifique la URL del API.';
+        } else if (err.message.includes('array')) {
+          errorMessage = `Formato de respuesta inválido: ${err.message}`;
+        } else {
+          errorMessage = err.message;
+        }
+      }
+      
       setError(errorMessage);
+      setInstitutions([]); // Asegurar que sea un array vacío
     } finally {
       setIsLoadingInstitutions(false);
     }
@@ -75,11 +100,13 @@ export const InstitutionSelector: React.FC<InstitutionSelectorProps> = ({
     onClassroomSelected(classroom);
   };
 
-  const filteredInstitutions = institutions.filter(institution =>
-    institution.institutionName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    institution.institutionType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    institution.address.district.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredInstitutions = Array.isArray(institutions) 
+    ? institutions.filter(institution =>
+        institution?.institutionName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        institution?.institutionType?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        institution?.address?.district?.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : [];
 
   return (
     <div className="institution-selector">

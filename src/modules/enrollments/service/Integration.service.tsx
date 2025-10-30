@@ -5,7 +5,6 @@
 
 import type {
   StudentResponse,
-  InstitutionWithUsersResponse,
   InstitutionCompleteResponseDto,
   InstitutionWithUsersAndClassroomsResponseDto,
   Classroom,
@@ -17,9 +16,11 @@ import type {
 } from '../models/integration.model';
 
 import { INTEGRATION_CONFIG, logConfigurationInfo } from '../config/integration.config';
+import { DEBUG_CONFIG, logDebugConfig, debugLog, logApiResponse } from '../config/debug.config';
 
 // Inicializar configuración
 logConfigurationInfo();
+logDebugConfig();
 
 
 
@@ -118,43 +119,52 @@ const handleIntegrationRequest = async <T,>(
 export const studentIntegrationService = {
   /**
    * Obtener estudiante por ID
-   * Endpoint: GET /api/students/{studentId}
+   * Endpoint: GET /api/v1/students/{studentId}
    */
   getStudentById: async (studentId: string): Promise<StudentResponse> => {
     if (!studentId) {
       throw new Error('ID de estudiante es requerido');
     }
 
-    const url = `${INTEGRATION_CONFIG.STUDENT_SERVICE_URL}/api/students/${studentId}`;
+    const url = `${INTEGRATION_CONFIG.STUDENT_SERVICE_URL}/api/v1/students/${studentId}`;
     
-    if (INTEGRATION_CONFIG.ENABLE_LOGGING) {
-      console.log(`👨‍🎓 Obteniendo datos del estudiante: ${studentId} desde ${url}`);
-    }
+    debugLog(`Obteniendo datos del estudiante: ${studentId} desde ${url}`);
 
-    return handleIntegrationRequest<StudentResponse>(
+    const response = await handleIntegrationRequest<StudentResponse>(
       url,
       { method: 'GET' },
       undefined,
       INTEGRATION_CONFIG.DEFAULT_TIMEOUT
     );
+
+    logApiResponse(`GET /api/v1/students/${studentId}`, response);
+    
+    return response;
   },
 
   /**
    * Obtener estudiante por CUI
-   * Endpoint: GET /api/students/cui/{cui}
+   * Endpoint: GET /api/v1/students/cui/{cui}
    */
   getStudentByCui: async (cui: string): Promise<StudentResponse> => {
     if (!cui) {
       throw new Error('CUI es requerido');
     }
 
-    const url = `${INTEGRATION_CONFIG.STUDENT_SERVICE_URL}/api/students/cui/${cui}`;
-    return handleIntegrationRequest<StudentResponse>(
+    const url = `${INTEGRATION_CONFIG.STUDENT_SERVICE_URL}/api/v1/students/cui/${cui}`;
+    
+    debugLog(`Obteniendo estudiante por CUI: ${cui} desde ${url}`);
+
+    const response = await handleIntegrationRequest<StudentResponse>(
       url,
       { method: 'GET' },
       undefined,
       INTEGRATION_CONFIG.DEFAULT_TIMEOUT
     );
+
+    logApiResponse(`GET /api/v1/students/cui/${cui}`, response);
+    
+    return response;
   },
 
   /**
@@ -202,24 +212,56 @@ export const institutionIntegrationService = {
   getAvailableInstitutions: async (): Promise<InstitutionSummary[]> => {
     const url = `${INTEGRATION_CONFIG.INSTITUTION_SERVICE_URL}/api/v1/institutions/active`;
     
-    // Según la documentación, este endpoint devuelve instituciones con aulas incluidas
-    const institutions = await handleIntegrationRequest<InstitutionCompleteResponseDto[]>(
-      url,
-      { method: 'GET' },
-      undefined,
-      INTEGRATION_CONFIG.DEFAULT_TIMEOUT
-    );
+    debugLog(`Obteniendo instituciones activas desde: ${url}`);
 
-    // Convertir a formato InstitutionSummary
-    return institutions.map(institution => ({
-      institutionId: institution.institutionId,
-      institutionName: institution.institutionInformation.institutionName,
-      institutionType: institution.institutionInformation.institutionType,
-      institutionLevel: institution.institutionInformation.institutionLevel,
-      address: institution.address,
-      availableClassrooms: institution.classrooms ? institution.classrooms.length : 0,
-      logoUrl: institution.institutionInformation.logoUrl
-    }));
+    try {
+      // Según la documentación, este endpoint devuelve instituciones con aulas incluidas
+      const response = await handleIntegrationRequest<any>(
+        url,
+        { method: 'GET' },
+        undefined,
+        INTEGRATION_CONFIG.DEFAULT_TIMEOUT
+      );
+
+      logApiResponse(`GET /api/v1/institutions/active`, response);
+
+      // El API devuelve un wrapper con success, message y data
+      let institutions: InstitutionCompleteResponseDto[];
+      
+      if (response && response.success && Array.isArray(response.data)) {
+        // Formato con wrapper: { success: true, data: [...] }
+        institutions = response.data;
+        debugLog(`Instituciones encontradas (con wrapper): ${institutions.length}`);
+      } else if (Array.isArray(response)) {
+        // Formato directo: [...]
+        institutions = response;
+        debugLog(`Instituciones encontradas (directo): ${institutions.length}`);
+      } else {
+        debugLog(`Error: Formato de respuesta no reconocido`, response);
+        throw new Error(`Formato de respuesta inválido del API de instituciones`);
+      }
+
+      // Convertir a formato InstitutionSummary
+      return institutions.map(institution => {
+        if (!institution || !institution.institutionInformation) {
+          debugLog(`Institución inválida encontrada:`, institution);
+          throw new Error('Datos de institución inválidos recibidos del API');
+        }
+
+        return {
+          institutionId: institution.institutionId,
+          institutionName: institution.institutionInformation.institutionName,
+          institutionType: institution.institutionInformation.institutionType,
+          institutionLevel: institution.institutionInformation.institutionLevel,
+          address: institution.address,
+          availableClassrooms: institution.classrooms ? institution.classrooms.length : 0,
+          logoUrl: institution.institutionInformation.logoUrl
+        };
+      });
+    } catch (error) {
+      debugLog(`Error al obtener instituciones:`, error);
+      throw error;
+    }
   },
 
   /**
@@ -233,12 +275,26 @@ export const institutionIntegrationService = {
 
     const url = `${INTEGRATION_CONFIG.INSTITUTION_SERVICE_URL}/api/v1/institutions/${institutionId}`;
 
-    return handleIntegrationRequest<InstitutionWithUsersAndClassroomsResponseDto>(
+    debugLog(`Obteniendo institución por ID: ${institutionId}`);
+
+    const response = await handleIntegrationRequest<any>(
       url,
       { method: 'GET' },
       undefined,
       INTEGRATION_CONFIG.DEFAULT_TIMEOUT
     );
+
+    logApiResponse(`GET /api/v1/institutions/${institutionId}`, response);
+
+    // Manejar formato de respuesta con wrapper
+    if (response && response.success && response.data) {
+      return response.data;
+    } else if (response && response.institutionId) {
+      // Formato directo
+      return response;
+    } else {
+      throw new Error('Formato de respuesta inválido para institución');
+    }
   },
 
   /**
@@ -252,12 +308,26 @@ export const institutionIntegrationService = {
 
     const url = `${INTEGRATION_CONFIG.INSTITUTION_SERVICE_URL}/api/v1/classrooms/${classroomId}`;
 
-    return handleIntegrationRequest<Classroom>(
+    debugLog(`Obteniendo aula por ID: ${classroomId}`);
+
+    const response = await handleIntegrationRequest<any>(
       url,
       { method: 'GET' },
       undefined,
       INTEGRATION_CONFIG.DEFAULT_TIMEOUT
     );
+
+    logApiResponse(`GET /api/v1/classrooms/${classroomId}`, response);
+
+    // Manejar formato de respuesta con wrapper
+    if (response && response.success && response.data) {
+      return response.data;
+    } else if (response && response.classroomId) {
+      // Formato directo
+      return response;
+    } else {
+      throw new Error('Formato de respuesta inválido para aula');
+    }
   },
 
   /**
@@ -267,12 +337,25 @@ export const institutionIntegrationService = {
   getActiveClassrooms: async (): Promise<Classroom[]> => {
     const url = `${INTEGRATION_CONFIG.INSTITUTION_SERVICE_URL}/api/v1/classrooms/active`;
 
-    return handleIntegrationRequest<Classroom[]>(
+    debugLog(`Obteniendo aulas activas desde: ${url}`);
+
+    const response = await handleIntegrationRequest<any>(
       url,
       { method: 'GET' },
       undefined,
       INTEGRATION_CONFIG.DEFAULT_TIMEOUT
     );
+
+    logApiResponse(`GET /api/v1/classrooms/active`, response);
+
+    // Manejar formato de respuesta con wrapper
+    if (response && response.success && Array.isArray(response.data)) {
+      return response.data;
+    } else if (Array.isArray(response)) {
+      return response;
+    } else {
+      throw new Error('Formato de respuesta inválido para aulas activas');
+    }
   },
 
   /**
@@ -480,7 +563,16 @@ export const integrationUtils = {
    * Verificar si un estudiante está activo
    */
   isStudentActive: (status: string): boolean => {
-    return status === 'A';
+    // Si está en modo debug y se permite estudiantes inactivos, siempre retornar true
+    if (DEBUG_CONFIG.ALLOW_INACTIVE_STUDENTS || DEBUG_CONFIG.SKIP_STATUS_VALIDATION) {
+      debugLog(`Debug mode: Permitiendo estudiante con estado "${status}"`);
+      return true;
+    }
+    
+    // Soportar ambos formatos: 'A' (formato corto) y 'ACTIVE' (formato largo)
+    const isActive = status === 'A' || status === 'ACTIVE';
+    debugLog(`Validando estado de estudiante: "${status}" -> ${isActive ? 'ACTIVO' : 'INACTIVO'}`);
+    return isActive;
   },
 
   /**
@@ -509,8 +601,10 @@ export const integrationUtils = {
       case 'INACTIVE':
         return '#F44336'; // Rojo
       case 'T':
+      case 'TRANSFERRED':
         return '#FF9800'; // Naranja
       case 'G':
+      case 'GRADUATED':
         return '#2196F3'; // Azul
       default:
         return '#9E9E9E'; // Gris
@@ -523,17 +617,17 @@ export const integrationUtils = {
   getStatusText: (status: string): string => {
     switch (status) {
       case 'A':
+      case 'ACTIVE':
         return 'Activo';
       case 'I':
+      case 'INACTIVE':
         return 'Inactivo';
       case 'T':
+      case 'TRANSFERRED':
         return 'Transferido';
       case 'G':
+      case 'GRADUATED':
         return 'Graduado';
-      case 'ACTIVE':
-        return 'Activa';
-      case 'INACTIVE':
-        return 'Inactiva';
       default:
         return 'Desconocido';
     }
