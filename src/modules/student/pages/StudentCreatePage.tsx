@@ -3,10 +3,15 @@
  * Página para crear un nuevo estudiante
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Save, X, User, Users, Heart, Activity } from "lucide-react";
 import { studentsService } from "../service/Student.service";
+import { institutionService } from "../../institution/service/Institution.service";
+import type {
+     InstitutionCompleteResponse,
+     Classroom,
+} from "../../institution/models/Institution.interface";
 import {
      showSuccessAlert,
      showErrorAlert,
@@ -30,6 +35,17 @@ const formatDateForBackend = (dateString: string): string => {
 export function StudentCreatePage() {
      const navigate = useNavigate();
      const [loading, setLoading] = useState(false);
+     const [errors, setErrors] = useState<{ [key: string]: string }>({});
+     const [touched, setTouched] = useState<{ [key: string]: boolean }>({});
+
+     // Estados para instituciones y aulas
+     const [institutions, setInstitutions] = useState<
+          InstitutionCompleteResponse[]
+     >([]);
+     const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+     const [loadingInstitutions, setLoadingInstitutions] = useState(false);
+     const [loadingClassrooms, setLoadingClassrooms] = useState(false);
+
      const [formData, setFormData] = useState<CreateStudentRequest>({
           cui: "",
           personalInfo: {
@@ -69,6 +85,152 @@ export function StudentCreatePage() {
           },
      });
 
+     // Cargar instituciones al montar el componente
+     useEffect(() => {
+          loadInstitutions();
+     }, []);
+
+     // Función para cargar instituciones activas
+     const loadInstitutions = async () => {
+          setLoadingInstitutions(true);
+          try {
+               const data = await institutionService.getActiveInstitutions();
+               setInstitutions(data);
+          } catch (error) {
+               console.error("Error al cargar instituciones:", error);
+               showErrorAlert(
+                    "Error",
+                    "No se pudieron cargar las instituciones"
+               );
+          } finally {
+               setLoadingInstitutions(false);
+          }
+     };
+
+     // Función para cargar aulas de una institución específica
+     const loadClassrooms = async (institutionId: string) => {
+          if (!institutionId) {
+               setClassrooms([]);
+               return;
+          }
+
+          setLoadingClassrooms(true);
+          try {
+               const institution = await institutionService.getInstitutionById(
+                    institutionId
+               );
+               setClassrooms(institution.classrooms || []);
+
+               // Limpiar el classroomId seleccionado cuando cambie la institución
+               setFormData((prev) => ({
+                    ...prev,
+                    classroomId: "",
+               }));
+          } catch (error) {
+               console.error("Error al cargar aulas:", error);
+               showErrorAlert(
+                    "Error",
+                    "No se pudieron cargar las aulas de la institución"
+               );
+               setClassrooms([]);
+          } finally {
+               setLoadingClassrooms(false);
+          }
+     };
+
+     // Funciones de validación
+     const validateNames = (value: string): string => {
+          if (!value.trim()) return "Este campo es requerido";
+          if (value.length < 2) return "Debe tener al menos 2 caracteres";
+          if (value.length > 50) return "No puede exceder 50 caracteres";
+          if (!/^[a-záéíóúñA-ZÁÉÍÓÚÑ\s]+$/.test(value))
+               return "Solo se permiten letras y espacios";
+          return "";
+     };
+
+     const validateCUI = (value: string): string => {
+          if (!value.trim()) return "El CUI es requerido";
+          if (!/^\d+$/.test(value)) return "El CUI solo debe contener números";
+          if (value.length !== 8 && value.length !== 9)
+               return "El CUI debe tener 8 o 9 dígitos";
+          return "";
+     };
+
+     const validateDateOfBirth = (value: string): string => {
+          if (!value) return "La fecha de nacimiento es requerida";
+
+          const birthDate = new Date(value);
+          const today = new Date();
+          let age = today.getFullYear() - birthDate.getFullYear();
+          const monthDiff = today.getMonth() - birthDate.getMonth();
+
+          if (
+               monthDiff < 0 ||
+               (monthDiff === 0 && today.getDate() < birthDate.getDate())
+          ) {
+               age--;
+          }
+
+          if (birthDate > today) return "La fecha no puede ser futura";
+          if (age < 3)
+               return "El estudiante debe tener al menos 3 años (Nivel Inicial)";
+          if (age > 5)
+               return "El estudiante no puede tener más de 5 años (Nivel Inicial)";
+
+          return "";
+     };
+
+     const validateField = (name: string, value: string): string => {
+          switch (name) {
+               case "personalInfo.names":
+                    return validateNames(value);
+               case "personalInfo.lastNames":
+                    return validateNames(value);
+               case "cui":
+                    return validateCUI(value);
+               case "personalInfo.dateOfBirth":
+                    return validateDateOfBirth(value);
+               case "institutionId":
+                    return value.trim()
+                         ? ""
+                         : "El ID de institución es requerido";
+               case "classroomId":
+                    return value.trim() ? "" : "El ID de aula es requerido";
+               default:
+                    return "";
+          }
+     };
+
+     const validatePhone = (value: string): string => {
+          if (!value.trim()) return "El teléfono es requerido";
+          if (!/^\d+$/.test(value)) return "Solo se permiten números";
+          if (value.length !== 9) return "El teléfono debe tener 9 dígitos";
+          return "";
+     };
+
+     const validateGuardianDocumentNumber = (
+          value: string,
+          documentType: string
+     ): string => {
+          if (!value.trim()) return "El número de documento es requerido";
+
+          switch (documentType) {
+               case "DNI":
+                    if (!/^\d{8}$/.test(value))
+                         return "El DNI debe tener 8 dígitos";
+                    break;
+               case "CE":
+                    if (!/^\d{9}$/.test(value))
+                         return "El Carné de Extranjería debe tener 9 dígitos";
+                    break;
+               case "PASAPORTE":
+                    if (!/^[A-Z0-9]{6,12}$/.test(value))
+                         return "El Pasaporte debe tener entre 6 y 12 caracteres alfanuméricos";
+                    break;
+          }
+          return "";
+     };
+
      const handleChange = (
           e: React.ChangeEvent<
                HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -82,6 +244,28 @@ export function StudentCreatePage() {
                     ...prev,
                     personalInfo: { ...prev.personalInfo, [field]: value },
                }));
+          } else if (name === "cui") {
+               // Sincronizar CUI con documentNumber automáticamente
+               setFormData((prev) => ({
+                    ...prev,
+                    cui: value,
+                    personalInfo: {
+                         ...prev.personalInfo,
+                         documentNumber: value, // El documentNumber es igual al CUI
+                    },
+               }));
+          } else if (name === "institutionId") {
+               // Cuando cambie la institución, cargar sus aulas
+               setFormData((prev) => ({
+                    ...prev,
+                    institutionId: value,
+               }));
+               // Cargar aulas de la institución seleccionada
+               if (value) {
+                    loadClassrooms(value);
+               } else {
+                    setClassrooms([]);
+               }
           } else if (name.startsWith("healthInfo.")) {
                const field = name.split(".")[1];
                setFormData((prev) => ({
@@ -104,6 +288,38 @@ export function StudentCreatePage() {
           } else {
                setFormData((prev) => ({ ...prev, [name]: value }));
           }
+
+          // Validar en tiempo real
+          const error = validateField(name, value);
+          setErrors((prev) => ({
+               ...prev,
+               [name]: error,
+          }));
+     };
+
+     const handleBlur = (name: string) => {
+          setTouched((prev) => ({ ...prev, [name]: true }));
+     };
+
+     const getFieldError = (fieldName: string): string | undefined => {
+          return touched[fieldName] ? errors[fieldName] : undefined;
+     };
+
+     const getInputClassName = (
+          fieldName: string,
+          baseClass: string = "w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+     ): string => {
+          const hasError = getFieldError(fieldName);
+
+          if (hasError) {
+               return `${baseClass} border-red-300 focus:border-red-500 text-red-900`;
+          }
+
+          if (touched[fieldName] && !hasError) {
+               return `${baseClass} border-green-300 focus:border-green-500`;
+          }
+
+          return `${baseClass} border-gray-300`;
      };
 
      const handleGuardianChange = (
@@ -114,6 +330,26 @@ export function StudentCreatePage() {
           const newGuardians = [...formData.guardians];
           newGuardians[index] = { ...newGuardians[index], [field]: value };
           setFormData((prev) => ({ ...prev, guardians: newGuardians }));
+
+          // Validar campos de guardián en tiempo real
+          const fieldName = `guardian.${index}.${field}`;
+          let error = "";
+
+          if (field === "names" || field === "lastNames") {
+               error = validateNames(value);
+          } else if (field === "phone") {
+               error = validatePhone(value);
+          } else if (field === "documentNumber") {
+               error = validateGuardianDocumentNumber(
+                    value,
+                    newGuardians[index].documentType
+               );
+          }
+
+          setErrors((prev) => ({
+               ...prev,
+               [fieldName]: error,
+          }));
      };
 
      const addGuardian = () => {
@@ -218,34 +454,72 @@ export function StudentCreatePage() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             CUI (Código Único) *
+                                             CUI (Código Único){" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
                                         <input
                                              type="text"
                                              name="cui"
                                              value={formData.cui}
                                              onChange={handleChange}
+                                             onBlur={() => handleBlur("cui")}
                                              required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             maxLength={9}
+                                             className={getInputClassName(
+                                                  "cui"
+                                             )}
                                              placeholder="12345678"
                                         />
+                                        {getFieldError("cui") && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError("cui")}
+                                             </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             8 o 9 dígitos numéricos
+                                        </p>
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Nombres *
+                                             Nombres{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
                                         <input
                                              type="text"
                                              name="personalInfo.names"
                                              value={formData.personalInfo.names}
                                              onChange={handleChange}
+                                             onBlur={() =>
+                                                  handleBlur(
+                                                       "personalInfo.names"
+                                                  )
+                                             }
                                              required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             className={getInputClassName(
+                                                  "personalInfo.names"
+                                             )}
+                                             placeholder="Ingrese los nombres"
                                         />
+                                        {getFieldError(
+                                             "personalInfo.names"
+                                        ) && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "personalInfo.names"
+                                                  )}
+                                             </p>
+                                        )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Apellidos *
+                                             Apellidos{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
                                         <input
                                              type="text"
@@ -255,13 +529,33 @@ export function StudentCreatePage() {
                                                        .lastNames
                                              }
                                              onChange={handleChange}
+                                             onBlur={() =>
+                                                  handleBlur(
+                                                       "personalInfo.lastNames"
+                                                  )
+                                             }
                                              required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             className={getInputClassName(
+                                                  "personalInfo.lastNames"
+                                             )}
+                                             placeholder="Ingrese los apellidos"
                                         />
+                                        {getFieldError(
+                                             "personalInfo.lastNames"
+                                        ) && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "personalInfo.lastNames"
+                                                  )}
+                                             </p>
+                                        )}
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Tipo de Documento *
+                                             Tipo de Documento{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
                                         <select
                                              name="personalInfo.documentType"
@@ -284,23 +578,10 @@ export function StudentCreatePage() {
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Número de Documento *
-                                        </label>
-                                        <input
-                                             type="text"
-                                             name="personalInfo.documentNumber"
-                                             value={
-                                                  formData.personalInfo
-                                                       .documentNumber
-                                             }
-                                             onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
-                                   </div>
-                                   <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Género *
+                                             Género{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
                                         <select
                                              name="personalInfo.gender"
@@ -322,7 +603,10 @@ export function StudentCreatePage() {
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Fecha de Nacimiento *
+                                             Fecha de Nacimiento{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
                                         <input
                                              type="date"
@@ -332,48 +616,160 @@ export function StudentCreatePage() {
                                                        .dateOfBirth
                                              }
                                              onChange={handleChange}
+                                             onBlur={() =>
+                                                  handleBlur(
+                                                       "personalInfo.dateOfBirth"
+                                                  )
+                                             }
                                              required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             max={
+                                                  new Date()
+                                                       .toISOString()
+                                                       .split("T")[0]
+                                             }
+                                             className={getInputClassName(
+                                                  "personalInfo.dateOfBirth"
+                                             )}
                                         />
+                                        {getFieldError(
+                                             "personalInfo.dateOfBirth"
+                                        ) && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "personalInfo.dateOfBirth"
+                                                  )}
+                                             </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             Edad permitida: 3 a 5 años (Nivel
+                                             Inicial)
+                                        </p>
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Dirección *
+                                             Dirección
                                         </label>
                                         <input
                                              type="text"
                                              name="address"
                                              value={formData.address}
                                              onChange={handleChange}
-                                             required
                                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                             placeholder="Dirección completa (opcional)"
                                         />
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             ID Institución *
+                                             Institución{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
-                                        <input
-                                             type="text"
+                                        <select
                                              name="institutionId"
                                              value={formData.institutionId}
                                              onChange={handleChange}
+                                             onBlur={() =>
+                                                  handleBlur("institutionId")
+                                             }
                                              required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
+                                             disabled={loadingInstitutions}
+                                             className={getInputClassName(
+                                                  "institutionId"
+                                             )}
+                                        >
+                                             <option value="">
+                                                  {loadingInstitutions
+                                                       ? "Cargando instituciones..."
+                                                       : "Seleccione una institución"}
+                                             </option>
+                                             {institutions.map(
+                                                  (institution) => (
+                                                       <option
+                                                            key={
+                                                                 institution.institutionId
+                                                            }
+                                                            value={
+                                                                 institution.institutionId
+                                                            }
+                                                       >
+                                                            {
+                                                                 institution
+                                                                      .institutionInformation
+                                                                      .institutionName
+                                                            }
+                                                       </option>
+                                                  )
+                                             )}
+                                        </select>
+                                        {getFieldError("institutionId") && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError(
+                                                       "institutionId"
+                                                  )}
+                                             </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             Seleccione la institución educativa
+                                        </p>
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             ID Aula *
+                                             Aula{" "}
+                                             <span className="text-red-500">
+                                                  *
+                                             </span>
                                         </label>
-                                        <input
-                                             type="text"
+                                        <select
                                              name="classroomId"
                                              value={formData.classroomId}
                                              onChange={handleChange}
+                                             onBlur={() =>
+                                                  handleBlur("classroomId")
+                                             }
                                              required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
+                                             disabled={
+                                                  !formData.institutionId ||
+                                                  loadingClassrooms
+                                             }
+                                             className={getInputClassName(
+                                                  "classroomId"
+                                             )}
+                                        >
+                                             <option value="">
+                                                  {!formData.institutionId
+                                                       ? "Primero seleccione una institución"
+                                                       : loadingClassrooms
+                                                       ? "Cargando aulas..."
+                                                       : classrooms.length === 0
+                                                       ? "No hay aulas disponibles"
+                                                       : "Seleccione un aula"}
+                                             </option>
+                                             {classrooms.map((classroom) => (
+                                                  <option
+                                                       key={
+                                                            classroom.classroomId
+                                                       }
+                                                       value={
+                                                            classroom.classroomId
+                                                       }
+                                                  >
+                                                       {classroom.classroomName}{" "}
+                                                       -{" "}
+                                                       {classroom.classroomAge}{" "}
+                                                       años (Capacidad:{" "}
+                                                       {classroom.capacity})
+                                                  </option>
+                                             ))}
+                                        </select>
+                                        {getFieldError("classroomId") && (
+                                             <p className="mt-1 text-sm text-red-600">
+                                                  {getFieldError("classroomId")}
+                                             </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             Seleccione el aula del estudiante
+                                        </p>
                                    </div>
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -462,7 +858,10 @@ export function StudentCreatePage() {
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                       Nombres
+                                                       Nombres{" "}
+                                                       <span className="text-red-500">
+                                                            *
+                                                       </span>
                                                   </label>
                                                   <input
                                                        type="text"
@@ -474,13 +873,33 @@ export function StudentCreatePage() {
                                                                  e.target.value
                                                             )
                                                        }
+                                                       onBlur={() =>
+                                                            handleBlur(
+                                                                 `guardian.${index}.names`
+                                                            )
+                                                       }
                                                        required
-                                                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                       className={getInputClassName(
+                                                            `guardian.${index}.names`
+                                                       )}
+                                                       placeholder="Nombres del tutor"
                                                   />
+                                                  {getFieldError(
+                                                       `guardian.${index}.names`
+                                                  ) && (
+                                                       <p className="mt-1 text-sm text-red-600">
+                                                            {getFieldError(
+                                                                 `guardian.${index}.names`
+                                                            )}
+                                                       </p>
+                                                  )}
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                       Apellidos
+                                                       Apellidos{" "}
+                                                       <span className="text-red-500">
+                                                            *
+                                                       </span>
                                                   </label>
                                                   <input
                                                        type="text"
@@ -494,13 +913,33 @@ export function StudentCreatePage() {
                                                                  e.target.value
                                                             )
                                                        }
+                                                       onBlur={() =>
+                                                            handleBlur(
+                                                                 `guardian.${index}.lastNames`
+                                                            )
+                                                       }
                                                        required
-                                                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                       className={getInputClassName(
+                                                            `guardian.${index}.lastNames`
+                                                       )}
+                                                       placeholder="Apellidos del tutor"
                                                   />
+                                                  {getFieldError(
+                                                       `guardian.${index}.lastNames`
+                                                  ) && (
+                                                       <p className="mt-1 text-sm text-red-600">
+                                                            {getFieldError(
+                                                                 `guardian.${index}.lastNames`
+                                                            )}
+                                                       </p>
+                                                  )}
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                       Teléfono
+                                                       Teléfono{" "}
+                                                       <span className="text-red-500">
+                                                            *
+                                                       </span>
                                                   </label>
                                                   <input
                                                        type="tel"
@@ -512,9 +951,30 @@ export function StudentCreatePage() {
                                                                  e.target.value
                                                             )
                                                        }
+                                                       onBlur={() =>
+                                                            handleBlur(
+                                                                 `guardian.${index}.phone`
+                                                            )
+                                                       }
                                                        required
-                                                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                       maxLength={9}
+                                                       className={getInputClassName(
+                                                            `guardian.${index}.phone`
+                                                       )}
+                                                       placeholder="999999999"
                                                   />
+                                                  {getFieldError(
+                                                       `guardian.${index}.phone`
+                                                  ) && (
+                                                       <p className="mt-1 text-sm text-red-600">
+                                                            {getFieldError(
+                                                                 `guardian.${index}.phone`
+                                                            )}
+                                                       </p>
+                                                  )}
+                                                  <p className="mt-1 text-xs text-gray-500">
+                                                       9 dígitos
+                                                  </p>
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -549,7 +1009,10 @@ export function StudentCreatePage() {
                                              </div>
                                              <div>
                                                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                       N° Documento
+                                                       N° Documento{" "}
+                                                       <span className="text-red-500">
+                                                            *
+                                                       </span>
                                                   </label>
                                                   <input
                                                        type="text"
@@ -563,9 +1026,34 @@ export function StudentCreatePage() {
                                                                  e.target.value
                                                             )
                                                        }
+                                                       onBlur={() =>
+                                                            handleBlur(
+                                                                 `guardian.${index}.documentNumber`
+                                                            )
+                                                       }
                                                        required
-                                                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                       className={getInputClassName(
+                                                            `guardian.${index}.documentNumber`
+                                                       )}
+                                                       placeholder={
+                                                            guardian.documentType ===
+                                                            "DNI"
+                                                                 ? "8 dígitos"
+                                                                 : guardian.documentType ===
+                                                                   "CE"
+                                                                 ? "9 dígitos"
+                                                                 : "6-12 caracteres"
+                                                       }
                                                   />
+                                                  {getFieldError(
+                                                       `guardian.${index}.documentNumber`
+                                                  ) && (
+                                                       <p className="mt-1 text-sm text-red-600">
+                                                            {getFieldError(
+                                                                 `guardian.${index}.documentNumber`
+                                                            )}
+                                                       </p>
+                                                  )}
                                              </div>
                                         </div>
                                    </div>

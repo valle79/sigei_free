@@ -64,7 +64,7 @@ export function UserPage() {
       setUsers((prevUsers) =>
         prevUsers.map((user) =>
           user.userId === userId
-            ? { ...user, status: "I" as UserStatus }
+            ? { ...user, status: "INACTIVE" as UserStatus }
             : user
         )
       );
@@ -90,7 +90,7 @@ export function UserPage() {
       setUsers((prevUsers) =>
         prevUsers.map((user) =>
           user.userId === userId
-            ? { ...user, status: "A" as UserStatus }
+            ? { ...user, status: "ACTIVE" as UserStatus }
             : user
         )
       );
@@ -246,8 +246,8 @@ export function UserPage() {
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             >
               <option value="">Todos los estados</option>
-              <option value="A">Activos</option>
-              <option value="I">Inactivos</option>
+              <option value="ACTIVE">Activos</option>
+              <option value="INACTIVE">Inactivos</option>
             </select>
           </div>
           <div>

@@ -55,13 +55,13 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
   };
 
   const getStatusClass = (status: string) => {
-    return status === "A"
+    return status === "ACTIVE"
       ? "bg-green-100 text-green-800"
       : "bg-red-100 text-red-800";
   };
 
   const getStatusText = (status: string) => {
-    return status === "A" ? "Activo" : "Inactivo";
+    return status === "ACTIVE" ? "Activo" : "Inactivo";
   };
 
   const getRoleText = (role: string) => {
@@ -158,7 +158,7 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                     >
                       <Eye className="h-4 w-4 mr-1" />
                     </button>
-                    {user.status === "A" ? (
+                    {user.status === "ACTIVE" ? (
                       <button
                         onClick={() =>
                           handleEdit(
@@ -178,7 +178,7 @@ export function UserList({ items, onDelete, onRestore }: UserListProps) {
                         <Edit3 className="h-4 w-4 mr-1 opacity-50" />
                       </div>
                     )}
-                    {user.status === "A" ? (
+                    {user.status === "ACTIVE" ? (
                       <button
                         onClick={() =>
                           handleDelete(

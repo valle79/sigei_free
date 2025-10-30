@@ -5,8 +5,17 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Save, X, User } from "lucide-react";
+import {
+     Save,
+     X,
+     User,
+     Building2,
+     School,
+     UserPlus,
+     Trash2,
+} from "lucide-react";
 import { studentsService } from "../service/Student.service";
+import { institutionService } from "../../institution/service/Institution.service";
 import {
      showSuccessAlert,
      showErrorAlert,
@@ -18,6 +27,8 @@ import type {
      UpdateStudentRequest,
      DocumentType,
      Gender,
+     Guardian,
+     GuardianRelationship,
 } from "../models/student.model";
 
 // Helper para convertir fecha de dd/MM/yyyy a yyyy-MM-dd
@@ -40,6 +51,8 @@ export function StudentEditPage() {
      const [loading, setLoading] = useState(true);
      const [saving, setSaving] = useState(false);
      const [student, setStudent] = useState<Student | null>(null);
+     const [institutionName, setInstitutionName] = useState<string>("");
+     const [classroomName, setClassroomName] = useState<string>("");
      const [formData, setFormData] = useState<UpdateStudentRequest>({
           cui: "",
           personalInfo: {
@@ -82,6 +95,34 @@ export function StudentEditPage() {
                          institutionId: studentData.institutionId,
                          classroomId: studentData.classroomId,
                     });
+
+                    // Cargar el nombre de la institución y aula
+                    try {
+                         const institution =
+                              await institutionService.getInstitutionById(
+                                   studentData.institutionId
+                              );
+                         setInstitutionName(
+                              institution.institutionInformation.institutionName
+                         );
+
+                         // Buscar el nombre del aula en las aulas de la institución
+                         const classroom = institution.classrooms.find(
+                              (c) => c.classroomId === studentData.classroomId
+                         );
+                         setClassroomName(
+                              classroom
+                                   ? classroom.classroomName
+                                   : "Aula no encontrada"
+                         );
+                    } catch (error) {
+                         console.error(
+                              "Error al cargar institución/aula:",
+                              error
+                         );
+                         setInstitutionName("Institución no encontrada");
+                         setClassroomName("Aula no encontrada");
+                    }
                } catch (error) {
                     console.error("Error al cargar estudiante:", error);
                     showErrorAlert(
@@ -129,17 +170,17 @@ export function StudentEditPage() {
                     ...formData,
                     personalInfo: formData.personalInfo
                          ? {
-                              names: formData.personalInfo.names,
-                              lastNames: formData.personalInfo.lastNames,
-                              documentType:
-                                   formData.personalInfo.documentType,
-                              documentNumber:
-                                   formData.personalInfo.documentNumber,
-                              gender: formData.personalInfo.gender,
-                              dateOfBirth: formatDateForBackend(
-                                   formData.personalInfo.dateOfBirth
-                              ),
-                         }
+                                names: formData.personalInfo.names,
+                                lastNames: formData.personalInfo.lastNames,
+                                documentType:
+                                     formData.personalInfo.documentType,
+                                documentNumber:
+                                     formData.personalInfo.documentNumber,
+                                gender: formData.personalInfo.gender,
+                                dateOfBirth: formatDateForBackend(
+                                     formData.personalInfo.dateOfBirth
+                                ),
+                           }
                          : undefined,
                };
 
@@ -339,32 +380,46 @@ export function StudentEditPage() {
                                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                         />
                                    </div>
+
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             ID Institución *
+                                             Institución *
                                         </label>
-                                        <input
-                                             type="text"
-                                             name="institutionId"
-                                             value={formData.institutionId}
-                                             onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
+                                        <div className="relative">
+                                             <Building2 className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                             <input
+                                                  type="text"
+                                                  value={institutionName}
+                                                  disabled
+                                                  className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600 cursor-not-allowed"
+                                                  placeholder="Cargando..."
+                                             />
+                                        </div>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             La institución no puede ser
+                                             modificada
+                                        </p>
                                    </div>
+
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             ID Aula *
+                                             Aula *
                                         </label>
-                                        <input
-                                             type="text"
-                                             name="classroomId"
-                                             value={formData.classroomId}
-                                             onChange={handleChange}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
+                                        <div className="relative">
+                                             <School className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                             <input
+                                                  type="text"
+                                                  value={classroomName}
+                                                  disabled
+                                                  className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600 cursor-not-allowed"
+                                                  placeholder="Cargando..."
+                                             />
+                                        </div>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                             El aula no puede ser modificada
+                                        </p>
                                    </div>
+
                                    <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
                                              Foto de Perfil (URL)

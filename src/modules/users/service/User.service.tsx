@@ -24,7 +24,7 @@ export const usersService = {
   },
 
   async getByStatus(status: UserStatus): Promise<User[]> {
-    const statusParam = status === "A" ? "ACTIVE" : "INACTIVE";
+      const statusParam = status === "ACTIVE" ? "ACTIVE" : "INACTIVE";
     const response = await fetch(`${API_URL}/users/status/${statusParam}`);
     if (!response.ok) throw new Error("Error al obtener usuarios por estado");
     const apiResponse: ApiResponse<User[]> = await response.json();

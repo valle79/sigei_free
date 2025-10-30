@@ -5,15 +5,25 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { User, Users, Heart, Activity, ArrowLeft, Edit } from "lucide-react";
+import {
+     User,
+     Users,
+     Heart,
+     Activity,
+     ArrowLeft,
+     Edit,
+     Building2,
+     School,
+} from "lucide-react";
 import { studentsService } from "../service/Student.service";
-import type { Student } from "../models/student.model";
+import type { StudentWithInstitutionResponse } from "../models/student.model";
 
 export function StudentDetailPage() {
      const { studentId } = useParams<{ studentId: string }>();
      const navigate = useNavigate();
      const [loading, setLoading] = useState(true);
-     const [student, setStudent] = useState<Student | null>(null);
+     const [studentData, setStudentData] =
+          useState<StudentWithInstitutionResponse | null>(null);
 
      useEffect(() => {
           const fetchStudent = async () => {
@@ -24,17 +34,17 @@ export function StudentDetailPage() {
 
                try {
                     setLoading(true);
-                    const studentData = await studentsService.getById(
+                    const data = await studentsService.getByIdWithInstitution(
                          studentId
                     );
-                    setStudent(studentData);
+                    setStudentData(data);
                } catch (error) {
                     console.error("Error al cargar estudiante:", error);
                     alert(
                          "Error al cargar estudiante: " +
-                         (error instanceof Error
-                              ? error.message
-                              : "Error desconocido")
+                              (error instanceof Error
+                                   ? error.message
+                                   : "Error desconocido")
                     );
                     navigate("/estudiantes");
                } finally {
@@ -63,7 +73,7 @@ export function StudentDetailPage() {
           );
      }
 
-     if (!student) {
+     if (!studentData) {
           return (
                <div className="max-w-4xl mx-auto">
                     <div className="bg-red-50 border border-red-200 rounded-md p-4">
@@ -74,6 +84,10 @@ export function StudentDetailPage() {
                </div>
           );
      }
+
+     const student = studentData.student;
+     const institution = studentData.institution;
+     const classroom = studentData.classroom;
 
      return (
           <div className="max-w-6xl mx-auto">
@@ -126,6 +140,56 @@ export function StudentDetailPage() {
                </div>
 
                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Información Académica */}
+                    <div className="bg-white rounded-lg shadow overflow-hidden">
+                         <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                              <h2 className="text-lg font-medium text-gray-900 flex items-center">
+                                   <Building2 className="h-5 w-5 mr-2 text-gray-600" />
+                                   Información Académica
+                              </h2>
+                         </div>
+                         <div className="px-6 py-4">
+                              <dl className="space-y-4">
+                                   <div>
+                                        <dt className="text-sm font-medium text-gray-500">
+                                             Institución Educativa
+                                        </dt>
+                                        <dd className="mt-1 text-sm text-gray-900 font-medium">
+                                             {institution.institutionName ||
+                                                  "No especificado"}
+                                        </dd>
+                                   </div>
+                                   <div>
+                                        <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                             <School className="h-4 w-4 mr-1" />
+                                             Aula Asignada
+                                        </dt>
+                                        <dd className="mt-1 text-sm text-gray-900 font-medium">
+                                             {classroom.classroomName ||
+                                                  "No especificado"}
+                                        </dd>
+                                        {classroom.levelName && (
+                                             <dd className="mt-0.5 text-xs text-gray-500">
+                                                  Edad: {classroom.levelName}
+                                             </dd>
+                                        )}
+                                        {(classroom.grade ||
+                                             classroom.section) && (
+                                             <dd className="mt-0.5 text-xs text-gray-500">
+                                                  {classroom.grade &&
+                                                       `Grado: ${classroom.grade}`}
+                                                  {classroom.grade &&
+                                                       classroom.section &&
+                                                       " • "}
+                                                  {classroom.section &&
+                                                       `Sección: ${classroom.section}`}
+                                             </dd>
+                                        )}
+                                   </div>
+                              </dl>
+                         </div>
+                    </div>
+
                     {/* Información Personal */}
                     <div className="bg-white rounded-lg shadow overflow-hidden">
                          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
@@ -213,31 +277,101 @@ export function StudentDetailPage() {
                          </div>
                          <div className="px-6 py-4">
                               <div className="space-y-4">
-                                   {student.guardians.map((guardian, index) => (
-                                        <div
-                                             key={index}
-                                             className="border-b border-gray-200 pb-4 last:border-0"
-                                        >
-                                             <div className="flex items-center mb-2">
-                                                  <span className="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
-                                                       {guardian.relationship}
-                                                  </span>
-                                             </div>
-                                             <div className="text-sm">
-                                                  <div className="font-medium text-gray-900">
-                                                       {guardian.names}{" "}
-                                                       {guardian.lastNames}
-                                                  </div>
-                                                  <div className="text-gray-500">
-                                                       {guardian.documentType}:{" "}
-                                                       {guardian.documentNumber}
-                                                  </div>
-                                                  <div className="text-gray-500">
-                                                       Tel: {guardian.phone}
-                                                  </div>
-                                             </div>
+                                   {studentData.guardians &&
+                                   studentData.guardians.length > 0 ? (
+                                        studentData.guardians.map(
+                                             (guardian, index) => {
+                                                  // Buscar el guardian correspondiente en student.guardians para obtener el relationship
+                                                  const guardianInfo =
+                                                       student.guardians.find(
+                                                            (g) =>
+                                                                 g.userId ===
+                                                                 guardian.userId
+                                                       );
+
+                                                  return (
+                                                       <div
+                                                            key={
+                                                                 guardian.userId ||
+                                                                 index
+                                                            }
+                                                            className="border-b border-gray-200 pb-4 last:border-0"
+                                                       >
+                                                            <div className="flex items-center justify-between mb-2">
+                                                                 <span className="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+                                                                      {guardianInfo?.relationship ||
+                                                                           "Tutor"}
+                                                                 </span>
+                                                                 <span
+                                                                      className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                                                                           guardian.status ===
+                                                                           "ACTIVE"
+                                                                                ? "bg-green-100 text-green-800"
+                                                                                : "bg-red-100 text-red-800"
+                                                                      }`}
+                                                                 >
+                                                                      {guardian.status ===
+                                                                      "ACTIVE"
+                                                                           ? "Activo"
+                                                                           : "Inactivo"}
+                                                                 </span>
+                                                            </div>
+                                                            <div className="text-sm space-y-1">
+                                                                 <div className="font-medium text-gray-900">
+                                                                      {
+                                                                           guardian.firstName
+                                                                      }{" "}
+                                                                      {
+                                                                           guardian.lastName
+                                                                      }
+                                                                 </div>
+                                                                 <div className="text-gray-500">
+                                                                      {
+                                                                           guardian.documentType
+                                                                      }
+                                                                      :{" "}
+                                                                      {
+                                                                           guardian.documentNumber
+                                                                      }
+                                                                 </div>
+                                                                 <div className="text-gray-500">
+                                                                      Tel:{" "}
+                                                                      {
+                                                                           guardian.phone
+                                                                      }
+                                                                 </div>
+                                                                 {guardian.email && (
+                                                                      <div className="text-gray-500">
+                                                                           Email:{" "}
+                                                                           {
+                                                                                guardian.email
+                                                                           }
+                                                                      </div>
+                                                                 )}
+                                                                 {guardian.userName && (
+                                                                      <div className="text-gray-500 text-xs">
+                                                                           Usuario:{" "}
+                                                                           {
+                                                                                guardian.userName
+                                                                           }
+                                                                      </div>
+                                                                 )}
+                                                                 <div className="text-gray-400 text-xs mt-1">
+                                                                      Rol:{" "}
+                                                                      {
+                                                                           guardian.role
+                                                                      }
+                                                                 </div>
+                                                            </div>
+                                                       </div>
+                                                  );
+                                             }
+                                        )
+                                   ) : (
+                                        <div className="text-sm text-gray-500 text-center py-4">
+                                             No hay tutores registrados
                                         </div>
-                                   ))}
+                                   )}
                               </div>
                          </div>
                     </div>
@@ -280,7 +414,7 @@ export function StudentDetailPage() {
                                    </div>
                                    {student.healthInfo.controls &&
                                         student.healthInfo.controls.length >
-                                        0 && (
+                                             0 && (
                                              <div>
                                                   <dt className="text-sm font-medium text-gray-500 mb-2">
                                                        Último Control de Salud
@@ -362,22 +496,22 @@ export function StudentDetailPage() {
                                         <dd className="mt-1 text-sm text-gray-900">
                                              {student.developmentInfo
                                                   .hasAuditoryDisability && (
-                                                       <div>
-                                                            • Discapacidad Auditiva
-                                                       </div>
-                                                  )}
+                                                  <div>
+                                                       • Discapacidad Auditiva
+                                                  </div>
+                                             )}
                                              {student.developmentInfo
                                                   .hasVisualDisability && (
-                                                       <div>
-                                                            • Discapacidad Visual
-                                                       </div>
-                                                  )}
+                                                  <div>
+                                                       • Discapacidad Visual
+                                                  </div>
+                                             )}
                                              {student.developmentInfo
                                                   .hasMotorDisability && (
-                                                       <div>
-                                                            • Discapacidad Motora
-                                                       </div>
-                                                  )}
+                                                  <div>
+                                                       • Discapacidad Motora
+                                                  </div>
+                                             )}
                                              {!student.developmentInfo
                                                   .hasAuditoryDisability &&
                                                   !student.developmentInfo

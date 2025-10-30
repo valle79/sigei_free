@@ -121,3 +121,38 @@ export interface StudentFilters {
      institutionId?: string
      classroomId?: string
 }
+
+// Interfaces para datos de institución y aula
+export interface InstitutionDto {
+     institutionId: string
+     institutionName: string
+}
+
+export interface ClassroomDto {
+     classroomId: string
+     classroomName: string
+     levelName?: string
+     grade?: string
+     section?: string
+}
+
+export interface StudentWithInstitutionResponse {
+     student: Student
+     institution: InstitutionDto
+     classroom: ClassroomDto
+     guardians: UserDto[]
+}
+
+// Interface para datos de usuario (guardians) desde MS Users
+export interface UserDto {
+     userId: string
+     firstName: string
+     lastName: string
+     documentType: string
+     documentNumber: string
+     phone: string
+     email: string
+     userName: string
+     role: string
+     status: string
+}

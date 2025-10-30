@@ -9,6 +9,7 @@ import type {
      UpdateStudentRequest,
      ApiResponse,
      StudentFilters,
+     StudentWithInstitutionResponse,
 } from "../models/student.model";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9081/api/v1";
@@ -25,6 +26,22 @@ export const studentsService = {
           const response = await fetch(`${API_URL}/students/${studentId}`);
           if (!response.ok) throw new Error("Error al obtener el estudiante");
           const apiResponse: ApiResponse<Student> = await response.json();
+          if (!apiResponse.data) throw new Error("Estudiante no encontrado");
+          return apiResponse.data;
+     },
+
+     async getByIdWithInstitution(
+          studentId: string
+     ): Promise<StudentWithInstitutionResponse> {
+          const response = await fetch(
+               `${API_URL}/students/${studentId}/with-institution`
+          );
+          if (!response.ok)
+               throw new Error(
+                    "Error al obtener el estudiante con institución"
+               );
+          const apiResponse: ApiResponse<StudentWithInstitutionResponse> =
+               await response.json();
           if (!apiResponse.data) throw new Error("Estudiante no encontrado");
           return apiResponse.data;
      },

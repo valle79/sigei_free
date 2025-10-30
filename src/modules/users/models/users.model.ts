@@ -53,3 +53,15 @@ export interface UserFilters {
   role?: UserRole
   search?: string
 }
+
+// DTO para mostrar información de institución junto con el usuario
+export interface InstitutionDto {
+  institutionId: string
+  institutionName: string
+  codeInstitution: string
+}
+
+// Response con información de institución
+export interface UserWithInstitutionResponse extends User {
+  institution: InstitutionDto
+}
