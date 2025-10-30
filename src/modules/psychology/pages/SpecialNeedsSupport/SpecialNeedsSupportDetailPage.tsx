@@ -37,7 +37,7 @@ export function SpecialNeedsSupportDetailPage() {
     try {
       const data = await getSupportById(supportId);
       
-      // Enriquecer con nombres reales
+      // llama nombres reales
       try {
         const [studentName, classroomName, institutionName, diagnosedByName] = await Promise.all([
           psychologyService.getStudentName(data.studentId),
@@ -55,7 +55,7 @@ export function SpecialNeedsSupportDetailPage() {
         });
       } catch (nameError) {
         console.warn('Error loading names:', nameError);
-        // Si falla, usar IDs truncados como fallback
+        // Si falla, usar IDs truncados como respaldo
         setSupport({
           ...data,
           studentName: `Estudiante ${data.studentId.substring(0, 8)}`,
@@ -102,7 +102,7 @@ export function SpecialNeedsSupportDetailPage() {
       </span>
     );
 
-  // ------------------ LOADING ------------------
+  // ------------------ LOADING ... ------------------
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -121,7 +121,7 @@ export function SpecialNeedsSupportDetailPage() {
     );
   }
 
-  // ------------------ ERROR: NO SE ENCONTRÓ ------------------
+  // ------------------ALERTA DE ERROR: NO SE ENCONTRÓ ------------------
   if (!support) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">

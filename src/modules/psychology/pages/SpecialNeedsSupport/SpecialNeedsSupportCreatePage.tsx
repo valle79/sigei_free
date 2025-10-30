@@ -25,6 +25,7 @@ const formStyles = `
 `;
 
 // ---------- Inicialización del formulario ----------
+// Estado inicial del formulario con valores por defecto
 const initialFormState: Omit<SpecialNeedsSupport, 'status'> = {
   id: '',
   studentId: '',
@@ -45,6 +46,7 @@ const initialFormState: Omit<SpecialNeedsSupport, 'status'> = {
 };
 
 // ---------- Componentes reutilizables ----------
+// Interfaz para definir las props de los campos de formulario reutilizables
 interface FieldProps {
   label: string;
   name: string;
@@ -57,6 +59,7 @@ interface FieldProps {
   disabled?: boolean;
 }
 
+// Componente reutilizable para campos de entrada de texto
 const InputField = ({ label, name, value, onChange, type = 'text', required, disabled }: FieldProps) => (
   <div>
     <label className="block text-sm font-medium text-gray-700">{label}</label>
@@ -72,6 +75,7 @@ const InputField = ({ label, name, value, onChange, type = 'text', required, dis
   </div>
 );
 
+// Componente reutilizable para campos de área de texto
 const TextAreaField = ({ label, name, value, onChange, rows = 3 }: FieldProps) => (
   <div>
     <label className="block text-sm font-medium text-gray-700">{label}</label>
@@ -85,6 +89,7 @@ const TextAreaField = ({ label, name, value, onChange, rows = 3 }: FieldProps) =
   </div>
 );
 
+// Componente reutilizable para campos de selección
 const SelectField = ({ label, name, value, onChange, options = [], required, disabled }: FieldProps) => (
   <div>
     <label className="block text-sm font-medium text-gray-700">{label}</label>
@@ -106,6 +111,7 @@ const SelectField = ({ label, name, value, onChange, options = [], required, dis
   </div>
 );
 
+// Interfaz para definir las props del componente de lista de etiquetas
 interface TagListFieldProps {
   label: string;
   items: string[];
@@ -116,6 +122,7 @@ interface TagListFieldProps {
   colorClass?: string;
 }
 
+// Componente reutilizable para listas de etiquetas con funcionalidad de agregar y eliminar
 const TagListField = ({ label, items, value, setValue, addItem, removeItem, colorClass = 'blue' }: TagListFieldProps) => (
   <div>
     <label className="block text-sm font-medium text-gray-700">{label}</label>
@@ -160,12 +167,14 @@ export function SpecialNeedsSupportCreatePage() {
   const [currentStep, setCurrentStep] = useState(1);
 
   // Estados para las opciones de los selectores
+  // Almacenan las opciones disponibles para los campos de selección
   const [students, setStudents] = useState<Array<{ id: string; name: string }>>([]);
   const [classrooms, setClassrooms] = useState<Array<{ id: string; name: string }>>([]);
   const [institutions, setInstitutions] = useState<Array<{ id: string; name: string }>>([]);
   const [evaluators, setEvaluators] = useState<Array<{ id: string; name: string }>>([]);
 
   // Definición de pasos
+  // Configuración de los pasos del formulario multinivel
   const steps = [
     'Información Básica',
     'Diagnóstico',
@@ -174,10 +183,13 @@ export function SpecialNeedsSupportCreatePage() {
   ];
 
   // Cargar datos de referencia al montar el componente
+  // Efecto que se ejecuta una vez al montar el componente para cargar datos iniciales
   useEffect(() => {
     loadReferenceData();
   }, []);
 
+  // Cargar datos de referencia desde el servicio
+  // Obtiene todas las opciones necesarias para los selectores del formulario
   const loadReferenceData = async () => {
     try {
       setLoadingData(true);
@@ -200,6 +212,8 @@ export function SpecialNeedsSupportCreatePage() {
     }
   };
 
+  // Manejar cambios en los campos del formulario
+  // Actualiza el estado del formulario cuando cambian los valores de los campos
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -208,6 +222,7 @@ export function SpecialNeedsSupportCreatePage() {
     }));
   };
 
+  // Añade una nueva adaptación al estado del formulario y limpia el campo de entrada
   const handleAddAdaptation = () => {
     if (adaptation.trim()) {
       setFormData((prev) => ({ ...prev, adaptationsRequired: [...prev.adaptationsRequired, adaptation.trim()] }));
@@ -215,6 +230,7 @@ export function SpecialNeedsSupportCreatePage() {
     }
   };
 
+  // Eliminar una adaptación de la lista
   const handleRemoveAdaptation = (index: number) => {
     setFormData((prev) => ({
       ...prev,
@@ -222,6 +238,7 @@ export function SpecialNeedsSupportCreatePage() {
     }));
   };
 
+  // Añade un nuevo material al estado del formulario y limpia el campo de entrada
   const handleAddMaterial = () => {
     if (material.trim()) {
       setFormData((prev) => ({ ...prev, supportMaterials: [...prev.supportMaterials, material.trim()] }));
@@ -229,6 +246,7 @@ export function SpecialNeedsSupportCreatePage() {
     }
   };
 
+  // Eliminar un material de soporte de la lista
   const handleRemoveMaterial = (index: number) => {
     setFormData((prev) => ({
       ...prev,
@@ -236,6 +254,8 @@ export function SpecialNeedsSupportCreatePage() {
     }));
   };
 
+  // Manejar el envío del formulario
+  // Crea un nuevo registro de soporte y redirige al listado
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);

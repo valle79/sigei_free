@@ -5,7 +5,6 @@ import psychologyService from '../../service/Psychology.service';
 import type { SpecialNeedsSupport } from '../../models/specialNeedSupport';
 import { showErrorAlert, showSuccessAlert } from '../../../../shared/utils/sweetAlert';
 import { Stepper } from '../../components/Stepper';
-// FormStyles.css classes are now integrated directly into the component
 
 // ---------- CSS Styles ----------
 const formStyles = `
@@ -37,6 +36,7 @@ export function SpecialNeedsSupportEditPage() {
   const [currentStep, setCurrentStep] = useState(1);
 
   // Estados para las opciones de los selectores
+  // Almacenan las opciones disponibles para los campos de selección
   const [students, setStudents] = useState<Array<{ id: string; name: string }>>([]);
   const [classrooms, setClassrooms] = useState<Array<{ id: string; name: string }>>([]);
   const [institutions, setInstitutions] = useState<Array<{ id: string; name: string }>>([]);
@@ -58,6 +58,8 @@ export function SpecialNeedsSupportEditPage() {
     }
   }, [id]);
 
+
+  // Obtiene todas las opciones necesarias para los selectores del formulario
   const loadReferenceData = async () => {
     try {
       const [studentsData, classroomsData, institutionsData, evaluatorsData] = await Promise.all([
@@ -77,6 +79,8 @@ export function SpecialNeedsSupportEditPage() {
     }
   };
 
+  
+  // Obtiene los datos del soporte a editar y los establece en el estado del formulario
   const loadSupport = async (supportId: string) => {
     try {
       const support = await getSupportById(supportId);
@@ -93,6 +97,7 @@ export function SpecialNeedsSupportEditPage() {
   };
 
   // ---------------------- Manejo de cambios ----------------------
+  // Actualiza el estado del formulario cuando cambian los valores de los campos
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
@@ -105,6 +110,7 @@ export function SpecialNeedsSupportEditPage() {
   };
 
   // ---------------------- Adaptaciones ----------------------
+  // Añade una nueva adaptación al estado del formulario y limpia el campo de entrada
   const handleAddAdaptation = () => {
     if (!formData || !adaptation.trim()) return;
 
@@ -120,6 +126,8 @@ export function SpecialNeedsSupportEditPage() {
     setAdaptation('');
   };
 
+  // Eliminar una adaptación de la lista
+
   const handleRemoveAdaptation = (index: number) => {
     if (!formData) return;
     setFormData(prev => ({
@@ -129,6 +137,8 @@ export function SpecialNeedsSupportEditPage() {
   };
 
   // ---------------------- Materiales ----------------------
+  // Agregar un material de soporte a la lista
+  
   const handleAddMaterial = () => {
     if (!formData || !material.trim()) return;
 
