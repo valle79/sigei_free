@@ -165,6 +165,8 @@ export function SpecialNeedsSupportCreatePage() {
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
   const [currentStep, setCurrentStep] = useState(1);
+  // Estados para manejar errores de validación
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Estados para las opciones de los selectores
   // Almacenan las opciones disponibles para los campos de selección
@@ -212,6 +214,68 @@ export function SpecialNeedsSupportCreatePage() {
     }
   };
 
+  // Validar los campos requeridos en cada paso
+  // Retorna true si todos los campos requeridos están completos, false en caso contrario
+  const validateStep = (step: number): boolean => {
+    const newErrors: Record<string, string> = {};
+    
+    // Validación para el paso 1: Información Básica
+    if (step === 1) {
+      // Validar que se haya seleccionado un estudiante
+      if (!formData.studentId) {
+        newErrors.studentId = 'El estudiante es obligatorio';
+      }
+      
+      // Validar que se haya seleccionado un aula
+      if (!formData.classroomId) {
+        newErrors.classroomId = 'El aula es obligatoria';
+      }
+      
+      // Validar que se haya seleccionado una institución
+      if (!formData.institutionId) {
+        newErrors.institutionId = 'La institución es obligatoria';
+      }
+      
+      // Validar que el año académico sea un número válido
+      if (!formData.academicYear || formData.academicYear <= 0) {
+        newErrors.academicYear = 'El año académico es obligatorio y debe ser un número positivo';
+      }
+    }
+    
+    // Validación para el paso 2: Diagnóstico
+    if (step === 2) {
+      // Validar que se haya ingresado un diagnóstico
+      if (!formData.diagnosis.trim()) {
+        newErrors.diagnosis = 'El diagnóstico es obligatorio';
+      }
+      
+      // Validar que se haya ingresado una fecha de diagnóstico
+      if (!formData.diagnosisDate) {
+        newErrors.diagnosisDate = 'La fecha de diagnóstico es obligatoria';
+      }
+      
+      // Validar que se haya seleccionado quién realizó el diagnóstico
+      if (!formData.diagnosedBy) {
+        newErrors.diagnosedBy = 'El evaluador es obligatorio';
+      }
+      
+      // Validar que se haya seleccionado un tipo de soporte
+      if (!formData.supportType) {
+        newErrors.supportType = 'El tipo de soporte es obligatorio';
+      }
+    }
+    
+    // Para los pasos 3 y 4 no hay validaciones requeridas ya que son opcionales
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Mostrar mensaje de error si la validación falla
+  const showValidationError = () => {
+    showErrorAlert('Validación', 'Por favor complete todos los campos requeridos antes de continuar.');
+  };
+
   // Manejar cambios en los campos del formulario
   // Actualiza el estado del formulario cuando cambian los valores de los campos
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -220,6 +284,15 @@ export function SpecialNeedsSupportCreatePage() {
       ...prev,
       [name]: name === 'academicYear' ? parseInt(value) || 0 : value,
     }));
+    
+    // Limpiar el error del campo cuando el usuario lo modifica
+    if (errors[name]) {
+      setErrors(prev => {
+        const newErrors = { ...prev };
+        delete newErrors[name];
+        return newErrors;
+      });
+    }
   };
 
   // Añade una nueva adaptación al estado del formulario y limpia el campo de entrada
@@ -258,6 +331,17 @@ export function SpecialNeedsSupportCreatePage() {
   // Crea un nuevo registro de soporte y redirige al listado
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validar todos los pasos antes de enviar
+    const isStep1Valid = validateStep(1);
+    const isStep2Valid = validateStep(2);
+    
+    // Si alguno de los pasos requeridos no es válido, mostrar error
+    if (!isStep1Valid || !isStep2Valid) {
+      showErrorAlert('Validación', 'Por favor complete todos los campos requeridos en todos los pasos.');
+      return;
+    }
+    
     setLoading(true);
 
     try {
@@ -273,6 +357,14 @@ export function SpecialNeedsSupportCreatePage() {
   };
 
   const nextStep = () => {
+    // Validar el paso actual antes de avanzar
+    const isValid = validateStep(currentStep);
+    
+    if (!isValid) {
+      showValidationError();
+      return;
+    }
+    
     if (currentStep < steps.length) {
       setCurrentStep(currentStep + 1);
     }
@@ -286,6 +378,14 @@ export function SpecialNeedsSupportCreatePage() {
 
   // Función para ir directamente a un paso específico
   const goToStep = (step: number) => {
+    // Validar el paso actual antes de permitir navegar a otro paso
+    const isValid = validateStep(currentStep);
+    
+    if (!isValid) {
+      showValidationError();
+      return;
+    }
+    
     setCurrentStep(step);
   };
 
@@ -348,38 +448,50 @@ export function SpecialNeedsSupportCreatePage() {
               {currentStep === 1 && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <SelectField
-                      label="Estudiante"
-                      name="studentId"
-                      value={formData.studentId}
-                      onChange={handleChange}
-                      options={students.map(s => ({ label: s.name, value: s.id }))}
-                      required
-                    />
-                    <SelectField
-                      label="Aula"
-                      name="classroomId"
-                      value={formData.classroomId}
-                      onChange={handleChange}
-                      options={classrooms.map(c => ({ label: c.name, value: c.id }))}
-                      required
-                    />
-                    <SelectField
-                      label="Institución"
-                      name="institutionId"
-                      value={formData.institutionId}
-                      onChange={handleChange}
-                      options={institutions.map(i => ({ label: i.name, value: i.id }))}
-                      required
-                    />
-                    <InputField
-                      label="Año Académico"
-                      name="academicYear"
-                      type="number"
-                      value={formData.academicYear}
-                      onChange={handleChange}
-                      required
-                    />
+                    <div>
+                      <SelectField
+                        label="Estudiante"
+                        name="studentId"
+                        value={formData.studentId}
+                        onChange={handleChange}
+                        options={students.map(s => ({ label: s.name, value: s.id }))}
+                        required
+                      />
+                      {errors.studentId && <p className="mt-1 text-sm text-red-600">{errors.studentId}</p>}
+                    </div>
+                    <div>
+                      <SelectField
+                        label="Aula"
+                        name="classroomId"
+                        value={formData.classroomId}
+                        onChange={handleChange}
+                        options={classrooms.map(c => ({ label: c.name, value: c.id }))}
+                        required
+                      />
+                      {errors.classroomId && <p className="mt-1 text-sm text-red-600">{errors.classroomId}</p>}
+                    </div>
+                    <div>
+                      <SelectField
+                        label="Institución"
+                        name="institutionId"
+                        value={formData.institutionId}
+                        onChange={handleChange}
+                        options={institutions.map(i => ({ label: i.name, value: i.id }))}
+                        required
+                      />
+                      {errors.institutionId && <p className="mt-1 text-sm text-red-600">{errors.institutionId}</p>}
+                    </div>
+                    <div>
+                      <InputField
+                        label="Año Académico"
+                        name="academicYear"
+                        type="number"
+                        value={formData.academicYear}
+                        onChange={handleChange}
+                        required
+                      />
+                      {errors.academicYear && <p className="mt-1 text-sm text-red-600">{errors.academicYear}</p>}
+                    </div>
                   </div>
                 </div>
               )}
@@ -388,44 +500,56 @@ export function SpecialNeedsSupportCreatePage() {
               {currentStep === 2 && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <InputField
-                      label="Diagnóstico"
-                      name="diagnosis"
-                      value={formData.diagnosis}
-                      onChange={handleChange}
-                      required
-                    />
-                    <InputField
-                      label="Fecha de Diagnóstico"
-                      name="diagnosisDate"
-                      type="date"
-                      value={formData.diagnosisDate}
-                      onChange={handleChange}
-                      required
-                    />
-                    <SelectField
-                      label="Diagnosticado Por"
-                      name="diagnosedBy"
-                      value={formData.diagnosedBy}
-                      onChange={handleChange}
-                      options={evaluators.map(e => ({ label: e.name, value: e.id }))}
-                      required
-                    />
-                    <SelectField
-                      label="Tipo de Soporte"
-                      name="supportType"
-                      value={formData.supportType}
-                      onChange={handleChange}
-                      options={[
-                        { label: 'Cognitivo', value: 'COGNITIVO' },
-                        { label: 'Motor', value: 'MOTOR' },
-                        { label: 'Sensorial', value: 'SENSORIAL' },
-                        { label: 'Emocional', value: 'EMOCIONAL' },
-                        { label: 'Lenguaje', value: 'LENGUAJE' },
-                        { label: 'Conductual', value: 'CONDUCTUAL' },
-                      ]}
-                      required
-                    />
+                    <div>
+                      <InputField
+                        label="Diagnóstico"
+                        name="diagnosis"
+                        value={formData.diagnosis}
+                        onChange={handleChange}
+                        required
+                      />
+                      {errors.diagnosis && <p className="mt-1 text-sm text-red-600">{errors.diagnosis}</p>}
+                    </div>
+                    <div>
+                      <InputField
+                        label="Fecha de Diagnóstico"
+                        name="diagnosisDate"
+                        type="date"
+                        value={formData.diagnosisDate}
+                        onChange={handleChange}
+                        required
+                      />
+                      {errors.diagnosisDate && <p className="mt-1 text-sm text-red-600">{errors.diagnosisDate}</p>}
+                    </div>
+                    <div>
+                      <SelectField
+                        label="Diagnosticado Por"
+                        name="diagnosedBy"
+                        value={formData.diagnosedBy}
+                        onChange={handleChange}
+                        options={evaluators.map(e => ({ label: e.name, value: e.id }))}
+                        required
+                      />
+                      {errors.diagnosedBy && <p className="mt-1 text-sm text-red-600">{errors.diagnosedBy}</p>}
+                    </div>
+                    <div>
+                      <SelectField
+                        label="Tipo de Soporte"
+                        name="supportType"
+                        value={formData.supportType}
+                        onChange={handleChange}
+                        options={[
+                          { label: 'Cognitivo', value: 'COGNITIVE' },
+                          { label: 'Motor', value: 'MOTOR' },
+                          { label: 'Sensorial', value: 'SENSORIAL' },
+                          { label: 'Emocional', value: 'EMOCIONAL' },
+                          { label: 'Lenguaje', value: 'LENGUAJE' },
+                          { label: 'Conductual', value: 'CONDUCTUAL' },
+                        ]}
+                        required
+                      />
+                      {errors.supportType && <p className="mt-1 text-sm text-red-600">{errors.supportType}</p>}
+                    </div>
                   </div>
 
                   <TextAreaField

@@ -34,6 +34,8 @@ export function SpecialNeedsSupportEditPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
+  // Estados para manejar errores de validación
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Estados para las opciones de los selectores
   // Almacenan las opciones disponibles para los campos de selección
@@ -96,6 +98,70 @@ export function SpecialNeedsSupportEditPage() {
     }
   };
 
+  // Validar los campos requeridos en cada paso
+  // Retorna true si todos los campos requeridos están completos, false en caso contrario
+  const validateStep = (step: number): boolean => {
+    if (!formData) return false;
+    
+    const newErrors: Record<string, string> = {};
+    
+    // Validación para el paso 1: Información Básica
+    if (step === 1) {
+      // Validar que se haya seleccionado un estudiante
+      if (!formData.studentId) {
+        newErrors.studentId = 'El estudiante es obligatorio';
+      }
+      
+      // Validar que se haya seleccionado un aula
+      if (!formData.classroomId) {
+        newErrors.classroomId = 'El aula es obligatoria';
+      }
+      
+      // Validar que se haya seleccionado una institución
+      if (!formData.institutionId) {
+        newErrors.institutionId = 'La institución es obligatoria';
+      }
+      
+      // Validar que el año académico sea un número válido
+      if (!formData.academicYear || formData.academicYear <= 0) {
+        newErrors.academicYear = 'El año académico es obligatorio y debe ser un número positivo';
+      }
+    }
+    
+    // Validación para el paso 2: Diagnóstico
+    if (step === 2) {
+      // Validar que se haya ingresado un diagnóstico
+      if (!formData.diagnosis.trim()) {
+        newErrors.diagnosis = 'El diagnóstico es obligatorio';
+      }
+      
+      // Validar que se haya ingresado una fecha de diagnóstico
+      if (!formData.diagnosisDate) {
+        newErrors.diagnosisDate = 'La fecha de diagnóstico es obligatoria';
+      }
+      
+      // Validar que se haya seleccionado quién realizó el diagnóstico
+      if (!formData.diagnosedBy) {
+        newErrors.diagnosedBy = 'El evaluador es obligatorio';
+      }
+      
+      // Validar que se haya seleccionado un tipo de soporte
+      if (!formData.supportType) {
+        newErrors.supportType = 'El tipo de soporte es obligatorio';
+      }
+    }
+    
+    // Para los pasos 3 y 4 no hay validaciones requeridas ya que son opcionales
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Mostrar mensaje de error si la validación falla
+  const showValidationError = () => {
+    showErrorAlert('Validación', 'Por favor complete todos los campos requeridos antes de continuar.');
+  };
+
   // ---------------------- Manejo de cambios ----------------------
   // Actualiza el estado del formulario cuando cambian los valores de los campos
   const handleChange = (
@@ -107,6 +173,15 @@ export function SpecialNeedsSupportEditPage() {
       ...prev!,
       [name]: name === 'academicYear' ? parseInt(value) || 0 : value,
     }));
+    
+    // Limpiar el error del campo cuando el usuario lo modifica
+    if (errors[name]) {
+      setErrors(prev => {
+        const newErrors = { ...prev };
+        delete newErrors[name];
+        return newErrors;
+      });
+    }
   };
 
   // ---------------------- Adaptaciones ----------------------
@@ -166,6 +241,16 @@ export function SpecialNeedsSupportEditPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData || !id) return;
+    
+    // Validar todos los pasos antes de enviar
+    const isStep1Valid = validateStep(1);
+    const isStep2Valid = validateStep(2);
+    
+    // Si alguno de los pasos requeridos no es válido, mostrar error
+    if (!isStep1Valid || !isStep2Valid) {
+      showErrorAlert('Validación', 'Por favor complete todos los campos requeridos en todos los pasos.');
+      return;
+    }
 
     setSaving(true);
 
@@ -189,6 +274,14 @@ export function SpecialNeedsSupportEditPage() {
   };
 
   const nextStep = () => {
+    // Validar el paso actual antes de avanzar
+    const isValid = validateStep(currentStep);
+    
+    if (!isValid) {
+      showValidationError();
+      return;
+    }
+    
     if (currentStep < steps.length) {
       setCurrentStep(currentStep + 1);
     }
@@ -202,6 +295,14 @@ export function SpecialNeedsSupportEditPage() {
 
   // Función para ir directamente a un paso específico
   const goToStep = (step: number) => {
+    // Validar el paso actual antes de permitir navegar a otro paso
+    const isValid = validateStep(currentStep);
+    
+    if (!isValid) {
+      showValidationError();
+      return;
+    }
+    
     setCurrentStep(step);
   };
 
@@ -295,6 +396,7 @@ export function SpecialNeedsSupportEditPage() {
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </select>
+                  {errors.studentId && <p className="mt-1 text-sm text-red-600">{errors.studentId}</p>}
                 </div>
 
                 <div>
@@ -311,6 +413,7 @@ export function SpecialNeedsSupportEditPage() {
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
+                  {errors.classroomId && <p className="mt-1 text-sm text-red-600">{errors.classroomId}</p>}
                 </div>
 
                 <div>
@@ -327,6 +430,7 @@ export function SpecialNeedsSupportEditPage() {
                       <option key={i.id} value={i.id}>{i.name}</option>
                     ))}
                   </select>
+                  {errors.institutionId && <p className="mt-1 text-sm text-red-600">{errors.institutionId}</p>}
                 </div>
 
                 <div>
@@ -339,6 +443,7 @@ export function SpecialNeedsSupportEditPage() {
                     required
                     className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
                   />
+                  {errors.academicYear && <p className="mt-1 text-sm text-red-600">{errors.academicYear}</p>}
                 </div>
               </div>
             </div>
@@ -358,6 +463,7 @@ export function SpecialNeedsSupportEditPage() {
                     required
                     className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
                   />
+                  {errors.diagnosis && <p className="mt-1 text-sm text-red-600">{errors.diagnosis}</p>}
                 </div>
 
                 <div>
@@ -370,6 +476,7 @@ export function SpecialNeedsSupportEditPage() {
                     required
                     className="mt-1 w-full border border-gray-300 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
                   />
+                  {errors.diagnosisDate && <p className="mt-1 text-sm text-red-600">{errors.diagnosisDate}</p>}
                 </div>
 
                 <div>
@@ -386,6 +493,7 @@ export function SpecialNeedsSupportEditPage() {
                       <option key={e.id} value={e.id}>{e.name}</option>
                     ))}
                   </select>
+                  {errors.diagnosedBy && <p className="mt-1 text-sm text-red-600">{errors.diagnosedBy}</p>}
                 </div>
 
                 <div>
@@ -404,6 +512,7 @@ export function SpecialNeedsSupportEditPage() {
                     <option value="LENGUAJE">Lenguaje</option>
                     <option value="CONDUCTUAL">Conductual</option>
                   </select>
+                  {errors.supportType && <p className="mt-1 text-sm text-red-600">{errors.supportType}</p>}
                 </div>
               </div>
 

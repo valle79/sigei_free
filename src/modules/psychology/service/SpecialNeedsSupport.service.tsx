@@ -1,6 +1,6 @@
 import type { SpecialNeedsSupport } from '../models/specialNeedSupport';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090/api/v1';
+const API_URL = import.meta.env.VITE_API_URL || 'https://vg-ms-psychology-welfare.onrender.com/api/v1';
 
 // ------------------ LISTAR TODOS (solo activos) ------------------
 export const getAllSupports = async (): Promise<SpecialNeedsSupport[]> => {
