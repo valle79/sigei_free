@@ -18,10 +18,10 @@ import {
 } from "lucide-react";
 import { 
   academicPeriodService, 
-  handleApiError,
+  handleAcademicPeriodApiError,
   validateAndCreatePeriod,
   validateAndUpdatePeriod
-} from "../service/AcademicPeriod.service";
+} from "../service";
 import type { AcademicPeriod } from "../models/academicPeriod.model";
 import { AcademicPeriodForm } from "../components/AcademicPeriodForm";
 import { AcademicPeriodList } from "../components/AcademicPeriodList";
@@ -71,7 +71,7 @@ export function AcademicPeriodPage() {
       setAcademicPeriods(data);
       return data;
     } catch (err) {
-      const errorMsg = handleApiError(err);
+      const errorMsg = handleAcademicPeriodApiError(err);
       setError(errorMsg);
       throw err;
     } finally {
@@ -193,7 +193,7 @@ export function AcademicPeriodPage() {
       setEditingAcademicPeriod(null);
     } catch (err) {
       console.error("❌ Error saving academic period:", err);
-      const errorMessage = handleApiError(err);
+      const errorMessage = handleAcademicPeriodApiError(err);
       
       // Mostrar alerta de error
       await Swal.fire({
@@ -230,7 +230,7 @@ export function AcademicPeriodPage() {
         setAcademicPeriods(prev => prev.filter(p => p.id !== id));
       } catch (err) {
         console.error("❌ Error deleting academic period:", err);
-        const errorMessage = handleApiError(err);
+        const errorMessage = handleAcademicPeriodApiError(err);
         showNotification('error', `Error al eliminar el período académico: ${errorMessage}`);
       }
     }

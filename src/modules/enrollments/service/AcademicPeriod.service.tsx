@@ -5,67 +5,39 @@
 
 import type { 
   AcademicPeriod, 
-  CreateAcademicPeriodDto,
+  CreateAcademicPeriodDto, 
   UpdateAcademicPeriodDto,
-  AcademicPeriodValidationResult 
+  AcademicPeriodFilters,
+  AcademicPeriodStats
 } from '../models/academicPeriod.model';
+
+import { INTEGRATION_CONFIG } from '../config/integration.config';
 
 // 🌐 Configuración de API - Basada en documentación backend
 const API_CONFIG = {
-  BASE_URL: import.meta.env.VITE_API_URL || 'http://localhost:9082/api/v1',
-  TIMEOUT: 15000,
-  RETRIES: 3,
-  DEFAULT_HEADERS: {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
-  },
+  BASE_URL: INTEGRATION_CONFIG.ENROLLMENT_SERVICE_URL,
+  TIMEOUT: INTEGRATION_CONFIG.DEFAULT_TIMEOUT,
+  RETRIES: INTEGRATION_CONFIG.MAX_RETRIES,
+  DEFAULT_HEADERS: INTEGRATION_CONFIG.DEFAULT_HEADERS,
   ENDPOINTS: {
+    // Endpoints principales según documentación
     GET_ALL: '/academic-periods',
     GET_BY_ID: (id: string) => `/academic-periods/${id}`,
     CREATE: '/academic-periods',
     UPDATE: (id: string) => `/academic-periods/${id}`,
     DELETE: (id: string) => `/academic-periods/${id}`,
     RESTORE: (id: string) => `/academic-periods/${id}/restore`,
+    
+    // Endpoints de filtrado
     BY_INSTITUTION: (institutionId: string) => `/academic-periods/institution/${institutionId}`,
     BY_YEAR: (academicYear: string) => `/academic-periods/year/${academicYear}`,
   },
   DEVELOPMENT: {
-    USE_MOCK_DATA: import.meta.env.VITE_USE_MOCK_DATA === 'true' || false,
-    LOG_REQUESTS: import.meta.env.DEV || false,
-    LOG_RESPONSES: import.meta.env.DEV || false,
+    USE_MOCK_DATA: INTEGRATION_CONFIG.USE_MOCK_DATA,
+    LOG_REQUESTS: INTEGRATION_CONFIG.ENABLE_LOGGING,
+    LOG_RESPONSES: INTEGRATION_CONFIG.ENABLE_LOGGING,
   }
 };
-
-// 📋 Mock data para desarrollo cuando el backend no está disponible
-const mockAcademicPeriods: AcademicPeriod[] = [
-  {
-    id: 'period_2025_1',
-    institutionId: 'inst_001',
-    academicYear: '2025',
-    periodName: 'Primer Bimestre 2025',
-    startDate: '2025-03-01T00:00:00.000Z',
-    endDate: '2025-05-15T23:59:59.000Z',
-    enrollmentPeriodStart: '2025-01-15T00:00:00.000Z',
-    enrollmentPeriodEnd: '2025-02-28T23:59:59.000Z',
-    allowLateEnrollment: true,
-    lateEnrollmentEndDate: '2025-03-15T23:59:59.000Z',
-    status: 'ACTIVE',
-    deleted: false,
-  },
-  {
-    id: 'period_2025_2',
-    institutionId: 'inst_001',
-    academicYear: '2025',
-    periodName: 'Segundo Bimestre 2025',
-    startDate: '2025-05-16T00:00:00.000Z',
-    endDate: '2025-07-31T23:59:59.000Z',
-    enrollmentPeriodStart: '2025-04-01T00:00:00.000Z',
-    enrollmentPeriodEnd: '2025-05-15T23:59:59.000Z',
-    allowLateEnrollment: false,
-    status: 'PENDING',
-    deleted: false,
-  },
-];
 
 // Helper function para manejar requests con timeout
 const fetchWithTimeout = async (
@@ -89,30 +61,21 @@ const fetchWithTimeout = async (
   }
 };
 
-// Helper function para manejar requests con reintentos y fallback
+// Helper function para manejar requests con reintentos
 const handleRequest = async <T,>(
   endpoint: string,
   options: RequestInit = {},
-  mockData?: T,
   retries: number = API_CONFIG.RETRIES
 ): Promise<T> => {
   const url = `${API_CONFIG.BASE_URL}${endpoint}`;
   const method = options.method || 'GET';
-
-  // Si está en modo mock, devolver mock data directamente
-  if (API_CONFIG.DEVELOPMENT.USE_MOCK_DATA && mockData !== undefined) {
-    if (API_CONFIG.DEVELOPMENT.LOG_REQUESTS) {
-      console.log(`🔧 Using mock data for ${url}:`, mockData);
-    }
-    return Promise.resolve(mockData);
-  }
 
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       if (API_CONFIG.DEVELOPMENT.LOG_REQUESTS) {
-        console.log(`🚀 API Request (Attempt ${attempt}): ${method} ${url}`);
+        console.log(`🚀 Academic Period API Request (Attempt ${attempt}): ${method} ${url}`);
       }
 
       const response = await fetchWithTimeout(url, {
@@ -135,18 +98,18 @@ const handleRequest = async <T,>(
         }
 
         if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
-          console.error(`❌ API Error: ${response.status} ${url}`, errorData);
+          console.error(`❌ Academic Period API Error: ${response.status} ${url}`, errorData);
         }
 
         // Manejar diferentes tipos de errores
-        if (response.status === 400 && errorData && 'errors' in errorData) {
-          const validationErrors = errorData.errors as Record<string, string>;
+        if (response.status === 400 && errorData && 'fieldErrors' in errorData) {
+          const validationErrors = errorData.fieldErrors as Record<string, string>;
           const errorMessages = Object.entries(validationErrors)
             .map(([key, value]) => `${key}: ${value}`)
             .join(', ');
           throw new Error(`${errorMessage}: ${errorMessages}`);
         } else if (response.status === 404) {
-          throw new Error(errorMessage || 'Período académico no encontrado');
+          throw new Error('Período académico no encontrado');
         } else if (response.status === 500) {
           throw new Error(errorMessage || 'Error interno del servidor');
         } else {
@@ -157,43 +120,36 @@ const handleRequest = async <T,>(
       // Manejar respuestas 204 No Content
       if (response.status === 204) {
         if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
-          console.log(`✅ API Success: ${response.status} No Content`);
+          console.log(`✅ Academic Period API Success: ${response.status} No Content`);
         }
         return undefined as T;
       }
 
       const data = await response.json();
       if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
-        console.log(`✅ API Success: ${response.status} ${url}`, data);
+        console.log(`✅ Academic Period API Success: ${response.status} ${url}`, data);
       }
       return data;
 
     } catch (error) {
       lastError = error instanceof Error ? error : new Error('Unknown error');
-      console.error(`❌ API Failed for ${url} (Attempt ${attempt}):`, lastError);
-
-      // En el último intento, usar mock data si está disponible
-      if (attempt === retries && mockData !== undefined && !API_CONFIG.DEVELOPMENT.USE_MOCK_DATA) {
-        console.warn(`🔄 Falling back to mock data for ${url}:`, mockData);
-        return mockData;
-      }
+      console.error(`❌ Academic Period API Failed for ${url} (Attempt ${attempt}):`, lastError);
     }
   }
 
   throw lastError || new Error('All retry attempts failed');
 };
 
-// 🎓 ACADEMIC PERIOD API FUNCTIONS - Integración completa con Backend
+// 📝 ACADEMIC PERIOD API FUNCTIONS - Integración completa con Backend
 export const academicPeriodService = {
   /**
    * 📋 GET /api/v1/academic-periods
-   * Listar todos los períodos académicos
+   * Obtener todos los períodos académicos
    */
   getAllAcademicPeriods: async (): Promise<AcademicPeriod[]> => {
     return handleRequest<AcademicPeriod[]>(
       API_CONFIG.ENDPOINTS.GET_ALL,
-      { method: 'GET' },
-      mockAcademicPeriods
+      { method: 'GET' }
     );
   },
 
@@ -206,11 +162,9 @@ export const academicPeriodService = {
       throw new Error('ID de período académico es requerido');
     }
 
-    const mockData = mockAcademicPeriods.find((p) => p.id === id) || mockAcademicPeriods[0];
     return handleRequest<AcademicPeriod>(
       API_CONFIG.ENDPOINTS.GET_BY_ID(id),
-      { method: 'GET' },
-      mockData
+      { method: 'GET' }
     );
   },
 
@@ -219,6 +173,11 @@ export const academicPeriodService = {
    * Crear nuevo período académico
    */
   createAcademicPeriod: async (period: CreateAcademicPeriodDto): Promise<AcademicPeriod> => {
+    // Log para debug
+    if (API_CONFIG.DEVELOPMENT.LOG_REQUESTS) {
+      console.log('🎯 Creating academic period:', period);
+    }
+
     // Validar datos antes de enviar
     const { isValid, errors } = academicPeriodUtils.validateAcademicPeriodData(period);
     if (!isValid) {
@@ -229,19 +188,12 @@ export const academicPeriodService = {
       );
     }
 
-    const mockData = { 
-      ...period, 
-      id: `period_${Date.now()}`, 
-      deleted: false 
-    } as AcademicPeriod;
-
     return handleRequest<AcademicPeriod>(
       API_CONFIG.ENDPOINTS.CREATE,
       {
         method: 'POST',
         body: JSON.stringify(period),
-      },
-      mockData
+      }
     );
   },
 
@@ -264,19 +216,12 @@ export const academicPeriodService = {
       );
     }
 
-    const mockData = { 
-      ...mockAcademicPeriods.find((p) => p.id === id), 
-      ...period, 
-      id 
-    } as AcademicPeriod;
-
     return handleRequest<AcademicPeriod>(
       API_CONFIG.ENDPOINTS.UPDATE(id),
       {
         method: 'PUT',
         body: JSON.stringify(period),
-      },
-      mockData
+      }
     );
   },
 
@@ -291,8 +236,7 @@ export const academicPeriodService = {
 
     return handleRequest<void>(
       API_CONFIG.ENDPOINTS.DELETE(id),
-      { method: 'DELETE' },
-      undefined
+      { method: 'DELETE' }
     );
   },
 
@@ -305,15 +249,9 @@ export const academicPeriodService = {
       throw new Error('ID de período académico es requerido para restaurar');
     }
 
-    const mockData = { 
-      ...mockAcademicPeriods.find((p) => p.id === id), 
-      deleted: false 
-    } as AcademicPeriod;
-
     return handleRequest<AcademicPeriod>(
       API_CONFIG.ENDPOINTS.RESTORE(id),
-      { method: 'PATCH' },
-      mockData
+      { method: 'PATCH' }
     );
   },
 
@@ -326,11 +264,9 @@ export const academicPeriodService = {
       throw new Error('ID de institución es requerido');
     }
 
-    const mockData = mockAcademicPeriods.filter((p) => p.institutionId === institutionId);
     return handleRequest<AcademicPeriod[]>(
       API_CONFIG.ENDPOINTS.BY_INSTITUTION(institutionId),
-      { method: 'GET' },
-      mockData
+      { method: 'GET' }
     );
   },
 
@@ -343,28 +279,22 @@ export const academicPeriodService = {
       throw new Error('Año académico es requerido');
     }
 
-    const mockData = mockAcademicPeriods.filter((p) => p.academicYear === academicYear);
     return handleRequest<AcademicPeriod[]>(
       API_CONFIG.ENDPOINTS.BY_YEAR(academicYear),
-      { method: 'GET' },
-      mockData
+      { method: 'GET' }
     );
   },
 };
 
-
-
-// 🔧 UTILITY FUNCTIONS FOR ACADEMIC PERIODS
+// 🔧 UTILITY FUNCTIONS
 export const academicPeriodUtils = {
   /**
    * Validar datos de período académico antes de enviar al backend
-   * @param data Datos del período académico
-   * @returns Objeto con resultado de validación y errores
    */
-  validateAcademicPeriodData: (data: Partial<AcademicPeriod>): AcademicPeriodValidationResult => {
+  validateAcademicPeriodData: (data: Partial<AcademicPeriod>) => {
     const errors: Record<string, string> = {};
 
-    // Campos requeridos
+    // Campos requeridos según la documentación de la API
     const requiredFields = [
       { key: 'institutionId', label: 'ID de la institución' },
       { key: 'academicYear', label: 'Año académico' },
@@ -382,12 +312,11 @@ export const academicPeriodUtils = {
       }
     }
 
-    // Validar fechas lógicas
+    // Validar fechas
     if (data.startDate && data.endDate) {
-      const start = new Date(data.startDate);
-      const end = new Date(data.endDate);
-
-      if (start >= end) {
+      const startDate = new Date(data.startDate);
+      const endDate = new Date(data.endDate);
+      if (startDate >= endDate) {
         errors.endDate = 'La fecha de fin debe ser posterior a la fecha de inicio';
       }
     }
@@ -395,32 +324,15 @@ export const academicPeriodUtils = {
     if (data.enrollmentPeriodStart && data.enrollmentPeriodEnd) {
       const enrollStart = new Date(data.enrollmentPeriodStart);
       const enrollEnd = new Date(data.enrollmentPeriodEnd);
-
       if (enrollStart >= enrollEnd) {
         errors.enrollmentPeriodEnd = 'El fin del período de matrícula debe ser posterior al inicio';
       }
     }
 
-    // Validar matrícula tardía (allowLateEnrollment es boolean primitivo en backend)
-    if (data.allowLateEnrollment === true && !data.lateEnrollmentEndDate) {
-      errors.lateEnrollmentEndDate =
-        'Fecha límite de matrícula tardía es requerida cuando se permite matrícula tardía';
-    }
-
-    if (data.allowLateEnrollment === true && data.lateEnrollmentEndDate && data.enrollmentPeriodEnd) {
-      const enrollEnd = new Date(data.enrollmentPeriodEnd);
-      const lateEnd = new Date(data.lateEnrollmentEndDate);
-
-      if (lateEnd <= enrollEnd) {
-        errors.lateEnrollmentEndDate =
-          'La fecha límite de matrícula tardía debe ser posterior al fin del período normal de matrícula';
-      }
-    }
-
-    // Validar estado del período
+    // Validar valores permitidos
     const allowedStatuses = ['ACTIVE', 'INACTIVE', 'PENDING', 'CLOSED'];
     if (data.status && !allowedStatuses.includes(data.status)) {
-      errors.status = `Estado no válido: debe ser uno de ${allowedStatuses.join(', ')}`;
+      errors.status = `Estado debe ser uno de: ${allowedStatuses.join(', ')}`;
     }
 
     return {
@@ -430,91 +342,106 @@ export const academicPeriodUtils = {
   },
 
   /**
-   * Verificar si un período académico está activo
-   * @param period Período académico
-   * @returns Boolean indicando si el período está activo
+   * Verificar si un período está activo
    */
   isPeriodActive: (period: AcademicPeriod): boolean => {
-    const now = new Date();
-    const startDate = new Date(period.startDate);
-    const endDate = new Date(period.endDate);
-    return now >= startDate && now <= endDate && period.status === 'ACTIVE';
+    return period.status === 'ACTIVE' && !period.deleted;
   },
 
   /**
    * Verificar si el período de matrícula está abierto
-   * @param period Período académico
-   * @returns Boolean indicando si el período de matrícula está abierto
    */
-  isEnrollmentOpen: (period: AcademicPeriod): boolean => {
+  isEnrollmentPeriodOpen: (period: AcademicPeriod): boolean => {
     const now = new Date();
-    const enrollmentStart = new Date(period.enrollmentPeriodStart);
-    const enrollmentEnd = new Date(period.enrollmentPeriodEnd);
-    const lateEnrollmentEnd = period.allowLateEnrollment === true && period.lateEnrollmentEndDate ? new Date(period.lateEnrollmentEndDate) : null;
-
-    return (
-      now >= enrollmentStart &&
-      (now <= enrollmentEnd || (lateEnrollmentEnd !== null && now <= lateEnrollmentEnd)) &&
-      period.status === 'ACTIVE'
-    );
+    const enrollStart = new Date(period.enrollmentPeriodStart);
+    const enrollEnd = new Date(period.enrollmentPeriodEnd);
+    
+    const isInPeriod = now >= enrollStart && now <= enrollEnd;
+    
+    // Verificar matrícula tardía si está habilitada
+    if (!isInPeriod && period.allowLateEnrollment && period.lateEnrollmentEndDate) {
+      const lateEnd = new Date(period.lateEnrollmentEndDate);
+      return now <= lateEnd;
+    }
+    
+    return isInPeriod;
   },
 
   /**
-   * Formatear fecha para mostrar
-   * @param dateString Fecha en formato ISO
-   * @returns Fecha formateada
+   * Obtener el estado del período de matrícula
    */
-  formatDate: (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('es-PE', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  getEnrollmentPeriodStatus: (period: AcademicPeriod): 'not-started' | 'open' | 'late' | 'closed' => {
+    const now = new Date();
+    const enrollStart = new Date(period.enrollmentPeriodStart);
+    const enrollEnd = new Date(period.enrollmentPeriodEnd);
+    
+    if (now < enrollStart) {
+      return 'not-started';
+    }
+    
+    if (now <= enrollEnd) {
+      return 'open';
+    }
+    
+    if (period.allowLateEnrollment && period.lateEnrollmentEndDate) {
+      const lateEnd = new Date(period.lateEnrollmentEndDate);
+      if (now <= lateEnd) {
+        return 'late';
+      }
+    }
+    
+    return 'closed';
   },
 
   /**
-   * Formatear rango de fechas
-   * @param startDate Fecha de inicio
-   * @param endDate Fecha de fin
-   * @returns Rango de fechas formateado
+   * Formatear fechas para mostrar
    */
   formatDateRange: (startDate: string, endDate: string): string => {
-    return `${academicPeriodUtils.formatDate(startDate)} - ${academicPeriodUtils.formatDate(endDate)}`;
+    const start = new Date(startDate).toLocaleDateString('es-ES');
+    const end = new Date(endDate).toLocaleDateString('es-ES');
+    return `${start} - ${end}`;
   },
 
   /**
-   * Obtener el estado del período en texto legible
-   * @param status Estado del período
-   * @returns Texto del estado
+   * Calcular duración del período en días
    */
-  getStatusText: (status: string): string => {
-    switch (status) {
-      case 'ACTIVE': return 'Activo';
-      case 'INACTIVE': return 'Inactivo';
-      case 'PENDING': return 'Pendiente';
-      case 'CLOSED': return 'Cerrado';
-      default: return status;
-    }
+  calculatePeriodDuration: (startDate: string, endDate: string): number => {
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   },
 
   /**
-   * Obtener clase CSS para el badge de estado
-   * @param status Estado del período
-   * @returns Clase CSS
+   * Generar estadísticas de períodos académicos
    */
-  getStatusBadgeClass: (status: string): string => {
-    switch (status) {
-      case 'ACTIVE':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'INACTIVE':
-        return 'bg-red-100 text-red-800 border-red-200';
-      case 'PENDING':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'CLOSED':
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+  generatePeriodStats: (periods: AcademicPeriod[]): AcademicPeriodStats => {
+    const stats = {
+      total: periods.length,
+      active: 0,
+      inactive: 0,
+      pending: 0,
+      closed: 0,
+    };
+
+    periods.forEach(period => {
+      switch (period.status) {
+        case 'ACTIVE':
+          stats.active++;
+          break;
+        case 'INACTIVE':
+          stats.inactive++;
+          break;
+        case 'PENDING':
+          stats.pending++;
+          break;
+        case 'CLOSED':
+          stats.closed++;
+          break;
+      }
+    });
+
+    return stats;
   },
 };
 
@@ -523,11 +450,11 @@ export const academicPeriodUtils = {
 /**
  * Función helper para manejar errores de API de forma consistente
  */
-export const handleApiError = (error: unknown): string => {
+export const handleAcademicPeriodApiError = (error: unknown): string => {
   if (error instanceof Error) {
     return error.message;
   }
-  return 'Error desconocido';
+  return 'Error desconocido en período académico';
 };
 
 /**

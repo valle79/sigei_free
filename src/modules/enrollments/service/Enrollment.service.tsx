@@ -14,14 +14,34 @@ const API_CONFIG = {
   RETRIES: INTEGRATION_CONFIG.MAX_RETRIES,
   DEFAULT_HEADERS: INTEGRATION_CONFIG.DEFAULT_HEADERS,
   ENDPOINTS: {
+    // Endpoints principales
     GET_ALL: '/enrollments',
+    GET_ALL_ACTIVE: '/enrollments/active',
+    GET_ALL_INACTIVE: '/enrollments/inactive',
+    GET_ALL_PENDING: '/enrollments/pending',
+    GET_ALL_CANCELLED: '/enrollments/cancelled',
+
     GET_BY_ID: (id: string) => `/enrollments/${id}`,
     CREATE: '/enrollments',
     UPDATE: (id: string) => `/enrollments/${id}`,
     DELETE: (id: string) => `/enrollments/${id}`,
     RESTORE: (id: string) => `/enrollments/${id}/restore`,
+    
+    // Endpoints de filtrado
     BY_INSTITUTION: (institutionId: string) => `/enrollments/institution/${institutionId}`,
     BY_STUDENT: (studentId: string) => `/enrollments/student/${studentId}`,
+    
+    // Endpoint para cambiar estado (NUEVO)
+    CHANGE_STATUS: (id: string, status: string) => `/enrollments/${id}/status?status=${status}`,
+    
+    // Endpoints de validación
+    VALIDATE: (studentId: string, institutionId: string, classroomId: string) => 
+      `/enrollments/validate?studentId=${studentId}&institutionId=${institutionId}&classroomId=${classroomId}`,
+    
+    // Endpoints de integración para instituciones
+    INSTITUTIONS_AVAILABLE: '/enrollments/institutions/available',
+    INSTITUTIONS_COMPLETE: '/enrollments/institutions/complete',
+    INSTITUTIONS_STATISTICS: '/enrollments/institutions/statistics',
   },
   DEVELOPMENT: {
     USE_MOCK_DATA: INTEGRATION_CONFIG.USE_MOCK_DATA,
@@ -130,121 +150,15 @@ const handleRequest = async <T,>(
       const data = await response.json();
       if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
         console.log(`✅ API Success: ${response.status} ${url}`, data);
-        
-        // Debug específico para matrículas: verificar campos de documentos
-        if (endpoint.includes('/enrollments') && Array.isArray(data)) {
-          console.log('📋 Verificando campos de documentos en matrículas:', 
-            data.map(enrollment => ({
-              id: enrollment.id,
-              studentId: enrollment.studentId,
-              documents: {
-                birthCertificate: enrollment.birthCertificate,
-                studentDni: enrollment.studentDni,
-                guardianDni: enrollment.guardianDni,
-                vaccinationCard: enrollment.vaccinationCard,
-                disabilityCertificate: enrollment.disabilityCertificate,
-                utilityBill: enrollment.utilityBill,
-                psychologicalReport: enrollment.psychologicalReport,
-                studentPhoto: enrollment.studentPhoto,
-                healthRecord: enrollment.healthRecord,
-                signedEnrollmentForm: enrollment.signedEnrollmentForm,
-                dniVerification: enrollment.dniVerification
-              }
-            }))
-          );
-          
-          // TEMPORAL: Agregar datos de documentos de prueba (hasta que el backend funcione correctamente)
-          data.forEach((enrollment, index) => {
-            // Verificar si TODOS los campos de documentos están en false/null/undefined (indicando que el backend no los maneja)
-            const hasDocumentData = [
-              enrollment.birthCertificate,
-              enrollment.studentDni,
-              enrollment.guardianDni,
-              enrollment.vaccinationCard,
-              enrollment.disabilityCertificate,
-              enrollment.utilityBill,
-              enrollment.psychologicalReport,
-              enrollment.studentPhoto,
-              enrollment.healthRecord,
-              enrollment.signedEnrollmentForm,
-              enrollment.dniVerification
-            ].some(doc => doc === true);
-            
-            // Si no hay ningún documento marcado como true, aplicar datos de prueba
-            if (!hasDocumentData) {
-              // Simular diferentes niveles de progreso para testing
-              const progressLevel = index % 4;
-              
-              if (progressLevel === 0) {
-                // 100% completado
-                enrollment.birthCertificate = true;
-                enrollment.studentDni = true;
-                enrollment.guardianDni = true;
-                enrollment.vaccinationCard = true;
-                enrollment.disabilityCertificate = true;
-                enrollment.utilityBill = true;
-                enrollment.psychologicalReport = true;
-                enrollment.studentPhoto = true;
-                enrollment.healthRecord = true;
-                enrollment.signedEnrollmentForm = true;
-                enrollment.dniVerification = true;
-              } else if (progressLevel === 1) {
-                // 70% completado
-                enrollment.birthCertificate = true;
-                enrollment.studentDni = true;
-                enrollment.guardianDni = true;
-                enrollment.vaccinationCard = true;
-                enrollment.disabilityCertificate = false;
-                enrollment.utilityBill = true;
-                enrollment.psychologicalReport = true;
-                enrollment.studentPhoto = true;
-                enrollment.healthRecord = false;
-                enrollment.signedEnrollmentForm = true;
-                enrollment.dniVerification = false;
-              } else if (progressLevel === 2) {
-                // 45% completado
-                enrollment.birthCertificate = true;
-                enrollment.studentDni = true;
-                enrollment.guardianDni = false;
-                enrollment.vaccinationCard = true;
-                enrollment.disabilityCertificate = false;
-                enrollment.utilityBill = true;
-                enrollment.psychologicalReport = false;
-                enrollment.studentPhoto = true;
-                enrollment.healthRecord = false;
-                enrollment.signedEnrollmentForm = false;
-                enrollment.dniVerification = false;
-              } else {
-                // 18% completado
-                enrollment.birthCertificate = true;
-                enrollment.studentDni = true;
-                enrollment.guardianDni = false;
-                enrollment.vaccinationCard = false;
-                enrollment.disabilityCertificate = false;
-                enrollment.utilityBill = false;
-                enrollment.psychologicalReport = false;
-                enrollment.studentPhoto = false;
-                enrollment.healthRecord = false;
-                enrollment.signedEnrollmentForm = false;
-                enrollment.dniVerification = false;
-              }
-              
-              console.log(`🔧 Agregando datos de documentos de prueba para matrícula ${enrollment.id} (${progressLevel === 0 ? '100%' : progressLevel === 1 ? '70%' : progressLevel === 2 ? '45%' : '18%'})`);
-            }
-          });
-        }
       }
+
+      // El backend devuelve las listas directamente como arrays, no envueltas en ResponseEntity
+      // Spring WebFlux con Mono<ResponseEntity<Flux<T>>> se serializa como array directo
       return data;
 
     } catch (error) {
       lastError = error instanceof Error ? error : new Error('Unknown error');
       console.error(`❌ API Failed for ${url} (Attempt ${attempt}):`, lastError);
-
-      // No usar mock data - solo APIs reales
-      // if (attempt === retries && mockData !== undefined && !API_CONFIG.DEVELOPMENT.USE_MOCK_DATA) {
-      //   console.warn(`🔄 Falling back to mock data for ${url}:`, mockData);
-      //   return mockData;
-      // }
     }
   }
 
@@ -255,13 +169,98 @@ const handleRequest = async <T,>(
 export const enrollmentService = {
   /**
    * 📋 GET /api/v1/enrollments
-   * Listar todas las matrículas
+   * Listar todas las matrículas (incluyendo eliminadas)
    */
   getAllEnrollments: async (): Promise<Enrollment[]> => {
     return handleRequest<Enrollment[]>(
       API_CONFIG.ENDPOINTS.GET_ALL,
       { method: 'GET' }
     );
+  },
+
+  /**
+   * ✅ GET /api/v1/enrollments/active
+   * Obtener matrículas activas
+   */
+  getActiveEnrollments: async (): Promise<Enrollment[]> => {
+    return handleRequest<Enrollment[]>(
+      API_CONFIG.ENDPOINTS.GET_ALL_ACTIVE,
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * ❌ GET /api/v1/enrollments/inactive
+   * Obtener matrículas inactivas
+   */
+  getInactiveEnrollments: async (): Promise<Enrollment[]> => {
+    return handleRequest<Enrollment[]>(
+      API_CONFIG.ENDPOINTS.GET_ALL_INACTIVE,
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * ⏳ GET /api/v1/enrollments/pending
+   * Obtener matrículas pendientes
+   */
+  getPendingEnrollments: async (): Promise<Enrollment[]> => {
+    return handleRequest<Enrollment[]>(
+      API_CONFIG.ENDPOINTS.GET_ALL_PENDING,
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * 🚫 GET /api/v1/enrollments/cancelled
+   * Obtener matrículas canceladas
+   */
+  getCancelledEnrollments: async (): Promise<Enrollment[]> => {
+    return handleRequest<Enrollment[]>(
+      API_CONFIG.ENDPOINTS.GET_ALL_CANCELLED,
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * 📋 Obtener matrículas activas y pendientes
+   * Combina matrículas activas y pendientes (excluye canceladas)
+   */
+  getNonDeletedEnrollments: async (): Promise<Enrollment[]> => {
+    // Combinar matrículas activas y pendientes
+    const [activeEnrollments, pendingEnrollments] = await Promise.all([
+      handleRequest<Enrollment[]>(API_CONFIG.ENDPOINTS.GET_ALL_ACTIVE, { method: 'GET' }),
+      handleRequest<Enrollment[]>(API_CONFIG.ENDPOINTS.GET_ALL_PENDING, { method: 'GET' })
+    ]);
+    
+    // Combinar y filtrar duplicados por ID
+    const allNonCancelled = [...activeEnrollments, ...pendingEnrollments];
+    const uniqueEnrollments = allNonCancelled.filter((enrollment, index, self) => 
+      index === self.findIndex(e => e.id === enrollment.id)
+    );
+    
+    if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
+      console.log(`📋 Matrículas activas/pendientes: ${uniqueEnrollments.length} (${activeEnrollments.length} activas + ${pendingEnrollments.length} pendientes)`);
+    }
+    
+    return uniqueEnrollments;
+  },
+
+  /**
+   * 🚫 Obtener matrículas canceladas
+   * Obtiene solo las matrículas con estado CANCELLED
+   */
+  getCancelledEnrollmentsOnly: async (): Promise<Enrollment[]> => {
+    const cancelledEnrollments = await handleRequest<Enrollment[]>(
+      API_CONFIG.ENDPOINTS.GET_ALL_CANCELLED,
+      { method: 'GET' }
+    );
+    
+    if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
+      console.log(`🚫 Matrículas canceladas encontradas: ${cancelledEnrollments.length}`);
+    }
+    
+    return cancelledEnrollments;
   },
 
   /**
@@ -370,8 +369,87 @@ export const enrollmentService = {
 
     return handleRequest<Enrollment>(
       API_CONFIG.ENDPOINTS.RESTORE(id),
-      { method: 'PATCH' }
+      { method: 'PUT' }
     );
+  },
+
+  /**
+   * 🔄 Cambiar estado de matrícula (NUEVO ENDPOINT)
+   * PUT /api/v1/enrollments/{id}/status?status={newStatus}
+   */
+  changeEnrollmentStatus: async (id: string, newStatus: 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'CANCELLED'): Promise<Enrollment> => {
+    if (!id) {
+      throw new Error('ID de matrícula es requerido para cambiar estado');
+    }
+
+    if (!newStatus) {
+      throw new Error('Nuevo estado es requerido');
+    }
+
+    // Validar que el estado sea válido
+    const validStatuses = ['ACTIVE', 'INACTIVE', 'PENDING', 'CANCELLED'];
+    if (!validStatuses.includes(newStatus)) {
+      throw new Error(`Estado inválido: ${newStatus}. Estados válidos: ${validStatuses.join(', ')}`);
+    }
+
+    if (API_CONFIG.DEVELOPMENT.LOG_REQUESTS) {
+      console.log(`🔄 Cambiando estado de matrícula ${id} a ${newStatus}`);
+    }
+
+    return handleRequest<Enrollment>(
+      API_CONFIG.ENDPOINTS.CHANGE_STATUS(id, newStatus),
+      {
+        method: 'PUT',
+      }
+    );
+  },
+
+  /**
+   * 🚫 Cancelar matrícula (cambiar estado a CANCELLED)
+   * Usa el nuevo endpoint de cambio de estado
+   */
+  cancelEnrollment: async (id: string): Promise<Enrollment> => {
+    return enrollmentService.changeEnrollmentStatus(id, 'CANCELLED');
+  },
+
+  /**
+   * ⏳ Poner matrícula en estado pendiente
+   * Usa el nuevo endpoint de cambio de estado
+   */
+  setPendingEnrollment: async (id: string): Promise<Enrollment> => {
+    return enrollmentService.changeEnrollmentStatus(id, 'PENDING');
+  },
+
+  /**
+   * ✅ Activar matrícula (cambiar estado a ACTIVE)
+   * Usa el nuevo endpoint de cambio de estado
+   */
+  activateEnrollment: async (id: string): Promise<Enrollment> => {
+    return enrollmentService.changeEnrollmentStatus(id, 'ACTIVE');
+  },
+
+  /**
+   * ❌ Desactivar matrícula (cambiar estado a INACTIVE)
+   * Usa el nuevo endpoint de cambio de estado
+   */
+  deactivateEnrollment: async (id: string): Promise<Enrollment> => {
+    return enrollmentService.changeEnrollmentStatus(id, 'INACTIVE');
+  },
+
+  /**
+   * 🔍 Verificar si una matrícula existe en el backend
+   * Intenta obtener la matrícula por ID para verificar su existencia
+   */
+  verifyEnrollmentExists: async (id: string): Promise<boolean> => {
+    try {
+      await enrollmentService.getEnrollmentById(id);
+      return true;
+    } catch (error) {
+      if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
+        console.log(`🔍 Matrícula ${id} no existe en el backend`);
+      }
+      return false;
+    }
   },
 
   /**
@@ -400,6 +478,58 @@ export const enrollmentService = {
 
     return handleRequest<Enrollment[]>(
       API_CONFIG.ENDPOINTS.BY_STUDENT(studentId),
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * ✔️ GET /api/v1/enrollments/validate
+   * Validar datos de matrícula
+   */
+  validateEnrollmentData: async (
+    studentId: string, 
+    institutionId: string, 
+    classroomId: string
+  ): Promise<any> => {
+    if (!studentId || !institutionId || !classroomId) {
+      throw new Error('ID de estudiante, institución y aula son requeridos para validación');
+    }
+
+    return handleRequest<any>(
+      API_CONFIG.ENDPOINTS.VALIDATE(studentId, institutionId, classroomId),
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * 🏫 GET /api/v1/enrollments/institutions/available
+   * Obtener instituciones disponibles para matrícula
+   */
+  getAvailableInstitutions: async (): Promise<any[]> => {
+    return handleRequest<any[]>(
+      API_CONFIG.ENDPOINTS.INSTITUTIONS_AVAILABLE,
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * 🏢 GET /api/v1/enrollments/institutions/complete
+   * Obtener instituciones completas para gestión
+   */
+  getCompleteInstitutions: async (): Promise<any[]> => {
+    return handleRequest<any[]>(
+      API_CONFIG.ENDPOINTS.INSTITUTIONS_COMPLETE,
+      { method: 'GET' }
+    );
+  },
+
+  /**
+   * 📊 GET /api/v1/enrollments/institutions/statistics
+   * Obtener estadísticas de instituciones
+   */
+  getInstitutionStatistics: async (): Promise<any> => {
+    return handleRequest<any>(
+      API_CONFIG.ENDPOINTS.INSTITUTIONS_STATISTICS,
       { method: 'GET' }
     );
   },

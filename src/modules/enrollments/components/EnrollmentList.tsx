@@ -5,7 +5,7 @@
 
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
-import { Eye, Edit, Trash2, User, GraduationCap, FileText } from 'lucide-react'
+import { Eye, Edit, Trash2, User, GraduationCap, FileText, CheckCircle, RefreshCw } from 'lucide-react'
 import type { Enrollment } from '../models/enrollments.model'
 import type { StudentResponse } from '../models/integration.model'
 import { studentIntegrationService } from '../service/Integration.service'
@@ -13,12 +13,15 @@ import PdfExportButton from './PdfExportButton'
 
 interface EnrollmentListProps {
   readonly items: Enrollment[]
-  readonly onDelete?: (id: string) => void
+  readonly onDelete?: (id: string) => Promise<void>
   readonly onView?: (enrollment: Enrollment) => void
   readonly onEdit?: (enrollment: Enrollment) => void
+  readonly onActivate?: (id: string) => Promise<void>
+  readonly onRestore?: (id: string) => Promise<void>
+  readonly showCancelledActions?: boolean
 }
 
-export function EnrollmentList({ items, onDelete, onView, onEdit }: EnrollmentListProps) {
+export function EnrollmentList({ items, onDelete, onView, onEdit, onActivate, onRestore, showCancelledActions }: EnrollmentListProps) {
   const navigate = useNavigate()
   
   // Estado para almacenar los datos de estudiantes
@@ -407,6 +410,28 @@ export function EnrollmentList({ items, onDelete, onView, onEdit }: EnrollmentLi
                         <Edit className="h-4 w-4" />
                       </button>
                       
+                      {/* Botón de activar matrícula (solo para pendientes) */}
+                      {enrollment.id && enrollment.enrollmentStatus === 'PENDING' && onActivate && !showCancelledActions && (
+                        <button
+                          onClick={() => onActivate(enrollment.id!)}
+                          className="text-green-600 hover:text-green-900 p-1 rounded transition-colors"
+                          title="Activar matrícula"
+                        >
+                          <CheckCircle className="h-4 w-4" />
+                        </button>
+                      )}
+
+                      {/* Botón de restaurar matrícula (solo para canceladas) */}
+                      {enrollment.id && enrollment.enrollmentStatus === 'CANCELLED' && onRestore && showCancelledActions && (
+                        <button
+                          onClick={() => onRestore(enrollment.id!)}
+                          className="text-green-600 hover:text-green-900 p-1 rounded transition-colors"
+                          title="Restaurar como pendiente"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                      )}
+                      
                       {/* Botón de exportar PDF individual */}
                       <PdfExportButton
                         enrollment={enrollment}
@@ -414,11 +439,12 @@ export function EnrollmentList({ items, onDelete, onView, onEdit }: EnrollmentLi
                         className=""
                       />
                       
-                      {enrollment.id && (
+                      {/* Botón de cancelar (solo para no canceladas) */}
+                      {enrollment.id && enrollment.enrollmentStatus !== 'CANCELLED' && onDelete && !showCancelledActions && (
                         <button
                           onClick={() => handleDelete(enrollment.id!)}
                           className="text-red-600 hover:text-red-900 p-1 rounded transition-colors"
-                          title="Eliminar"
+                          title="Cancelar matrícula"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

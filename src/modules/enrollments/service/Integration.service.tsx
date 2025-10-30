@@ -155,16 +155,56 @@ export const studentIntegrationService = {
     
     debugLog(`Obteniendo estudiante por CUI: ${cui} desde ${url}`);
 
-    const response = await handleIntegrationRequest<StudentResponse>(
-      url,
-      { method: 'GET' },
-      undefined,
-      INTEGRATION_CONFIG.DEFAULT_TIMEOUT
-    );
+    try {
+      const response = await handleIntegrationRequest<StudentResponse>(
+        url,
+        { method: 'GET' },
+        undefined,
+        INTEGRATION_CONFIG.DEFAULT_TIMEOUT
+      );
 
-    logApiResponse(`GET /api/v1/students/cui/${cui}`, response);
-    
-    return response;
+      logApiResponse(`GET /api/v1/students/cui/${cui}`, response);
+      
+      return response;
+    } catch (error) {
+      // Manejar errores específicos de CUI duplicado
+      if (error instanceof Error) {
+        if (error.message.includes('non unique result')) {
+          throw new Error(`Múltiples estudiantes encontrados con CUI ${cui}. Contacte al administrador para resolver la duplicación.`);
+        } else if (error.message.includes('404') || error.message.includes('not found')) {
+          throw new Error(`No se encontró ningún estudiante con CUI ${cui}.`);
+        }
+      }
+      
+      // Re-lanzar el error original si no es uno de los casos específicos
+      throw error;
+    }
+  },
+
+  /**
+   * Buscar estudiantes por CUI (maneja múltiples resultados)
+   * Alternativa cuando hay CUIs duplicados
+   */
+  searchStudentsByCui: async (cui: string): Promise<StudentResponse[]> => {
+    if (!cui) {
+      throw new Error('CUI es requerido');
+    }
+
+    // Como el endpoint /cui/{cui} falla con duplicados, 
+    // podríamos usar un endpoint de búsqueda si existe
+    // Por ahora, intentamos el endpoint normal y manejamos el error
+    try {
+      const response = await studentIntegrationService.getStudentByCui(cui);
+      return [response]; // Si funciona, devolver como array
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Múltiples estudiantes')) {
+        // Aquí podrías implementar una llamada a un endpoint de búsqueda
+        // Por ejemplo: GET /api/v1/students/search?cui={cui}
+        console.warn(`CUI duplicado detectado: ${cui}. Necesita resolución manual.`);
+        throw new Error(`Se encontraron múltiples estudiantes con CUI ${cui}. Por favor, use la búsqueda por ID en su lugar.`);
+      }
+      throw error;
+    }
   },
 
   /**

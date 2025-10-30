@@ -26,15 +26,14 @@ import {
 } from "lucide-react";
 import { 
   enrollmentService, 
+  academicPeriodService,
   handleApiError,
   validateAndCreate,
-  validateAndUpdate
-} from "../service/Enrollment.service";
-import { 
-  academicPeriodService,
+  validateAndUpdate,
   validateAndCreatePeriod,
   validateAndUpdatePeriod
-} from "../service/AcademicPeriod.service";
+} from "../service";
+import { INTEGRATION_CONFIG } from "../config/integration.config";
 import type { Enrollment, AcademicPeriod } from "../models/enrollments.model";
 import { EnrollmentForm } from "../components/EnrollmentForm";
 import { AcademicPeriodForm } from "../components/AcademicPeriodForm";
@@ -88,6 +87,7 @@ export function EnrollmentPage() {
   // Estado de notificaciones
   const [notification, setNotification] = useState<{type: 'success' | 'error' | 'info', message: string} | null>(null);
   const [activeTab, setActiveTab] = useState<"enrollments" | "academicPeriods">("enrollments");
+  const [deletedEnrollments, setDeletedEnrollments] = useState<Enrollment[]>([]);
 
   // Handlers memoizados para filtros
   const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -122,7 +122,8 @@ export function EnrollmentPage() {
   const fetchEnrollments = async () => {
     try {
       setLoading(true);
-      const data = await enrollmentService.getAllEnrollments();
+      // Usar getNonDeletedEnrollments para obtener solo las matrículas no eliminadas
+      const data = await enrollmentService.getNonDeletedEnrollments();
       setEnrollments(data);
       return data;
     } catch (err) {
@@ -131,6 +132,19 @@ export function EnrollmentPage() {
       throw err;
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCancelledEnrollments = async () => {
+    try {
+      const data = await enrollmentService.getCancelledEnrollmentsOnly();
+      setDeletedEnrollments(data);
+      return data;
+    } catch (err) {
+      console.error("❌ Error fetching cancelled enrollments:", err);
+      const errorMsg = handleApiError(err);
+      showNotification('error', `Error al cargar matrículas canceladas: ${errorMsg}`);
+      throw err;
     }
   };
 
@@ -151,12 +165,24 @@ export function EnrollmentPage() {
 
   const loadInitialData = useCallback(async () => {
     try {
+      // Probar endpoints si estamos en modo desarrollo
+      if (INTEGRATION_CONFIG.ENABLE_LOGGING) {
+        console.log('🧪 Probando endpoints antes de cargar datos...');
+        try {
+          const { enrollmentTestService } = await import('../service/EnrollmentTest.service');
+          await enrollmentTestService.testAllEndpoints();
+        } catch (testError) {
+          console.warn('⚠️ No se pudo ejecutar las pruebas de endpoints:', testError);
+        }
+      }
+      
       await Promise.all([
         fetchEnrollments(),
-        fetchAcademicPeriods()
+        fetchAcademicPeriods(),
+        fetchCancelledEnrollments() // Cargar canceladas automáticamente
       ]);
       
-      console.log("✅ Successfully loaded data - Enrollments:", enrollments.length, "Academic Periods:", academicPeriods.length);
+      console.log("✅ Successfully loaded data - Enrollments:", enrollments.length, "Academic Periods:", academicPeriods.length, "Cancelled:", deletedEnrollments.length);
       
     } catch (err) {
       console.error("❌ Error fetching initial data:", err);
@@ -401,17 +427,17 @@ export function EnrollmentPage() {
     }
   }, [showNotification]);
 
-  // Manejar eliminación - Memoizadas para optimización
-  const handleDeleteEnrollment = useCallback(async (id: string) => {
+  // Manejar cancelación de matrícula (cambiar a CANCELLED)
+  const handleCancelEnrollment = useCallback(async (id: string) => {
     if (!id) return;
     
     const result = await Swal.fire({
-      title: '¿Eliminar matrícula?',
-      text: 'Esta acción marcará la matrícula como eliminada (soft delete). Podrá restaurarla posteriormente.',
+      title: '¿Cancelar matrícula?',
+      text: 'Esta acción cambiará el estado de la matrícula a CANCELADA. Podrá restaurarla posteriormente.',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar',
+      confirmButtonText: 'Sí, cancelar',
+      cancelButtonText: 'No cancelar',
       reverseButtons: true,
       confirmButtonColor: '#dc2626',
       cancelButtonColor: '#6b7280',
@@ -419,14 +445,121 @@ export function EnrollmentPage() {
     
     if (result.isConfirmed) {
       try {
-        await enrollmentService.deleteEnrollment(id);
-        showNotification('success', 'Matrícula eliminada correctamente');
-        // Remover de la lista local
+        console.log(`🚫 Cancelando matrícula: ${id} usando nuevo endpoint PUT /status`);
+        
+        const cancelledEnrollment = await enrollmentService.cancelEnrollment(id);
+        console.log(`✅ Matrícula cancelada exitosamente:`, {
+          id: cancelledEnrollment.id,
+          status: cancelledEnrollment.enrollmentStatus,
+          studentId: cancelledEnrollment.studentId
+        });
+        
+        showNotification('success', `Matrícula ${id} cancelada correctamente (Estado: ${cancelledEnrollment.enrollmentStatus})`);
+        
+        // Remover de la lista principal y agregar a canceladas
         setEnrollments(prev => prev.filter(e => e.id !== id));
+        setDeletedEnrollments(prev => [...prev, cancelledEnrollment]);
       } catch (err) {
-        console.error("❌ Error deleting enrollment:", err);
+        console.error("❌ Error cancelling enrollment:", err);
         const errorMessage = handleApiError(err);
-        showNotification('error', `Error al eliminar la matrícula: ${errorMessage}`);
+        
+        // Si la matrícula no existe, removerla de la lista local
+        if (errorMessage.includes('not found') || errorMessage.includes('404')) {
+          console.warn(`⚠️ Matrícula ${id} no existe en el backend, removiendo de la lista local`);
+          setEnrollments(prev => prev.filter(e => e.id !== id));
+          showNotification('error', `La matrícula ${id} ya no existe en el servidor. Se ha removido de la lista.`);
+        } else {
+          showNotification('error', `Error al cancelar la matrícula ${id}: ${errorMessage}`);
+        }
+      }
+    }
+  }, [showNotification, enrollments]);
+
+  // Manejar restauración de matrícula (cambiar a PENDING)
+  const handleRestoreEnrollment = useCallback(async (id: string) => {
+    if (!id) return;
+    
+    const result = await Swal.fire({
+      title: '¿Restaurar matrícula?',
+      text: 'Esta acción cambiará el estado de la matrícula a PENDIENTE.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, restaurar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      confirmButtonColor: '#059669',
+      cancelButtonColor: '#6b7280',
+    });
+    
+    if (result.isConfirmed) {
+      try {
+        console.log(`🔄 Restaurando matrícula: ${id} usando nuevo endpoint PUT /status`);
+        
+        const restoredEnrollment = await enrollmentService.setPendingEnrollment(id);
+        console.log(`✅ Matrícula restaurada exitosamente:`, {
+          id: restoredEnrollment.id,
+          status: restoredEnrollment.enrollmentStatus,
+          studentId: restoredEnrollment.studentId
+        });
+        
+        showNotification('success', `Matrícula ${id} restaurada como PENDIENTE (Estado: ${restoredEnrollment.enrollmentStatus})`);
+        
+        // Remover de canceladas y agregar a la lista principal
+        setDeletedEnrollments(prev => prev.filter(e => e.id !== id));
+        setEnrollments(prev => [...prev, restoredEnrollment]);
+      } catch (err) {
+        console.error("❌ Error restoring enrollment:", err);
+        const errorMessage = handleApiError(err);
+        showNotification('error', `Error al restaurar la matrícula ${id}: ${errorMessage}`);
+      }
+    }
+  }, [showNotification]);
+
+  // Manejar activación de matrícula (cambiar a ACTIVE)
+  const handleActivateEnrollment = useCallback(async (id: string) => {
+    if (!id) return;
+    
+    const result = await Swal.fire({
+      title: '¿Activar matrícula?',
+      text: 'Esta acción cambiará el estado de la matrícula a ACTIVA.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, activar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      confirmButtonColor: '#059669',
+      cancelButtonColor: '#6b7280',
+    });
+    
+    if (result.isConfirmed) {
+      try {
+        console.log(`✅ Activando matrícula: ${id} usando nuevo endpoint PUT /status`);
+        
+        const activatedEnrollment = await enrollmentService.activateEnrollment(id);
+        console.log(`✅ Matrícula activada exitosamente:`, {
+          id: activatedEnrollment.id,
+          status: activatedEnrollment.enrollmentStatus,
+          studentId: activatedEnrollment.studentId
+        });
+        
+        showNotification('success', `Matrícula ${id} activada correctamente (Estado: ${activatedEnrollment.enrollmentStatus})`);
+        
+        // Actualizar en la lista local
+        setEnrollments(prev => prev.map(e => 
+          e.id === id ? activatedEnrollment : e
+        ));
+      } catch (err) {
+        console.error("❌ Error activating enrollment:", err);
+        const errorMessage = handleApiError(err);
+        
+        // Si la matrícula no existe, removerla de la lista local
+        if (errorMessage.includes('not found') || errorMessage.includes('404')) {
+          console.warn(`⚠️ Matrícula ${id} no existe en el backend, removiendo de la lista local`);
+          setEnrollments(prev => prev.filter(e => e.id !== id));
+          showNotification('error', `La matrícula ${id} ya no existe en el servidor. Se ha removido de la lista.`);
+        } else {
+          showNotification('error', `Error al activar la matrícula ${id}: ${errorMessage}`);
+        }
       }
     }
   }, [showNotification]);
@@ -470,7 +603,12 @@ export function EnrollmentPage() {
 
   // Filtrar matrículas localmente - Memoizado para optimización
   const filteredEnrollments = useMemo(() => {
-    return enrollments.filter(enrollment => {
+    // Si se filtra por CANCELLED, usar las matrículas canceladas
+    const sourceEnrollments = filters.status === 'CANCELLED' 
+      ? deletedEnrollments 
+      : enrollments;
+
+    return sourceEnrollments.filter(enrollment => {
       if (filters.status && enrollment.enrollmentStatus !== filters.status) return false;
       if (filters.shift && enrollment.shift !== filters.shift) return false;
       if (filters.ageGroup && enrollment.ageGroup !== filters.ageGroup) return false;
@@ -496,15 +634,15 @@ export function EnrollmentPage() {
       
       return true;
     });
-  }, [enrollments, searchTerm, filters]);
+  }, [enrollments, deletedEnrollments, searchTerm, filters]);
 
   // Estadísticas de matrículas - Memoizadas para optimización
   const enrollmentStats = useMemo(() => ({
     total: enrollments.length,
     active: enrollments.filter(e => e.enrollmentStatus === 'ACTIVE').length,
     pending: enrollments.filter(e => e.enrollmentStatus === 'PENDING').length,
-    inactive: enrollments.filter(e => e.enrollmentStatus === 'INACTIVE').length,
-  }), [enrollments]);
+    cancelled: deletedEnrollments.length, // Usar las canceladas cargadas
+  }), [enrollments, deletedEnrollments]);
 
   const periodStats = useMemo(() => ({
     total: academicPeriods.length,
@@ -668,12 +806,30 @@ export function EnrollmentPage() {
                   <XCircle className="h-6 w-6 text-red-600" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Inactivas</p>
-                  <p className="text-2xl font-bold text-gray-900">{enrollmentStats.inactive}</p>
+                  <p className="text-sm font-medium text-gray-600">Canceladas</p>
+                  <p className="text-2xl font-bold text-gray-900">{enrollmentStats.cancelled}</p>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Información del nuevo endpoint (solo en desarrollo) */}
+          {INTEGRATION_CONFIG.ENABLE_LOGGING && (
+            <div className="bg-gradient-to-r from-green-50 to-blue-50 border border-green-200 rounded-xl p-4 mb-6">
+              <div className="flex items-center">
+                <div className="bg-green-100 rounded-full p-2 mr-3">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-green-800">Nuevo Endpoint Implementado</h3>
+                  <p className="text-sm text-green-700">
+                    Usando <code className="bg-green-100 px-2 py-1 rounded text-xs">PUT /enrollments/{'{id}'}/status?status={'{status}'}</code> 
+                    para cambios de estado más eficientes
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Controles */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
@@ -712,6 +868,10 @@ export function EnrollmentPage() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                   Actualizar
                 </button>
+
+
+
+                
 
                 {/* Botón de exportar todas las matrículas a PDF */}
                 {filteredEnrollments.length > 0 && (
@@ -752,7 +912,7 @@ export function EnrollmentPage() {
                       <option value="">Todos</option>
                       <option value="ACTIVE">Activa</option>
                       <option value="PENDING">Pendiente</option>
-                      <option value="INACTIVE">Inactiva</option>
+                      <option value="CANCELLED">Cancelada</option>
                     </select>
                   </div>
 
@@ -840,10 +1000,15 @@ export function EnrollmentPage() {
           {/* Lista de matrículas */}
           <EnrollmentList 
             items={filteredEnrollments} 
-            onDelete={handleDeleteEnrollment}
+            onDelete={handleCancelEnrollment}
             onView={handleViewEnrollmentDetail}
             onEdit={handleEditEnrollment}
+            onActivate={handleActivateEnrollment}
+            onRestore={handleRestoreEnrollment}
+            showCancelledActions={filters.status === 'CANCELLED'}
           />
+
+
         </>
       )}
 
