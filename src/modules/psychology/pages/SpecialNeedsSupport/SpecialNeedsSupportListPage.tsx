@@ -9,7 +9,7 @@ export function SpecialNeedsSupportListPage() {
       <div className="max-w-full mx-auto px-6 py-6">
         {/* Header compacto y profesional */}
         <div className="mb-6">
-          <div className="bg-white rounded-lg shadow-sm border p-6">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-6">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center">
