@@ -28,7 +28,7 @@ import type {
      DocumentType,
      Gender,
      Guardian,
-     GuardianRelationship,
+     GuardianRole,
 } from "../models/student.model";
 
 // Helper para convertir fecha de dd/MM/yyyy a yyyy-MM-dd
@@ -67,7 +67,11 @@ export function StudentEditPage() {
           photoPerfil: "",
           institutionId: "",
           classroomId: "",
+          guardians: [],
      });
+
+     const [errors, setErrors] = useState<Record<string, string>>({});
+     const [touched, setTouched] = useState<Record<string, boolean>>({});
 
      useEffect(() => {
           const fetchStudent = async () => {
@@ -94,6 +98,7 @@ export function StudentEditPage() {
                          photoPerfil: studentData.photoPerfil,
                          institutionId: studentData.institutionId,
                          classroomId: studentData.classroomId,
+                         guardians: studentData.guardians || [],
                     });
 
                     // Cargar el nombre de la institución y aula
