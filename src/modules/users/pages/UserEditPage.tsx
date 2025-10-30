@@ -58,6 +58,7 @@ export function UserEditPage() {
                          email: userData.email,
                          userName: userData.userName,
                          role: userData.role,
+                         status: userData.status, // Preservar el estado original
                     });
 
                     // Cargar el nombre de la institución
@@ -236,7 +237,10 @@ export function UserEditPage() {
           showLoadingAlert("Actualizando usuario...");
 
           try {
-               await usersService.update(userId, formData);
+               // Excluir el campo 'role' del objeto a enviar para evitar modificaciones
+               // pero mantener 'status' para preservar el estado del usuario
+               const { role, ...updateData } = formData;
+               await usersService.update(userId, updateData);
                closeAlert();
                await showSuccessAlert(
                     "¡Usuario actualizado!",
@@ -329,8 +333,8 @@ export function UserEditPage() {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("firstName")
-                                                  ? "border-red-500"
-                                                  : "border-gray-300"
+                                             ? "border-red-500"
+                                             : "border-gray-300"
                                              }`}
                                         placeholder="Ingrese los nombres"
                                    />
@@ -356,8 +360,8 @@ export function UserEditPage() {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("lastName")
-                                                  ? "border-red-500"
-                                                  : "border-gray-300"
+                                             ? "border-red-500"
+                                             : "border-gray-300"
                                              }`}
                                         placeholder="Ingrese los apellidos"
                                    />
@@ -406,8 +410,8 @@ export function UserEditPage() {
                                         onBlur={handleBlur}
                                         maxLength={8}
                                         className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("documentNumber")
-                                                  ? "border-red-500"
-                                                  : "border-gray-300"
+                                             ? "border-red-500"
+                                             : "border-gray-300"
                                              }`}
                                         placeholder="12345678"
                                    />
@@ -436,8 +440,8 @@ export function UserEditPage() {
                                              onBlur={handleBlur}
                                              maxLength={9}
                                              className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("phone")
-                                                       ? "border-red-500"
-                                                       : "border-gray-300"
+                                                  ? "border-red-500"
+                                                  : "border-gray-300"
                                                   }`}
                                              placeholder="912345678"
                                         />
@@ -466,8 +470,8 @@ export function UserEditPage() {
                                              onChange={handleChange}
                                              onBlur={handleBlur}
                                              className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("email")
-                                                       ? "border-red-500"
-                                                       : "border-gray-300"
+                                                  ? "border-red-500"
+                                                  : "border-gray-300"
                                                   }`}
                                              placeholder="usuario@ejemplo.com"
                                         />
@@ -496,8 +500,8 @@ export function UserEditPage() {
                                              onChange={handleChange}
                                              onBlur={handleBlur}
                                              className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("address")
-                                                       ? "border-red-500"
-                                                       : "border-gray-300"
+                                                  ? "border-red-500"
+                                                  : "border-gray-300"
                                                   }`}
                                              placeholder="Ingrese la dirección completa"
                                         />
@@ -555,8 +559,8 @@ export function UserEditPage() {
                                         onChange={handleChange}
                                         onBlur={handleBlur}
                                         className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${getFieldError("userName")
-                                                  ? "border-red-500"
-                                                  : "border-gray-300"
+                                             ? "border-red-500"
+                                             : "border-gray-300"
                                              }`}
                                         placeholder="usuario123"
                                    />
@@ -579,7 +583,8 @@ export function UserEditPage() {
                                         name="role"
                                         value={formData.role || ""}
                                         onChange={handleChange}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                        disabled
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600 cursor-not-allowed focus:outline-none"
                                    >
                                         {roles.map((role) => (
                                              <option
@@ -590,6 +595,9 @@ export function UserEditPage() {
                                              </option>
                                         ))}
                                    </select>
+                                   <p className="mt-1 text-xs text-gray-500">
+                                        El rol no puede ser modificado
+                                   </p>
                               </div>
                          </div>
 
