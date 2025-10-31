@@ -21,15 +21,15 @@ const defaultEnrollment: Omit<Enrollment, 'id'> = {
   academicYear: "2025",
   academicPeriodId: "",
   enrollmentDate: new Date().toISOString().split('T')[0] + 'T00:00:00',
-  enrollmentStatus: "ACTIVE",
+  enrollmentStatus: "PENDING", // Por defecto PENDIENTE
   enrollmentType: "NUEVA",
   ageGroup: "3_AÑOS",
   shift: "MAÑANA",
-  section: "",
+  section: "UNICA", // Sección única para inicial - se diferencia por aulas
   modality: "PRESENCIAL",
-  educationalLevel: "INITIAL",
+  educationalLevel: "INITIAL", // Por defecto INICIAL
   studentAge: 3,
-  enrollmentCode: "",
+  enrollmentCode: "", // Se genera automáticamente
   observations: "",
   previousInstitution: "",
   birthCertificate: false,
@@ -125,9 +125,7 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
       newErrors.shift = "El turno es requerido";
     }
     
-    if (!formData.section.trim()) {
-      newErrors.section = "La sección es requerida";
-    }
+    // Sección no es requerida en inicial - se diferencia por aulas
     
     if (!formData.modality) {
       newErrors.modality = "La modalidad es requerida";
@@ -180,6 +178,22 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
 
   return (
     <div className="bg-white">
+      <style jsx>{`
+        .readonly-field {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 12px 16px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 8px;
+          color: #475569;
+        }
+        .readonly-field small {
+          color: #64748b;
+          font-size: 0.75rem;
+        }
+      `}</style>
       {/* Tabs */}
       <div className="border-b border-gray-200 mb-6">
         <nav className="-mb-px flex space-x-8">
@@ -251,24 +265,81 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
                 </div>
 
                 <div>
-                  <label htmlFor="ageGroup" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
                     Grupo de Edad *
                   </label>
-                  <select
-                    id="ageGroup"
-                    name="ageGroup"
-                    value={formData.ageGroup || ''}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-                      errors.ageGroup ? "border-red-300 bg-red-50" : "border-gray-300 hover:border-gray-400"
-                    }`}
-                  >
-                    <option value="3_AÑOS">3 años</option>
-                    <option value="4_AÑOS">4 años</option>
-                    <option value="5_AÑOS">5 años</option>
-                  </select>
+                  <div className="grid grid-cols-3 gap-3">
+                    <label className={`relative flex flex-col items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.ageGroup === '3_AÑOS' 
+                        ? 'border-pink-500 bg-pink-50 text-pink-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="ageGroup"
+                        value="3_AÑOS"
+                        checked={formData.ageGroup === '3_AÑOS'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-3xl mb-1">👶</div>
+                        <div className="font-bold text-lg">3</div>
+                        <div className="text-xs">años</div>
+                      </div>
+                      {formData.ageGroup === '3_AÑOS' && (
+                        <CheckCircle className="absolute top-2 right-2 h-4 w-4 text-pink-500" />
+                      )}
+                    </label>
+                    
+                    <label className={`relative flex flex-col items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.ageGroup === '4_AÑOS' 
+                        ? 'border-orange-500 bg-orange-50 text-orange-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="ageGroup"
+                        value="4_AÑOS"
+                        checked={formData.ageGroup === '4_AÑOS'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-3xl mb-1">🧒</div>
+                        <div className="font-bold text-lg">4</div>
+                        <div className="text-xs">años</div>
+                      </div>
+                      {formData.ageGroup === '4_AÑOS' && (
+                        <CheckCircle className="absolute top-2 right-2 h-4 w-4 text-orange-500" />
+                      )}
+                    </label>
+                    
+                    <label className={`relative flex flex-col items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.ageGroup === '5_AÑOS' 
+                        ? 'border-green-500 bg-green-50 text-green-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="ageGroup"
+                        value="5_AÑOS"
+                        checked={formData.ageGroup === '5_AÑOS'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-3xl mb-1">👦</div>
+                        <div className="font-bold text-lg">5</div>
+                        <div className="text-xs">años</div>
+                      </div>
+                      {formData.ageGroup === '5_AÑOS' && (
+                        <CheckCircle className="absolute top-2 right-2 h-4 w-4 text-green-500" />
+                      )}
+                    </label>
+                  </div>
                   {errors.ageGroup && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
+                    <p className="mt-2 text-sm text-red-600 flex items-center">
                       <AlertCircle className="h-4 w-4 mr-1" />
                       {errors.ageGroup}
                     </p>
@@ -300,20 +371,7 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
                   )}
                 </div>
 
-                <div>
-                  <label htmlFor="enrollmentCode" className="block text-sm font-medium text-gray-700 mb-2">
-                    Código de Matrícula
-                  </label>
-                  <input
-                    type="text"
-                    id="enrollmentCode"
-                    name="enrollmentCode"
-                    value={formData.enrollmentCode || ""}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent hover:border-gray-400 transition-all"
-                    placeholder="Ej: MAT2025001 (opcional)"
-                  />
-                </div>
+                {/* Campo de código de matrícula eliminado - se genera automáticamente */}
               </div>
             </div>
 
@@ -372,46 +430,58 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
                 </div>
 
                 <div>
-                  <label htmlFor="section" className="block text-sm font-medium text-gray-700 mb-2">
-                    Sección *
-                  </label>
-                  <input
-                    type="text"
-                    id="section"
-                    name="section"
-                    value={formData.section || ''}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-                      errors.section ? "border-red-300 bg-red-50" : "border-gray-300 hover:border-gray-400"
-                    }`}
-                    placeholder="Ej: A"
-                  />
-                  {errors.section && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      {errors.section}
-                    </p>
-                  )}
-                </div>
-
-                <div>
                   <label htmlFor="shift" className="block text-sm font-medium text-gray-700 mb-2">
                     Turno *
                   </label>
-                  <select
-                    id="shift"
-                    name="shift"
-                    value={formData.shift || ''}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-                      errors.shift ? "border-red-300 bg-red-50" : "border-gray-300 hover:border-gray-400"
-                    }`}
-                  >
-                    <option value="MAÑANA">Mañana</option>
-                    <option value="TARDE">Tarde</option>
-                  </select>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className={`relative flex items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.shift === 'MAÑANA' 
+                        ? 'border-blue-500 bg-blue-50 text-blue-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="shift"
+                        value="MAÑANA"
+                        checked={formData.shift === 'MAÑANA'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-2xl mb-1">🌅</div>
+                        <div className="font-medium">Mañana</div>
+                        <div className="text-xs text-gray-500">7:30 AM - 12:30 PM</div>
+                      </div>
+                      {formData.shift === 'MAÑANA' && (
+                        <CheckCircle className="absolute top-2 right-2 h-5 w-5 text-blue-500" />
+                      )}
+                    </label>
+                    
+                    <label className={`relative flex items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.shift === 'TARDE' 
+                        ? 'border-blue-500 bg-blue-50 text-blue-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="shift"
+                        value="TARDE"
+                        checked={formData.shift === 'TARDE'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-2xl mb-1">🌇</div>
+                        <div className="font-medium">Tarde</div>
+                        <div className="text-xs text-gray-500">1:00 PM - 6:00 PM</div>
+                      </div>
+                      {formData.shift === 'TARDE' && (
+                        <CheckCircle className="absolute top-2 right-2 h-5 w-5 text-blue-500" />
+                      )}
+                    </label>
+                  </div>
                   {errors.shift && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
+                    <p className="mt-2 text-sm text-red-600 flex items-center">
                       <AlertCircle className="h-4 w-4 mr-1" />
                       {errors.shift}
                     </p>
@@ -419,24 +489,78 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
                 </div>
 
                 <div>
-                  <label htmlFor="modality" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
                     Modalidad *
                   </label>
-                  <select
-                    id="modality"
-                    name="modality"
-                    value={formData.modality || ''}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-                      errors.modality ? "border-red-300 bg-red-50" : "border-gray-300 hover:border-gray-400"
-                    }`}
-                  >
-                    <option value="PRESENCIAL">Presencial</option>
-                    <option value="VIRTUAL">Virtual</option>
-                    <option value="HIBRIDA">Híbrida</option>
-                  </select>
+                  <div className="grid grid-cols-3 gap-3">
+                    <label className={`relative flex flex-col items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.modality === 'PRESENCIAL' 
+                        ? 'border-green-500 bg-green-50 text-green-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="modality"
+                        value="PRESENCIAL"
+                        checked={formData.modality === 'PRESENCIAL'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-2xl mb-1">🏫</div>
+                        <div className="font-medium text-sm">Presencial</div>
+                      </div>
+                      {formData.modality === 'PRESENCIAL' && (
+                        <CheckCircle className="absolute top-2 right-2 h-4 w-4 text-green-500" />
+                      )}
+                    </label>
+                    
+                    <label className={`relative flex flex-col items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.modality === 'VIRTUAL' 
+                        ? 'border-blue-500 bg-blue-50 text-blue-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="modality"
+                        value="VIRTUAL"
+                        checked={formData.modality === 'VIRTUAL'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-2xl mb-1">💻</div>
+                        <div className="font-medium text-sm">Virtual</div>
+                      </div>
+                      {formData.modality === 'VIRTUAL' && (
+                        <CheckCircle className="absolute top-2 right-2 h-4 w-4 text-blue-500" />
+                      )}
+                    </label>
+                    
+                    <label className={`relative flex flex-col items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all hover:shadow-md ${
+                      formData.modality === 'HIBRIDA' 
+                        ? 'border-purple-500 bg-purple-50 text-purple-700' 
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="modality"
+                        value="HIBRIDA"
+                        checked={formData.modality === 'HIBRIDA'}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <div className="text-center">
+                        <div className="text-2xl mb-1">🔄</div>
+                        <div className="font-medium text-sm">Híbrida</div>
+                      </div>
+                      {formData.modality === 'HIBRIDA' && (
+                        <CheckCircle className="absolute top-2 right-2 h-4 w-4 text-purple-500" />
+                      )}
+                    </label>
+                  </div>
                   {errors.modality && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
+                    <p className="mt-2 text-sm text-red-600 flex items-center">
                       <AlertCircle className="h-4 w-4 mr-1" />
                       {errors.modality}
                     </p>
@@ -444,20 +568,15 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
                 </div>
 
                 <div>
-                  <label htmlFor="educationalLevel" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
                     Nivel Educativo
                   </label>
-                  <select
-                    id="educationalLevel"
-                    name="educationalLevel"
-                    value={formData.educationalLevel || ''}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent hover:border-gray-400 transition-all"
-                  >
-                    <option value="INITIAL">Inicial</option>
-                    <option value="PRIMARY">Primaria</option>
-                    <option value="SECONDARY">Secundaria</option>
-                  </select>
+                  <div className="w-full px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 flex items-center">
+                    <GraduationCap className="h-5 w-5 text-blue-500 mr-2" />
+                    <span className="font-medium text-gray-700">Inicial</span>
+                    <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">Por defecto</span>
+                  </div>
+                  <input type="hidden" name="educationalLevel" value="INITIAL" />
                 </div>
               </div>
             </div>
@@ -536,20 +655,18 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
                 </div>
 
                 <div>
-                  <label htmlFor="enrollmentStatus" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
                     Estado de Matrícula
                   </label>
-                  <select
-                    id="enrollmentStatus"
-                    name="enrollmentStatus"
-                    value={formData.enrollmentStatus || ''}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent hover:border-gray-400 transition-all"
-                  >
-                    <option value="ACTIVE">Activa</option>
-                    <option value="PENDING">Pendiente</option>
-                    <option value="INACTIVE">Inactiva</option>
-                  </select>
+                  <div className="w-full px-4 py-3 border border-yellow-200 rounded-lg bg-yellow-50 flex items-center">
+                    <AlertCircle className="h-5 w-5 text-yellow-500 mr-2" />
+                    <span className="font-medium text-yellow-700">Pendiente</span>
+                    <span className="ml-2 px-2 py-1 bg-yellow-100 text-yellow-700 text-xs rounded-full">Por defecto</span>
+                  </div>
+                  <input type="hidden" name="enrollmentStatus" value="PENDING" />
+                  <p className="mt-1 text-xs text-gray-500">
+                    Las matrículas se crean en estado pendiente y pueden ser activadas posteriormente.
+                  </p>
                 </div>
 
                 <div>

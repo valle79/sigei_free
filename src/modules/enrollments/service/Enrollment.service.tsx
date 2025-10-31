@@ -567,7 +567,7 @@ export const enrollmentUtils = {
       { key: 'academicPeriodId', label: 'ID del período académico' },
       { key: 'ageGroup', label: 'Grupo de edad' },
       { key: 'shift', label: 'Turno' },
-      { key: 'section', label: 'Sección' },
+      // Sección no es requerida en inicial - se diferencia por aulas
       { key: 'modality', label: 'Modalidad' },
     ];
 

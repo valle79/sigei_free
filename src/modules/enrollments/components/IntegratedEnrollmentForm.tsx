@@ -33,12 +33,12 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
   // Estados del formulario
   const [formData, setFormData] = useState<Partial<CreateEnrollmentDto>>({
     academicYear: new Date().getFullYear().toString(),
-    enrollmentStatus: 'ACTIVE',
+    enrollmentStatus: 'PENDING', // Por defecto PENDIENTE
     enrollmentType: 'NUEVA',
-    educationalLevel: 'INICIAL',
+    educationalLevel: 'INITIAL', // Corregido a INITIAL
     modality: 'PRESENCIAL',
     shift: 'MAÑANA',
-    section: 'A',
+    section: 'UNICA', // Sección única para inicial - se diferencia por aulas
     ...initialData
   });
 
@@ -201,7 +201,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
         academicPeriodId: formData.academicPeriodId!,
         ageGroup: formData.ageGroup!,
         shift: formData.shift!,
-        section: formData.section!,
+        section: 'UNICA', // Sección única para inicial - se diferencia por aulas
         modality: formData.modality!,
         educationalLevel: formData.educationalLevel,
         studentAge: formData.studentAge,
@@ -398,25 +398,10 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
                   >
                     <option value="MAÑANA">Mañana</option>
                     <option value="TARDE">Tarde</option>
-                    <option value="NOCHE">Noche</option>
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="section">Sección *</label>
-                  <select
-                    id="section"
-                    value={formData.section || ''}
-                    onChange={(e) => handleFormChange('section', e.target.value)}
-                    required
-                    disabled={isSubmitting}
-                  >
-                    <option value="A">A</option>
-                    <option value="B">B</option>
-                    <option value="C">C</option>
-                    <option value="D">D</option>
-                  </select>
-                </div>
+                {/* Campo de sección eliminado - se diferencia por aulas en inicial */}
 
                 <div className="form-group">
                   <label htmlFor="modality">Modalidad *</label>
@@ -446,46 +431,24 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="enrollmentCode">Código de Matrícula</label>
-                  <input
-                    type="text"
-                    id="enrollmentCode"
-                    value={formData.enrollmentCode || ''}
-                    onChange={(e) => handleFormChange('enrollmentCode', e.target.value)}
-                    placeholder="Ej: MAT2025001 (opcional)"
-                    disabled={isSubmitting}
-                  />
-                </div>
-
-
+                {/* Campo de código de matrícula eliminado - se genera automáticamente */}
 
                 <div className="form-group">
-                  <label htmlFor="educationalLevel">Nivel Educativo</label>
-                  <select
-                    id="educationalLevel"
-                    value={formData.educationalLevel || ''}
-                    onChange={(e) => handleFormChange('educationalLevel', e.target.value)}
-                    disabled={isSubmitting}
-                  >
-                    <option value="INICIAL">Inicial</option>
-                    <option value="PRIMARIA">Primaria</option>
-                    <option value="SECUNDARIA">Secundaria</option>
-                  </select>
+                  <label>Nivel Educativo</label>
+                  <div className="readonly-field">
+                    <span>🎓 Inicial</span>
+                    <small>(Por defecto para educación inicial)</small>
+                  </div>
+                  <input type="hidden" name="educationalLevel" value="INITIAL" />
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="enrollmentStatus">Estado de Matrícula</label>
-                  <select
-                    id="enrollmentStatus"
-                    value={formData.enrollmentStatus || ''}
-                    onChange={(e) => handleFormChange('enrollmentStatus', e.target.value)}
-                    disabled={isSubmitting}
-                  >
-                    <option value="ACTIVE">Activa</option>
-                    <option value="PENDING">Pendiente</option>
-                    <option value="INACTIVE">Inactiva</option>
-                  </select>
+                  <label>Estado de Matrícula</label>
+                  <div className="readonly-field">
+                    <span>⏳ Pendiente</span>
+                    <small>(Se puede activar posteriormente)</small>
+                  </div>
+                  <input type="hidden" name="enrollmentStatus" value="PENDING" />
                 </div>
               </div>
 
@@ -595,9 +558,6 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
                   </div>
                   <div className="summary-item">
                     <strong>Turno:</strong> {formData.shift}
-                  </div>
-                  <div className="summary-item">
-                    <strong>Sección:</strong> {formData.section}
                   </div>
                   <div className="summary-item">
                     <strong>Modalidad:</strong> {formData.modality}
