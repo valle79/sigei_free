@@ -243,7 +243,7 @@ export interface ValidationError {
 
 export const STUDENT_STATUS = {
   ACTIVE: 'A',
-  INACTIVE: 'I', 
+  INACTIVE: 'I',
   TRANSFERRED: 'T',
   GRADUATED: 'G'
 } as const;

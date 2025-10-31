@@ -33,6 +33,8 @@ import {
   validateAndCreatePeriod,
   validateAndUpdatePeriod
 } from "../service";
+import { studentIntegrationService, institutionIntegrationService } from "../service/Integration.service";
+import type { StudentResponse, InstitutionWithUsersAndClassroomsResponseDto, Classroom } from "../models/integration.model";
 import { INTEGRATION_CONFIG } from "../config/integration.config";
 import type { Enrollment, AcademicPeriod } from "../models/enrollments.model";
 import { EnrollmentForm } from "../components/EnrollmentForm";
@@ -71,6 +73,12 @@ export function EnrollmentPage() {
   
   // Estado del modal de matrícula integrada
   const [showIntegratedEnrollmentForm, setShowIntegratedEnrollmentForm] = useState(false);
+  
+  // Estados para datos reales del modal de detalles
+  const [detailStudentData, setDetailStudentData] = useState<StudentResponse | null>(null);
+  const [detailInstitutionData, setDetailInstitutionData] = useState<InstitutionWithUsersAndClassroomsResponseDto | null>(null);
+  const [detailClassroomData, setDetailClassroomData] = useState<Classroom | null>(null);
+  const [loadingDetailData, setLoadingDetailData] = useState(false);
   
   // Estados de búsqueda y filtros
   const [searchTerm, setSearchTerm] = useState("");
@@ -593,11 +601,53 @@ export function EnrollmentPage() {
     }
   }, [showNotification]);
 
+  // Cargar datos reales para el modal de detalles
+  const loadDetailData = useCallback(async (enrollment: Enrollment) => {
+    setLoadingDetailData(true);
+    try {
+      const [studentData, institutionData, classroomData] = await Promise.allSettled([
+        studentIntegrationService.getStudentById(enrollment.studentId),
+        institutionIntegrationService.getInstitutionById(enrollment.institutionId),
+        institutionIntegrationService.getClassroomById(enrollment.classroomId)
+      ]);
+
+      // Manejar respuesta del estudiante
+      if (studentData.status === 'fulfilled' && studentData.value.success) {
+        setDetailStudentData(studentData.value);
+      } else {
+        setDetailStudentData(null);
+        console.warn('No se pudo cargar datos del estudiante:', studentData);
+      }
+
+      // Manejar respuesta de la institución
+      if (institutionData.status === 'fulfilled') {
+        setDetailInstitutionData(institutionData.value);
+      } else {
+        setDetailInstitutionData(null);
+        console.warn('No se pudo cargar datos de la institución:', institutionData);
+      }
+
+      // Manejar respuesta del aula
+      if (classroomData.status === 'fulfilled') {
+        setDetailClassroomData(classroomData.value);
+      } else {
+        setDetailClassroomData(null);
+        console.warn('No se pudo cargar datos del aula:', classroomData);
+      }
+    } catch (error) {
+      console.error('Error cargando datos del modal:', error);
+    } finally {
+      setLoadingDetailData(false);
+    }
+  }, []);
+
   // Manejar vista de detalles - Memoizada para optimización
   const handleViewEnrollmentDetail = useCallback((enrollment: Enrollment) => {
     setDetailEnrollment(enrollment);
     setShowEnrollmentDetail(true);
-  }, []);
+    // Cargar datos reales
+    loadDetailData(enrollment);
+  }, [loadDetailData]);
 
 
 
@@ -813,24 +863,6 @@ export function EnrollmentPage() {
             </div>
           </div>
 
-          {/* Información del nuevo endpoint (solo en desarrollo) */}
-          {INTEGRATION_CONFIG.ENABLE_LOGGING && (
-            <div className="bg-gradient-to-r from-green-50 to-blue-50 border border-green-200 rounded-xl p-4 mb-6">
-              <div className="flex items-center">
-                <div className="bg-green-100 rounded-full p-2 mr-3">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-green-800">Nuevo Endpoint Implementado</h3>
-                  <p className="text-sm text-green-700">
-                    Usando <code className="bg-green-100 px-2 py-1 rounded text-xs">PUT /enrollments/{'{id}'}/status?status={'{status}'}</code> 
-                    para cambios de estado más eficientes
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Controles */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
@@ -868,10 +900,6 @@ export function EnrollmentPage() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                   Actualizar
                 </button>
-
-
-
-                
 
                 {/* Botón de exportar todas las matrículas a PDF */}
                 {filteredEnrollments.length > 0 && (
@@ -1261,6 +1289,11 @@ export function EnrollmentPage() {
         onClose={() => {
           setShowEnrollmentDetail(false);
           setDetailEnrollment(null);
+          // Limpiar datos cargados
+          setDetailStudentData(null);
+          setDetailInstitutionData(null);
+          setDetailClassroomData(null);
+          setLoadingDetailData(false);
         }}
         title="Detalles de la Matrícula"
         size="4xl"
@@ -1277,8 +1310,19 @@ export function EnrollmentPage() {
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div>
-                      <h4 className="text-xs font-medium text-blue-600 uppercase tracking-wide">ID del Estudiante</h4>
-                      <p className="mt-1 text-sm font-medium text-gray-900">{detailEnrollment.studentId}</p>
+                      <h4 className="text-xs font-medium text-blue-600 uppercase tracking-wide">Estudiante</h4>
+                      <p className="mt-1 text-sm font-medium text-gray-900">
+                        {loadingDetailData ? (
+                          <span className="text-gray-500 flex items-center">
+                            <RefreshCw className="animate-spin h-3 w-3 mr-1" />
+                            Cargando...
+                          </span>
+                        ) : detailStudentData?.data ? (
+                          `${detailStudentData.data.personalInfo.names} ${detailStudentData.data.personalInfo.lastNames}`
+                        ) : (
+                          `Código: ${detailEnrollment.studentId}`
+                        )}
+                      </p>
                     </div>
                     
                     <div>
@@ -1320,12 +1364,34 @@ export function EnrollmentPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div>
                       <h4 className="text-xs font-medium text-purple-600 uppercase tracking-wide">Institución</h4>
-                      <p className="mt-1 text-sm font-medium text-gray-900">{detailEnrollment.institutionId}</p>
+                      <p className="mt-1 text-sm font-medium text-gray-900">
+                        {loadingDetailData ? (
+                          <span className="text-gray-500 flex items-center">
+                            <RefreshCw className="animate-spin h-3 w-3 mr-1" />
+                            Cargando...
+                          </span>
+                        ) : detailInstitutionData ? (
+                          detailInstitutionData.institutionInformation.institutionName
+                        ) : (
+                          `ID: ${detailEnrollment.institutionId}`
+                        )}
+                      </p>
                     </div>
                     
                     <div>
                       <h4 className="text-xs font-medium text-purple-600 uppercase tracking-wide">Aula</h4>
-                      <p className="mt-1 text-sm font-medium text-gray-900">{detailEnrollment.classroomId}</p>
+                      <p className="mt-1 text-sm font-medium text-gray-900">
+                        {loadingDetailData ? (
+                          <span className="text-gray-500 flex items-center">
+                            <RefreshCw className="animate-spin h-3 w-3 mr-1" />
+                            Cargando...
+                          </span>
+                        ) : detailClassroomData ? (
+                          detailClassroomData.classroomName
+                        ) : (
+                          `ID: ${detailEnrollment.classroomId}`
+                        )}
+                      </p>
                     </div>
                     
                     <div>
