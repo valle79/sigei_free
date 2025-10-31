@@ -11,7 +11,18 @@ import type {
   AcademicPeriodStats
 } from '../models/academicPeriod.model';
 
-import { INTEGRATION_CONFIG } from '../config/integration.config';
+// Configuración local
+const INTEGRATION_CONFIG = {
+  ENROLLMENT_SERVICE_URL: import.meta.env.VITE_ENROLLMENT_API_URL || 'http://localhost:9082/api/v1',
+  DEFAULT_TIMEOUT: 10000,
+  MAX_RETRIES: 3,
+  USE_MOCK_DATA: false,
+  ENABLE_LOGGING: import.meta.env.DEV === true,
+  DEFAULT_HEADERS: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  },
+} as const;
 
 // 🌐 Configuración de API - Basada en documentación backend
 const API_CONFIG = {

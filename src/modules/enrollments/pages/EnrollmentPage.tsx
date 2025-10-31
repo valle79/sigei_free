@@ -35,7 +35,10 @@ import {
 } from "../service";
 import { studentIntegrationService, institutionIntegrationService } from "../service/Integration.service";
 import type { StudentResponse, InstitutionWithUsersAndClassroomsResponseDto, Classroom } from "../models/integration.model";
-import { INTEGRATION_CONFIG } from "../config/integration.config";
+// Configuración local
+const INTEGRATION_CONFIG = {
+  ENABLE_LOGGING: import.meta.env.DEV === true,
+} as const;
 import type { Enrollment, AcademicPeriod } from "../models/enrollments.model";
 import { EnrollmentForm } from "../components/EnrollmentForm";
 import { AcademicPeriodForm } from "../components/AcademicPeriodForm";

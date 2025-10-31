@@ -15,12 +15,47 @@ import type {
   ApiError
 } from '../models/integration.model';
 
-import { INTEGRATION_CONFIG, logConfigurationInfo } from '../config/integration.config';
-import { DEBUG_CONFIG, logDebugConfig, debugLog, logApiResponse } from '../config/debug.config';
+// Configuración de integración local
+const INTEGRATION_CONFIG = {
+  ENROLLMENT_SERVICE_URL: import.meta.env.VITE_ENROLLMENT_API_URL || 'http://localhost:9082/api/v1',
+  STUDENT_SERVICE_URL: import.meta.env.VITE_STUDENT_API_URL || 'http://localhost:9081',
+  INSTITUTION_SERVICE_URL: import.meta.env.VITE_INSTITUTION_API_URL || 'http://localhost:9080',
+  DEFAULT_TIMEOUT: 10000,
+  MAX_RETRIES: 3,
+  USE_MOCK_DATA: false,
+  DEFAULT_HEADERS: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  },
+  ENABLE_LOGGING: import.meta.env.DEV === true,
+} as const;
 
-// Inicializar configuración
-logConfigurationInfo();
-logDebugConfig();
+// Configuración de debug local
+const DEBUG_CONFIG = {
+  VERBOSE_LOGGING: import.meta.env.VITE_DEBUG_VERBOSE === 'true' || import.meta.env.DEV,
+  LOG_API_RESPONSES: import.meta.env.VITE_DEBUG_API_LOGS === 'true',
+  ALLOW_INACTIVE_STUDENTS: false,
+  SKIP_STATUS_VALIDATION: false,
+} as const;
+
+// Funciones helper locales
+const debugLog = (message: string, data?: any) => {
+  if (DEBUG_CONFIG.VERBOSE_LOGGING) {
+    if (data) {
+      console.log(`🐛 ${message}`, data);
+    } else {
+      console.log(`🐛 ${message}`);
+    }
+  }
+};
+
+const logApiResponse = (endpoint: string, response: any) => {
+  if (DEBUG_CONFIG.LOG_API_RESPONSES) {
+    console.group(`📡 API Response: ${endpoint}`);
+    console.log('Response:', response);
+    console.groupEnd();
+  }
+};
 
 
 

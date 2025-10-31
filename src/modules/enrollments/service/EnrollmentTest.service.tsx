@@ -3,7 +3,10 @@
  * Para verificar que los endpoints funcionen correctamente
  */
 
-import { INTEGRATION_CONFIG } from '../config/integration.config';
+// Configuración local
+const INTEGRATION_CONFIG = {
+  ENROLLMENT_SERVICE_URL: import.meta.env.VITE_ENROLLMENT_API_URL || 'http://localhost:9082/api/v1',
+} as const;
 
 const BASE_URL = INTEGRATION_CONFIG.ENROLLMENT_SERVICE_URL;
 
