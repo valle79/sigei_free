@@ -178,22 +178,6 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
 
   return (
     <div className="bg-white">
-      <style jsx>{`
-        .readonly-field {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 12px 16px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          color: #475569;
-        }
-        .readonly-field small {
-          color: #64748b;
-          font-size: 0.75rem;
-        }
-      `}</style>
       {/* Tabs */}
       <div className="border-b border-gray-200 mb-6">
         <nav className="-mb-px flex space-x-8">
@@ -760,42 +744,68 @@ export function EnrollmentForm({ enrollment, academicPeriods, onSave, onCancel }
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
-                  { key: 'birthCertificate', label: 'Certificado de Nacimiento', required: true },
-                  { key: 'studentDni', label: 'DNI del Estudiante', required: true },
-                  { key: 'guardianDni', label: 'DNI del Apoderado', required: true },
-                  { key: 'vaccinationCard', label: 'Carné de Vacunación', required: true },
-                  { key: 'disabilityCertificate', label: 'Certificado de Discapacidad', required: false },
-                  { key: 'utilityBill', label: 'Recibo de Servicios', required: true },
-                  { key: 'psychologicalReport', label: 'Informe Psicológico', required: false },
-                  { key: 'studentPhoto', label: 'Foto del Estudiante', required: true },
-                  { key: 'healthRecord', label: 'Ficha de Salud', required: true },
-                  { key: 'signedEnrollmentForm', label: 'Formulario de Matrícula Firmado', required: true },
-                  { key: 'dniVerification', label: 'Verificación de DNI', required: true }
+                  { key: 'birthCertificate', label: 'Certificado de Nacimiento', icon: '📄', required: true },
+                  { key: 'studentDni', label: 'DNI del Estudiante', icon: '🆔', required: true },
+                  { key: 'guardianDni', label: 'DNI del Apoderado', icon: '👤', required: true },
+                  { key: 'vaccinationCard', label: 'Carné de Vacunación', icon: '💉', required: true },
+                  { key: 'disabilityCertificate', label: 'Certificado de Discapacidad', icon: '♿', required: false },
+                  { key: 'utilityBill', label: 'Recibo de Servicios', icon: '🧾', required: true },
+                  { key: 'psychologicalReport', label: 'Informe Psicológico', icon: '🧠', required: false },
+                  { key: 'studentPhoto', label: 'Foto del Estudiante', icon: '📸', required: true },
+                  { key: 'healthRecord', label: 'Ficha de Salud', icon: '🏥', required: true },
+                  { key: 'signedEnrollmentForm', label: 'Formulario de Matrícula Firmado', icon: '✍️', required: true },
+                  { key: 'dniVerification', label: 'Verificación de DNI', icon: '✅', required: true }
                 ].map((doc) => (
-                  <div key={doc.key} className="bg-white rounded-lg p-4 border border-green-200 hover:border-green-300 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <input
-                          id={doc.key}
-                          name={doc.key}
-                          type="checkbox"
-                          checked={formData[doc.key as keyof typeof formData] as boolean}
-                          onChange={handleChange}
-                          className="h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded"
-                        />
-                        <label htmlFor={doc.key} className="ml-3 block text-sm font-medium text-gray-900">
-                          {doc.label}
-                          {doc.required && <span className="text-red-500 ml-1">*</span>}
-                        </label>
+                  <div key={doc.key} className={`bg-white rounded-xl p-5 border-2 transition-all duration-200 hover:shadow-md ${
+                    formData[doc.key as keyof typeof formData] 
+                      ? 'border-green-400 bg-green-50 shadow-sm' 
+                      : 'border-gray-200 hover:border-green-300'
+                  }`}>
+                    <label htmlFor={doc.key} className="cursor-pointer block">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <div className="flex-shrink-0">
+                            <input
+                              id={doc.key}
+                              name={doc.key}
+                              type="checkbox"
+                              checked={formData[doc.key as keyof typeof formData] as boolean}
+                              onChange={handleChange}
+                              className="h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded transition-colors"
+                            />
+                          </div>
+                          <div className="flex items-center space-x-3">
+                            <span className="text-2xl">{doc.icon}</span>
+                            <div>
+                              <div className="text-sm font-medium text-gray-900">
+                                {doc.label}
+                              </div>
+                              {doc.required && (
+                                <div className="text-xs text-red-600 font-medium">
+                                  Requerido
+                                </div>
+                              )}
+                              {!doc.required && (
+                                <div className="text-xs text-gray-500">
+                                  Opcional
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex-shrink-0">
+                          {formData[doc.key as keyof typeof formData] ? (
+                            <div className="flex items-center justify-center w-8 h-8 bg-green-100 rounded-full">
+                              <CheckCircle className="h-5 w-5 text-green-600" />
+                            </div>
+                          ) : (
+                            <div className="w-8 h-8 border-2 border-gray-300 rounded-full flex items-center justify-center">
+                              <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center">
-                        {formData[doc.key as keyof typeof formData] ? (
-                          <CheckCircle className="h-5 w-5 text-green-500" />
-                        ) : (
-                          <div className="h-5 w-5 border-2 border-gray-300 rounded-full" />
-                        )}
-                      </div>
-                    </div>
+                    </label>
                   </div>
                 ))}
               </div>

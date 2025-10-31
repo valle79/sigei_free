@@ -250,11 +250,14 @@ export const enrollmentService = {
       index === self.findIndex(e => e.id === enrollment.id)
     );
     
+    // Normalizar datos de documentos para asegurar valores booleanos consistentes
+    const normalizedEnrollments = uniqueEnrollments.map(normalizeEnrollmentDocuments);
+    
     if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
-      console.log(`📋 Matrículas activas/pendientes: ${uniqueEnrollments.length} (${activeEnrollments.length} activas + ${pendingEnrollments.length} pendientes)`);
+      console.log(`📋 Matrículas activas/pendientes: ${normalizedEnrollments.length} (${activeEnrollments.length} activas + ${pendingEnrollments.length} pendientes)`);
     }
     
-    return uniqueEnrollments;
+    return normalizedEnrollments;
   },
 
   /**
@@ -267,11 +270,14 @@ export const enrollmentService = {
       { method: 'GET' }
     );
     
+    // Normalizar datos de documentos para asegurar valores booleanos consistentes
+    const normalizedCancelledEnrollments = cancelledEnrollments.map(normalizeEnrollmentDocuments);
+    
     if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
-      console.log(`🚫 Matrículas canceladas encontradas: ${cancelledEnrollments.length}`);
+      console.log(`🚫 Matrículas canceladas encontradas: ${normalizedCancelledEnrollments.length}`);
     }
     
-    return cancelledEnrollments;
+    return normalizedCancelledEnrollments;
   },
 
   /**
@@ -283,10 +289,13 @@ export const enrollmentService = {
       throw new Error('ID de matrícula es requerido');
     }
 
-    return handleRequest<Enrollment>(
+    const enrollment = await handleRequest<Enrollment>(
       API_CONFIG.ENDPOINTS.GET_BY_ID(id),
       { method: 'GET' }
     );
+
+    // Normalizar datos de documentos para asegurar valores booleanos consistentes
+    return normalizeEnrollmentDocuments(enrollment);
   },
 
   /**
@@ -315,13 +324,16 @@ export const enrollmentService = {
 
 
 
-    return handleRequest<Enrollment>(
+    const result = await handleRequest<Enrollment>(
       API_CONFIG.ENDPOINTS.CREATE,
       {
         method: 'POST',
         body: JSON.stringify(enrollment),
       }
     );
+
+    // Normalizar datos de documentos en la respuesta
+    return normalizeEnrollmentDocuments(result);
   },
 
   /**
@@ -331,6 +343,27 @@ export const enrollmentService = {
   updateEnrollment: async (id: string, enrollment: UpdateEnrollmentDto): Promise<Enrollment> => {
     if (!id) {
       throw new Error('ID de matrícula es requerido para actualizar');
+    }
+
+    // Log para debugging de documentos
+    if (API_CONFIG.DEVELOPMENT.LOG_REQUESTS) {
+      console.log('🔄 Actualizando matrícula:', {
+        id,
+        documentos: {
+          birthCertificate: enrollment.birthCertificate,
+          studentDni: enrollment.studentDni,
+          guardianDni: enrollment.guardianDni,
+          vaccinationCard: enrollment.vaccinationCard,
+          disabilityCertificate: enrollment.disabilityCertificate,
+          utilityBill: enrollment.utilityBill,
+          psychologicalReport: enrollment.psychologicalReport,
+          studentPhoto: enrollment.studentPhoto,
+          healthRecord: enrollment.healthRecord,
+          signedEnrollmentForm: enrollment.signedEnrollmentForm,
+          dniVerification: enrollment.dniVerification
+        },
+        payload: enrollment
+      });
     }
 
     // Validar datos antes de enviar
@@ -343,15 +376,38 @@ export const enrollmentService = {
       );
     }
 
-
-
-    return handleRequest<Enrollment>(
+    const result = await handleRequest<Enrollment>(
       API_CONFIG.ENDPOINTS.UPDATE(id),
       {
         method: 'PUT',
         body: JSON.stringify(enrollment),
       }
     );
+
+    // Normalizar datos de documentos en la respuesta
+    const normalizedResult = normalizeEnrollmentDocuments(result);
+
+    // Log de respuesta para debugging
+    if (API_CONFIG.DEVELOPMENT.LOG_RESPONSES) {
+      console.log('✅ Matrícula actualizada - Respuesta del backend:', {
+        id: normalizedResult.id,
+        documentos: {
+          birthCertificate: normalizedResult.birthCertificate,
+          studentDni: normalizedResult.studentDni,
+          guardianDni: normalizedResult.guardianDni,
+          vaccinationCard: normalizedResult.vaccinationCard,
+          disabilityCertificate: normalizedResult.disabilityCertificate,
+          utilityBill: normalizedResult.utilityBill,
+          psychologicalReport: normalizedResult.psychologicalReport,
+          studentPhoto: normalizedResult.studentPhoto,
+          healthRecord: normalizedResult.healthRecord,
+          signedEnrollmentForm: normalizedResult.signedEnrollmentForm,
+          dniVerification: normalizedResult.dniVerification
+        }
+      });
+    }
+
+    return normalizedResult;
   },
 
   /**
@@ -549,6 +605,37 @@ export const enrollmentService = {
 
 
 // 🔧 UTILITY FUNCTIONS
+
+/**
+ * Normalizar un valor a booleano
+ * Maneja diferentes tipos de datos que pueden venir del backend
+ */
+const normalizeBoolean = (value: any): boolean => {
+  if (value === true || value === 'true' || value === 1 || value === '1') {
+    return true;
+  }
+  return false;
+};
+
+/**
+ * Normalizar datos de documentos de matrícula
+ * Convierte valores null/undefined/string a booleanos consistentes
+ */
+const normalizeEnrollmentDocuments = (enrollment: Enrollment): Enrollment => ({
+  ...enrollment,
+  birthCertificate: normalizeBoolean(enrollment.birthCertificate),
+  studentDni: normalizeBoolean(enrollment.studentDni),
+  guardianDni: normalizeBoolean(enrollment.guardianDni),
+  vaccinationCard: normalizeBoolean(enrollment.vaccinationCard),
+  disabilityCertificate: normalizeBoolean(enrollment.disabilityCertificate),
+  utilityBill: normalizeBoolean(enrollment.utilityBill),
+  psychologicalReport: normalizeBoolean(enrollment.psychologicalReport),
+  studentPhoto: normalizeBoolean(enrollment.studentPhoto),
+  healthRecord: normalizeBoolean(enrollment.healthRecord),
+  signedEnrollmentForm: normalizeBoolean(enrollment.signedEnrollmentForm),
+  dniVerification: normalizeBoolean(enrollment.dniVerification),
+});
+
 export const enrollmentUtils = {
   /**
    * Validar datos de matrícula antes de enviar al backend

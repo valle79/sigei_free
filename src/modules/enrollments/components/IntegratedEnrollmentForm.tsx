@@ -39,6 +39,18 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
     modality: 'PRESENCIAL',
     shift: 'MAÑANA',
     section: 'UNICA', // Sección única para inicial - se diferencia por aulas
+    // Documentos por defecto
+    birthCertificate: false,
+    studentDni: false,
+    guardianDni: false,
+    vaccinationCard: false,
+    disabilityCertificate: false,
+    utilityBill: false,
+    psychologicalReport: false,
+    studentPhoto: false,
+    healthRecord: false,
+    signedEnrollmentForm: false,
+    dniVerification: false,
     ...initialData
   });
 
@@ -261,7 +273,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
 
   // Navegación entre pasos
   const nextStep = () => {
-    if (currentStep < 4) {
+    if (currentStep < 5) {
       setCurrentStep(currentStep + 1);
     }
   };
@@ -277,6 +289,8 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
       case 2: return !!selectedStudent;
       case 3: return !!selectedStudent && !!selectedInstitution;
       case 4: return !!selectedStudent && !!selectedInstitution && !!selectedClassroom;
+      case 5: return !!selectedStudent && !!selectedInstitution && !!selectedClassroom && 
+                     !!formData.academicYear && !!formData.shift && !!formData.modality && !!formData.academicPeriodId;
       default: return true;
     }
   };
@@ -289,7 +303,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
           Nueva Matrícula
         </h2>
         <div className="step-indicator">
-          {[1, 2, 3, 4].map(step => (
+          {[1, 2, 3, 4, 5].map(step => (
             <div 
               key={step}
               className={`step ${currentStep === step ? 'active' : ''} ${currentStep > step ? 'completed' : ''}`}
@@ -299,7 +313,8 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
                 {step === 1 && 'Estudiante'}
                 {step === 2 && 'Institución'}
                 {step === 3 && 'Aula'}
-                {step === 4 && 'Confirmación'}
+                {step === 4 && 'Datos'}
+                {step === 5 && 'Documentos'}
               </span>
             </div>
           ))}
@@ -344,7 +359,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
           </div>
         )}
 
-        {/* Paso 4: Datos Adicionales y Confirmación */}
+        {/* Paso 4: Datos Adicionales */}
         {currentStep === 4 && (
           <div className="form-step">
             <div className="additional-data-section">
@@ -503,37 +518,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
                 </div>
               </div>
 
-              <div className="documents-grid">
-                {[
-                  { key: 'birthCertificate', label: 'Certificado de Nacimiento', required: true },
-                  { key: 'studentDni', label: 'DNI del Estudiante', required: true },
-                  { key: 'guardianDni', label: 'DNI del Apoderado', required: true },
-                  { key: 'vaccinationCard', label: 'Carné de Vacunación', required: true },
-                  { key: 'disabilityCertificate', label: 'Certificado de Discapacidad', required: false },
-                  { key: 'utilityBill', label: 'Recibo de Servicios', required: true },
-                  { key: 'psychologicalReport', label: 'Informe Psicológico', required: false },
-                  { key: 'studentPhoto', label: 'Foto del Estudiante', required: true },
-                  { key: 'healthRecord', label: 'Ficha de Salud', required: true },
-                  { key: 'signedEnrollmentForm', label: 'Formulario de Matrícula Firmado', required: true },
-                  { key: 'dniVerification', label: 'Verificación de DNI', required: true }
-                ].map((doc) => (
-                  <div key={doc.key} className="document-item">
-                    <label className="document-label">
-                      <input
-                        type="checkbox"
-                        checked={formData[doc.key as keyof CreateEnrollmentDto] as boolean || false}
-                        onChange={(e) => handleFormChange(doc.key as keyof CreateEnrollmentDto, e.target.checked)}
-                        disabled={isSubmitting}
-                      />
-                      <span className="checkmark"></span>
-                      <span className="document-text">
-                        {doc.label}
-                        {doc.required && <span className="required-mark">*</span>}
-                      </span>
-                    </label>
-                  </div>
-                ))}
-              </div>
+              {/* Documentos movidos al paso 5 */}
             </div>
 
             {/* Resumen de la matrícula */}
@@ -568,6 +553,96 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
           </div>
         )}
 
+        {/* Paso 5: Documentos */}
+        {currentStep === 5 && (
+          <div className="form-step">
+            <div className="documents-section">
+              <h3>
+                <i className="fas fa-file-alt"></i>
+                Documentos Requeridos
+              </h3>
+              
+              <p className="documents-description">
+                Marque los documentos que han sido entregados por el estudiante o apoderado.
+              </p>
+
+              <div className="documents-grid">
+                {[
+                  { key: 'birthCertificate', label: 'Certificado de Nacimiento', icon: '📄', required: true },
+                  { key: 'studentDni', label: 'DNI del Estudiante', icon: '🆔', required: true },
+                  { key: 'guardianDni', label: 'DNI del Apoderado', icon: '👤', required: true },
+                  { key: 'vaccinationCard', label: 'Carné de Vacunación', icon: '💉', required: true },
+                  { key: 'disabilityCertificate', label: 'Certificado de Discapacidad', icon: '♿', required: false },
+                  { key: 'utilityBill', label: 'Recibo de Servicios', icon: '🧾', required: true },
+                  { key: 'psychologicalReport', label: 'Informe Psicológico', icon: '🧠', required: false },
+                  { key: 'studentPhoto', label: 'Foto del Estudiante', icon: '📸', required: true },
+                  { key: 'healthRecord', label: 'Ficha de Salud', icon: '🏥', required: true },
+                  { key: 'signedEnrollmentForm', label: 'Formulario de Matrícula Firmado', icon: '✍️', required: true },
+                  { key: 'dniVerification', label: 'Verificación de DNI', icon: '✅', required: true }
+                ].map((doc) => (
+                  <div key={doc.key} className={`document-item ${formData[doc.key as keyof typeof formData] ? 'checked' : ''}`}>
+                    <label className="document-label">
+                      <input
+                        type="checkbox"
+                        checked={formData[doc.key as keyof typeof formData] as boolean || false}
+                        onChange={(e) => handleFormChange(doc.key as keyof CreateEnrollmentDto, e.target.checked)}
+                        disabled={isSubmitting}
+                      />
+                      <div className="document-info">
+                        <span className="document-icon">{doc.icon}</span>
+                        <div className="document-text">
+                          <span className="document-name">{doc.label}</span>
+                          {doc.required && <span className="required-badge">Requerido</span>}
+                        </div>
+                      </div>
+                      <div className="checkmark">
+                        <i className="fas fa-check"></i>
+                      </div>
+                    </label>
+                  </div>
+                ))}
+              </div>
+
+              {/* Progreso de documentos */}
+              <div className="documents-progress">
+                <div className="progress-header">
+                  <span>Progreso de Documentos</span>
+                  <span>{(() => {
+                    const docs = [
+                      formData.birthCertificate, formData.studentDni, formData.guardianDni,
+                      formData.vaccinationCard, formData.disabilityCertificate, formData.utilityBill,
+                      formData.psychologicalReport, formData.studentPhoto, formData.healthRecord,
+                      formData.signedEnrollmentForm, formData.dniVerification
+                    ];
+                    const completed = docs.filter(Boolean).length;
+                    const total = docs.length;
+                    const percentage = Math.round((completed / total) * 100);
+                    return `${completed}/${total} (${percentage}%)`;
+                  })()}</span>
+                </div>
+                <div className="progress-bar">
+                  <div 
+                    className="progress-fill" 
+                    style={{ 
+                      width: `${(() => {
+                        const docs = [
+                          formData.birthCertificate, formData.studentDni, formData.guardianDni,
+                          formData.vaccinationCard, formData.disabilityCertificate, formData.utilityBill,
+                          formData.psychologicalReport, formData.studentPhoto, formData.healthRecord,
+                          formData.signedEnrollmentForm, formData.dniVerification
+                        ];
+                        const completed = docs.filter(Boolean).length;
+                        const total = docs.length;
+                        return Math.round((completed / total) * 100);
+                      })()}%` 
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Errores de envío */}
         {submitError && (
           <div className="submit-error">
@@ -591,7 +666,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
               </button>
             )}
 
-            {currentStep < 4 && (
+            {currentStep < 5 && (
               <button
                 type="button"
                 onClick={nextStep}
@@ -617,7 +692,7 @@ export const IntegratedEnrollmentForm: React.FC<IntegratedEnrollmentFormProps> =
               </button>
             )}
 
-            {currentStep === 4 && (
+            {currentStep === 5 && (
               <button
                 type="submit"
                 className="submit-button"

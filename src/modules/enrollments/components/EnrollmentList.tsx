@@ -216,32 +216,51 @@ export function EnrollmentList({ items, onDelete, onView, onEdit, onActivate, on
 
   // Calcular progreso de documentos
   const calculateDocumentProgress = (enrollment: Enrollment) => {
+    // Normalizar valores booleanos (convertir null/undefined a false)
+    const normalizeBoolean = (value: any): boolean => {
+      return value === true || value === 'true' || value === 1;
+    };
+
     const documents = [
-      enrollment.birthCertificate,
-      enrollment.studentDni,
-      enrollment.guardianDni,
-      enrollment.vaccinationCard,
-      enrollment.disabilityCertificate,
-      enrollment.utilityBill,
-      enrollment.psychologicalReport,
-      enrollment.studentPhoto,
-      enrollment.healthRecord,
-      enrollment.signedEnrollmentForm,
-      enrollment.dniVerification
+      normalizeBoolean(enrollment.birthCertificate),
+      normalizeBoolean(enrollment.studentDni),
+      normalizeBoolean(enrollment.guardianDni),
+      normalizeBoolean(enrollment.vaccinationCard),
+      normalizeBoolean(enrollment.disabilityCertificate),
+      normalizeBoolean(enrollment.utilityBill),
+      normalizeBoolean(enrollment.psychologicalReport),
+      normalizeBoolean(enrollment.studentPhoto),
+      normalizeBoolean(enrollment.healthRecord),
+      normalizeBoolean(enrollment.signedEnrollmentForm),
+      normalizeBoolean(enrollment.dniVerification)
     ];
-    
-    // Debug: Log para ver qué documentos están llegando (solo en desarrollo)
-    if (import.meta.env.DEV) {
-      console.log(`📋 Documentos para matrícula ${enrollment.id}:`, {
-        completed: documents.filter(Boolean).length,
-        total: documents.length,
-        percentage: Math.round((documents.filter(Boolean).length / documents.length) * 100)
-      });
-    }
     
     const completed = documents.filter(Boolean).length;
     const total = documents.length;
     const percentage = Math.round((completed / total) * 100);
+    
+    // Debug: Log para ver qué documentos están llegando (solo en desarrollo)
+    if (import.meta.env.DEV) {
+      console.log(`📋 Documentos para matrícula ${enrollment.id}:`, {
+        rawValues: {
+          birthCertificate: enrollment.birthCertificate,
+          studentDni: enrollment.studentDni,
+          guardianDni: enrollment.guardianDni,
+          vaccinationCard: enrollment.vaccinationCard,
+          disabilityCertificate: enrollment.disabilityCertificate,
+          utilityBill: enrollment.utilityBill,
+          psychologicalReport: enrollment.psychologicalReport,
+          studentPhoto: enrollment.studentPhoto,
+          healthRecord: enrollment.healthRecord,
+          signedEnrollmentForm: enrollment.signedEnrollmentForm,
+          dniVerification: enrollment.dniVerification
+        },
+        normalizedValues: documents,
+        completed,
+        total,
+        percentage
+      });
+    }
     
     return { completed, total, percentage };
   };
