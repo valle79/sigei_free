@@ -1,4 +1,4 @@
-import { Trash2, Eye, Edit2 } from 'lucide-react';
+import { Trash2, Eye, Edit2, RotateCcw } from 'lucide-react';
 import type { EventResponse } from '../models/EventResponse';
 
 interface EventsTableProps {
@@ -6,6 +6,8 @@ interface EventsTableProps {
   onView: (event: EventResponse) => void;
   onEdit: (event: EventResponse) => void;
   onDelete: (eventId: number) => void;
+  onRestore?: (eventId: number) => void;
+  isInactive?: boolean;
   loading?: boolean;
 }
 
@@ -14,6 +16,8 @@ export function EventsTable({
   onView,
   onEdit,
   onDelete,
+  onRestore,
+  isInactive = false,
   loading = false,
 }: EventsTableProps) {
   if (loading) {
@@ -54,20 +58,33 @@ export function EventsTable({
                   >
                     <Eye size={16} />
                   </button>
-                  <button
-                    onClick={() => onEdit(event)}
-                    className="p-2 bg-yellow-500 text-white rounded hover:bg-yellow-600"
-                    title="Editar"
-                  >
-                    <Edit2 size={16} />
-                  </button>
-                  <button
-                    onClick={() => onDelete(event.eventId)}
-                    className="p-2 bg-red-500 text-white rounded hover:bg-red-600"
-                    title="Eliminar"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  {!isInactive && (
+                    <button
+                      onClick={() => onEdit(event)}
+                      className="p-2 bg-yellow-500 text-white rounded hover:bg-yellow-600"
+                      title="Editar"
+                    >
+                      <Edit2 size={16} />
+                    </button>
+                  )}
+                  
+                  {isInactive && onRestore ? (
+                    <button
+                      onClick={() => onRestore(event.eventId)}
+                      className="p-2 bg-green-500 text-white rounded hover:bg-green-600"
+                      title="Restaurar evento"
+                    >
+                      <RotateCcw size={16} />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => onDelete(event.eventId)}
+                      className="p-2 bg-red-500 text-white rounded hover:bg-red-600"
+                      title="Eliminar"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </div>
               </td>
             </tr>

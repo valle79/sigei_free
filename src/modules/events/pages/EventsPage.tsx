@@ -127,6 +127,21 @@ export function EventsPage() {
     }
   };
 
+  const handleRestoreEvent = async (eventId: number) => {
+    if (!confirm('¿Está seguro de que desea restaurar este evento?')) return;
+    setSubmitting(true);
+    try {
+      await eventService.restoreEvent(eventId);
+      toast.success('Evento restaurado');
+      await loadInactiveEvents();
+    } catch (error) {
+      toast.error('Error al restaurar evento');
+      console.error(error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSaveEvent = async (data: EventCreateRequest) => {
     setSubmitting(true);
     try {
@@ -186,13 +201,15 @@ export function EventsPage() {
             Eventos {showActive ? 'Activos' : 'Inactivos'}
           </h1>
           <div className="flex gap-2">
-            <button
-              onClick={handleCreateEvent}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-            >
-              <Plus size={20} />
-              Agregar Evento
-            </button>
+            {showActive && (
+              <button
+                onClick={handleCreateEvent}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+              >
+                <Plus size={20} />
+                Agregar Evento
+              </button>
+            )}
             <button
               onClick={handleToggleStatus}
               className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
@@ -207,6 +224,8 @@ export function EventsPage() {
           onView={handleViewEvent}
           onEdit={handleEditEvent}
           onDelete={handleDeleteEvent}
+          onRestore={handleRestoreEvent}
+          isInactive={!showActive}
           loading={loading}
         />
       </section>
