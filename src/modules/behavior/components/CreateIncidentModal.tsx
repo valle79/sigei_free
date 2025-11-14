@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Calendar, Clock, User, MapPin, AlertTriangle, FileText } from 'lucide-react';
 import StudentSelector from './StudentSelector';
 import UserSelector from './UserSelector';
+import { showConfirmDialog } from '../../../shared/utils/sweetAlert';
 import type { 
   CreateIncidentModalProps, 
   IncidentCreateRequest,
@@ -30,6 +31,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
     witnesses: '',
     otherStudentsInvolved: [],
     immediateAction: '',
+    followUpRequired: false,
     reportedBy: ''
   });
 
@@ -51,6 +53,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
         witnesses: '',
         otherStudentsInvolved: [],
         immediateAction: '',
+        followUpRequired: false,
         reportedBy: ''
       });
       setErrors({});
@@ -124,6 +127,16 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
       return;
     }
 
+    // Mostrar confirmación antes de crear
+    const result = await showConfirmDialog(
+      '¿Crear incidente?',
+      `Se creará un incidente de tipo ${formData.incidentType} con severidad ${formData.severityLevel}. ¿Desea continuar?`
+    );
+
+    if (!result.isConfirmed) {
+      return;
+    }
+
     try {
       const submitData: IncidentCreateRequest = {
         studentId: formData.studentId.trim(),
@@ -139,6 +152,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
           formData.otherStudentsInvolved.filter(id => id.trim() !== '') : 
           undefined,
         immediateAction: formData.immediateAction.trim() || undefined,
+        followUpRequired: formData.followUpRequired,
         reportedBy: formData.reportedBy.trim()
       };
 
@@ -182,7 +196,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-gray-900/50 bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b border-gray-200">
@@ -415,6 +429,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
                     disabled={loading}
                     placeholder="Seleccionar estudiante involucrado"
                     className="flex-1"
+                    excludeStudentId={formData.studentId}
                   />
                   <button
                     type="button"
@@ -458,6 +473,21 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               {errors.immediateAction && <p className="text-red-500 text-xs">{errors.immediateAction}</p>}
               <p className="text-gray-500 text-xs">{formData.immediateAction.length}/500 caracteres</p>
             </div>
+          </div>
+
+          {/* Follow Up Required */}
+          <div className="flex items-center space-x-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+            <input
+              type="checkbox"
+              id="followUpRequired"
+              checked={formData.followUpRequired}
+              onChange={(e) => handleInputChange('followUpRequired', e.target.checked)}
+              className="h-5 w-5 text-orange-600 focus:ring-orange-500 border-gray-300 rounded cursor-pointer"
+              disabled={loading}
+            />
+            <label htmlFor="followUpRequired" className="text-sm font-medium text-gray-700 cursor-pointer flex-1">
+              📋 Requiere Seguimiento
+            </label>
           </div>
 
           {/* Reported By */}

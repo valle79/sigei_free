@@ -1,7 +1,7 @@
 // Enums para los tipos de incidentes
 export type IncidentType = 'ACCIDENTE' | 'CONFLICTO' | 'COMPORTAMIENTO' | 'EMOCIONAL' | 'SALUD';
 export type SeverityLevel = 'LEVE' | 'MODERADO' | 'GRAVE';
-export type IncidentStatus = 'PENDING' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'DISMISSED';
+export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
 
 // Interface para la respuesta completa del incidente
 export interface IncidentResponse {
@@ -74,6 +74,7 @@ export interface IncidentCreateRequest {
   witnesses?: string;
   otherStudentsInvolved?: string[];
   immediateAction?: string;
+  followUpRequired?: boolean;
   reportedBy: string;
 }
 
@@ -111,6 +112,7 @@ export interface IncidentFormData {
   witnesses: string;
   otherStudentsInvolved: string[];
   immediateAction: string;
+  followUpRequired: boolean;
   reportedBy: string;
 }
 
@@ -159,8 +161,8 @@ export const SEVERITY_LEVEL_OPTIONS = [
 ] as const;
 
 export const INCIDENT_STATUS_OPTIONS = [
-  { value: 'PENDING', label: 'Pendiente' },
+  { value: 'OPEN', label: 'Abierto' },
   { value: 'IN_PROGRESS', label: 'En Proceso' },
   { value: 'RESOLVED', label: 'Resuelto' },
-  { value: 'DISMISSED', label: 'Desestimado' }
+  { value: 'CLOSED', label: 'Cerrado' }
 ] as const;

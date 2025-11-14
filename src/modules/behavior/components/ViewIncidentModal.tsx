@@ -53,14 +53,13 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
 
   const getStatusColor = (status: IncidentStatus) => {
     switch (status) {
-      case 'PENDING':
       case 'OPEN':
         return 'bg-yellow-100 text-yellow-800 border-yellow-200';
       case 'IN_PROGRESS':
         return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'RESOLVED':
         return 'bg-green-100 text-green-800 border-green-200';
-      case 'DISMISSED':
+      case 'CLOSED':
         return 'bg-gray-100 text-gray-800 border-gray-200';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-200';
@@ -69,16 +68,14 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
 
   const getStatusLabel = (status: IncidentStatus) => {
     switch (status) {
-      case 'PENDING':
-        return 'Pendiente';
       case 'OPEN':
         return 'Abierto';
       case 'IN_PROGRESS':
         return 'En Proceso';
       case 'RESOLVED':
         return 'Resuelto';
-      case 'DISMISSED':
-        return 'Desestimado';
+      case 'CLOSED':
+        return 'Cerrado';
       default:
         return status;
     }
@@ -116,13 +113,13 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
 
   const getStatusIcon = (status: IncidentStatus) => {
     switch (status) {
-      case 'PENDING':
+      case 'OPEN':
         return <Clock className="h-4 w-4" />;
       case 'IN_PROGRESS':
         return <Info className="h-4 w-4" />;
       case 'RESOLVED':
         return <CheckCircle className="h-4 w-4" />;
-      case 'DISMISSED':
+      case 'CLOSED':
         return <XCircle className="h-4 w-4" />;
       default:
         return <Info className="h-4 w-4" />;
@@ -130,7 +127,7 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-gray-900/50 bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b border-gray-200">

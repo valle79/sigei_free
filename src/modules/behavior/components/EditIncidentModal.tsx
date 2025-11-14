@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { X, Calendar, Clock, User, MapPin, AlertTriangle, FileText, Save } from 'lucide-react';
 import StudentSelector from './StudentSelector';
 import UserSelector from './UserSelector';
-import type { Student } from '../service/student.service';
-import type { User as UserType } from '../service/user.service';
+import { showConfirmDialog } from '../../../shared/utils/sweetAlert';
+import type { Student } from '../../student/models/student.model';
+import type { User as UserType } from '../../users/models/users.model';
 import type { 
   EditIncidentModalProps, 
   IncidentUpdateRequest,
@@ -76,7 +77,7 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
     parentsNotified: false,
     notificationDate: '',
     followUpRequired: false,
-    status: 'PENDING' as IncidentStatus,
+    status: 'OPEN' as IncidentStatus,
     resolvedBy: ''
   });
 
@@ -216,6 +217,16 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
       return;
     }
 
+    // Mostrar confirmación antes de actualizar
+    const result = await showConfirmDialog(
+      '¿Actualizar incidente?',
+      `Se actualizará el incidente con ID: ${incident.id.substring(0, 8)}... Estado: ${formData.status}. ¿Desea continuar?`
+    );
+
+    if (!result.isConfirmed) {
+      return;
+    }
+
     try {
       const submitData: IncidentUpdateRequest = {
         studentId: formData.studentId,
@@ -250,7 +261,7 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-gray-900/50 bg-opacity-50 flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-orange-50">
@@ -304,11 +315,11 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
                     <span className="text-green-600 ml-2">({selectedStudent.personalInfo?.documentNumber})</span>
                   </div>
                 </div>
-                {(selectedStudent.classroomName || selectedStudent.institutionName) && (
+                {(selectedStudent.classroomId || selectedStudent.institutionId) && (
                   <div className="mt-1 text-xs text-green-600">
-                    {selectedStudent.classroomName && `Aula: ${selectedStudent.classroomName}`}
-                    {selectedStudent.classroomName && selectedStudent.institutionName && ' • '}
-                    {selectedStudent.institutionName && `Institución: ${selectedStudent.institutionName}`}
+                    {selectedStudent.classroomId && `Aula: ${selectedStudent.classroomId}`}
+                    {selectedStudent.classroomId && selectedStudent.institutionId && ' • '}
+                    {selectedStudent.institutionId && `Institución: ${selectedStudent.institutionId}`}
                   </div>
                 )}
               </div>
@@ -470,10 +481,10 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                   disabled={loading}
                 >
-                  <option value="PENDING">Pendiente</option>
+                  <option value="OPEN">Abierto</option>
                   <option value="IN_PROGRESS">En Proceso</option>
                   <option value="RESOLVED">Resuelto</option>
-                  <option value="DISMISSED">Desestimado</option>
+                  <option value="CLOSED">Cerrado</option>
                 </select>
               </div>
 
@@ -577,6 +588,7 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
                     disabled={loading}
                     placeholder="Seleccionar estudiante involucrado"
                     className="flex-1"
+                    excludeStudentId={formData.studentId}
                   />
                   <button
                     type="button"
@@ -621,39 +633,6 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
               <p className="text-gray-500 text-xs">{formData.immediateAction.length}/500 caracteres</p>
             </div>
           </div>
-
-            {/* Parent Notification */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div className="flex items-center space-x-3">
-                <input
-                  type="checkbox"
-                  id="parentsNotified"
-                  checked={formData.parentsNotified}
-                  onChange={(e) => handleInputChange('parentsNotified', e.target.checked)}
-                  className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
-                  disabled={loading}
-                />
-                <label htmlFor="parentsNotified" className="text-sm font-medium text-gray-700">
-                  Padres notificados
-                </label>
-              </div>
-
-              {/* Notification Date */}
-              {formData.parentsNotified && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Fecha de notificación
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={formData.notificationDate}
-                    onChange={(e) => handleInputChange('notificationDate', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    disabled={loading}
-                  />
-                </div>
-              )}
-            </div>
 
             {/* Follow up required */}
             <div className="flex items-center space-x-3">

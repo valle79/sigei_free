@@ -10,6 +10,7 @@ interface StudentSelectorProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  excludeStudentId?: string; // ID del estudiante a excluir de la lista
 }
 
 const StudentSelector: React.FC<StudentSelectorProps> = ({
@@ -18,7 +19,8 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
   error,
   disabled = false,
   placeholder = "Seleccionar estudiante",
-  className = ""
+  className = "",
+  excludeStudentId
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
@@ -37,8 +39,15 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
 
   // Filtrar estudiantes cuando cambia el término de búsqueda
   useEffect(() => {
+    let filtered = students;
+    
+    // Excluir el estudiante principal si se especifica
+    if (excludeStudentId) {
+      filtered = filtered.filter(student => student.studentId !== excludeStudentId);
+    }
+    
     if (searchTerm.trim()) {
-      const filtered = students.filter(student => {
+      filtered = filtered.filter(student => {
         if (!student.personalInfo) return false;
         const names = student.personalInfo.names || '';
         const lastNames = student.personalInfo.lastNames || '';
@@ -51,11 +60,10 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
                documentNumber.includes(searchTerm) ||
                fullName.includes(searchLower);
       });
-      setFilteredStudents(filtered);
-    } else {
-      setFilteredStudents(students);
     }
-  }, [searchTerm, students]);
+    
+    setFilteredStudents(filtered);
+  }, [searchTerm, students, excludeStudentId]);
 
   // Buscar el estudiante seleccionado cuando cambia el valor
   useEffect(() => {

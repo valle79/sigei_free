@@ -6,7 +6,10 @@ import EditIncidentModal from '../components/EditIncidentModal';
 import ViewIncidentModal from '../components/ViewIncidentModal';
 import { 
   showSuccessAlert, 
-  showErrorAlert 
+  showErrorAlert,
+  showConfirmDialog,
+  showLoadingAlert,
+  closeAlert
 } from '../../../shared/utils/sweetAlert';
 import type { 
   IncidentResponse,
@@ -77,7 +80,9 @@ export function BehaviorPage() {
 
       setIncidents(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar incidentes');
+      const errorMessage = err instanceof Error ? err.message : 'Error al cargar incidentes';
+      setError(errorMessage);
+      await showErrorAlert('Error al cargar', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -96,11 +101,14 @@ export function BehaviorPage() {
 
   const handleCreate = async (data: IncidentCreateRequest) => {
     try {
+      showLoadingAlert('Creando incidente...');
       await incidentService.createIncident(data);
+      closeAlert();
       await showSuccessAlert('¡Creado!', 'El incidente ha sido creado correctamente');
       setShowCreateModal(false);
       loadIncidents();
     } catch (err) {
+      closeAlert();
       await showErrorAlert(
         'Error al crear',
         err instanceof Error ? err.message : 'No se pudo crear el incidente'
@@ -110,12 +118,15 @@ export function BehaviorPage() {
 
   const handleEdit = async (id: string, data: IncidentUpdateRequest) => {
     try {
+      showLoadingAlert('Actualizando incidente...');
       await incidentService.updateIncident(id, data);
+      closeAlert();
       await showSuccessAlert('¡Actualizado!', 'El incidente ha sido actualizado correctamente');
       setShowEditModal(false);
       setSelectedIncidentForEdit(null);
       loadIncidents();
     } catch (err) {
+      closeAlert();
       await showErrorAlert(
         'Error al actualizar',
         err instanceof Error ? err.message : 'No se pudo actualizar el incidente'
@@ -128,7 +139,18 @@ export function BehaviorPage() {
     setShowViewModal(true);
   };
 
-  const handleEditIncident = (incident: IncidentResponse) => {
+  const handleEditIncident = async (incident: IncidentResponse) => {
+    if (incident.severityLevel === 'GRAVE') {
+      const result = await showConfirmDialog(
+        '¿Editar incidente grave?',
+        'Este es un incidente de severidad GRAVE. ¿Está seguro de que desea editarlo?'
+      );
+      
+      if (!result.isConfirmed) {
+        return;
+      }
+    }
+    
     setSelectedIncidentForEdit(incident);
     setShowEditModal(true);
   };
@@ -148,14 +170,13 @@ export function BehaviorPage() {
 
   const getStatusColor = (status: IncidentStatus) => {
     switch (status) {
-      case 'PENDING':
       case 'OPEN':
         return 'bg-yellow-100 text-yellow-800';
       case 'IN_PROGRESS':
         return 'bg-blue-100 text-blue-800';
       case 'RESOLVED':
         return 'bg-green-100 text-green-800';
-      case 'DISMISSED':
+      case 'CLOSED':
         return 'bg-gray-100 text-gray-800';
       default:
         return 'bg-gray-100 text-gray-800';
@@ -164,14 +185,14 @@ export function BehaviorPage() {
 
   const getStatusLabel = (status: IncidentStatus) => {
     switch (status) {
-      case 'PENDING':
-        return 'Pendiente';
+      case 'OPEN':
+        return 'Abierto';
       case 'IN_PROGRESS':
         return 'En Proceso';
       case 'RESOLVED':
         return 'Resuelto';
-      case 'DISMISSED':
-        return 'Desestimado';
+      case 'CLOSED':
+        return 'Cerrado';
       default:
         return status;
     }
