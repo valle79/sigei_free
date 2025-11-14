@@ -1,12 +1,19 @@
 import { useState, useEffect } from 'react';
-import { X, Calendar, Clock, AlertTriangle, FileText, MapPin, Save } from 'lucide-react';
+import { X, Calendar, Clock, User, MapPin, AlertTriangle, FileText, Save } from 'lucide-react';
+import StudentSelector from './StudentSelector';
+import UserSelector from './UserSelector';
+import type { Student } from '../service/student.service';
+import type { User as UserType } from '../service/user.service';
 import type { 
   EditIncidentModalProps, 
   IncidentUpdateRequest,
   IncidentType,
   SeverityLevel,
-  IncidentStatus
+  IncidentStatus,
+  IncidentFormData
 } from '../models/incident.interface';
+
+
 
 // Utility functions for date/time array conversion
 const formatIncidentDate = (date: string | number[]): string => {
@@ -37,6 +44,15 @@ const formatReportedAt = (reportedAt: string | number[]): string => {
   return new Date(reportedAt).toLocaleString('es-ES');
 };
 
+// Interfaz extendida para el formulario de edición
+interface EditIncidentFormData extends IncidentFormData {
+  parentsNotified: boolean;
+  notificationDate: string;
+  followUpRequired: boolean;
+  status: IncidentStatus;
+  resolvedBy: string;
+}
+
 const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
   isOpen,
   onClose,
@@ -44,16 +60,19 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
   incident,
   loading = false
 }) => {
-  const [formData, setFormData] = useState({
-    incidentDate: '',
-    incidentTime: '',
+  const [formData, setFormData] = useState<EditIncidentFormData>({
+    studentId: '',
+    incidentDate: new Date().toISOString().split('T')[0],
+    incidentTime: new Date().toTimeString().split(' ')[0].substring(0, 5),
+    academicYear: new Date().getFullYear(),
     incidentType: 'COMPORTAMIENTO' as IncidentType,
     severityLevel: 'LEVE' as SeverityLevel,
     description: '',
     location: '',
     witnesses: '',
-    otherStudentsInvolved: [] as string[],
+    otherStudentsInvolved: [],
     immediateAction: '',
+    reportedBy: '',
     parentsNotified: false,
     notificationDate: '',
     followUpRequired: false,
@@ -62,12 +81,15 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
   useEffect(() => {
     if (isOpen && incident) {
       setFormData({
+        studentId: incident.studentId,
         incidentDate: formatIncidentDate(incident.incidentDate),
         incidentTime: formatIncidentTime(incident.incidentTime),
+        academicYear: incident.academicYear,
         incidentType: incident.incidentType,
         severityLevel: incident.severityLevel,
         description: incident.description,
@@ -75,6 +97,7 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
         witnesses: incident.witnesses || '',
         otherStudentsInvolved: incident.otherStudentsInvolved || [],
         immediateAction: incident.immediateAction || '',
+        reportedBy: incident.reportedBy,
         parentsNotified: incident.parentsNotified || false,
         notificationDate: incident.notificationDate ? 
           new Date(incident.notificationDate).toISOString().slice(0, 16) : '',
@@ -83,11 +106,60 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
         resolvedBy: incident.resolvedBy || ''
       });
       setErrors({});
+      setSelectedStudent(null);
     }
   }, [isOpen, incident]);
 
+  const handleInputChange = (field: keyof EditIncidentFormData, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    
+    // Limpiar error si existe
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: '' }));
+    }
+  };
+
+
+
+  const handleStudentChange = (studentId: string, student?: Student) => {
+    setFormData(prev => ({ ...prev, studentId }));
+    setSelectedStudent(student || null);
+    
+    // Limpiar error del estudiante si existía
+    if (errors.studentId) {
+      setErrors(prev => ({ ...prev, studentId: '' }));
+    }
+  };
+
+  const addStudentInvolved = () => {
+    setFormData(prev => ({
+      ...prev,
+      otherStudentsInvolved: [...prev.otherStudentsInvolved, '']
+    }));
+  };
+
+  const updateStudentInvolved = (index: number, studentId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      otherStudentsInvolved: prev.otherStudentsInvolved.map((id, i) => 
+        i === index ? studentId : id
+      )
+    }));
+  };
+
+  const removeStudentInvolved = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      otherStudentsInvolved: prev.otherStudentsInvolved.filter((_, i) => i !== index)
+    }));
+  };
+
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
+
+    if (!formData.studentId.trim()) {
+      newErrors.studentId = 'Debe seleccionar un estudiante';
+    }
 
     if (!formData.incidentDate) {
       newErrors.incidentDate = 'La fecha del incidente es requerida';
@@ -109,6 +181,16 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
       newErrors.location = 'La ubicación es requerida';
     } else if (formData.location.length > 200) {
       newErrors.location = 'La ubicación no puede exceder 200 caracteres';
+    }
+
+
+
+    if (!formData.reportedBy.trim()) {
+      newErrors.reportedBy = 'El usuario que reporta es requerido';
+    }
+
+    if (formData.academicYear < 2020 || formData.academicYear > 2030) {
+      newErrors.academicYear = 'El año académico debe estar entre 2020 y 2030';
     }
 
     if (formData.witnesses && formData.witnesses.length > 500) {
@@ -136,8 +218,10 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
 
     try {
       const submitData: IncidentUpdateRequest = {
+        studentId: formData.studentId,
         incidentDate: formData.incidentDate,
         incidentTime: formData.incidentTime + ':00', // Add seconds
+        academicYear: formData.academicYear,
         incidentType: formData.incidentType,
         severityLevel: formData.severityLevel,
         description: formData.description.trim(),
@@ -148,104 +232,105 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
           undefined,
         immediateAction: formData.immediateAction.trim() || undefined,
         parentsNotified: formData.parentsNotified,
-        notificationDate: formData.notificationDate ? 
-          new Date(formData.notificationDate).toISOString() : 
+        notificationDate: formData.notificationDate ?
+          new Date(formData.notificationDate).toISOString() :
           undefined,
         followUpRequired: formData.followUpRequired,
         status: formData.status,
-        resolvedBy: formData.resolvedBy.trim() || undefined
-      };
-
-      await onSubmit(incident.id, submitData);
+        resolvedBy: formData.resolvedBy.trim() || undefined,
+        reportedBy: formData.reportedBy.trim() || undefined
+      };      await onSubmit(incident.id, submitData);
     } catch (error) {
       console.error('Error submitting form:', error);
     }
   };
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: '' }));
-    }
-  };
 
-  const addStudentInvolved = () => {
-    setFormData(prev => ({
-      ...prev,
-      otherStudentsInvolved: [...prev.otherStudentsInvolved, '']
-    }));
-  };
 
-  const removeStudentInvolved = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      otherStudentsInvolved: prev.otherStudentsInvolved.filter((_, i) => i !== index)
-    }));
-  };
-
-  const updateStudentInvolved = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      otherStudentsInvolved: prev.otherStudentsInvolved.map((id, i) => i === index ? value : id)
-    }));
-  };
-
-  if (!isOpen || !incident) return null;
+  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-gray-900/50 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="flex justify-between items-center p-6 border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-6 w-6 text-orange-600" />
-            <h2 className="text-xl font-semibold text-gray-900">Editar Incidente</h2>
-            <span className="text-sm text-gray-500">ID: {incident.id}</span>
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-orange-50">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-orange-100 rounded-lg">
+              <AlertTriangle className="h-6 w-6 text-orange-600" />
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold text-gray-900">
+                Editar Incidente Disciplinario
+              </h2>
+              <p className="text-sm text-gray-600">
+                Modifica los detalles del incidente disciplinario
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
             disabled={loading}
           >
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5 text-gray-500" />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* Read-only info */}
-          <div className="bg-gray-50 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-700 mb-2">Información no editable</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              <div>
-                <span className="text-gray-500">Estudiante:</span>
-                <p className="font-medium">{incident.studentName || incident.studentId}</p>
+        <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+          {/* Selector de Estudiante */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">
+              <User className="h-4 w-4 inline mr-1" />
+              Estudiante *
+            </label>
+            <StudentSelector
+              value={formData.studentId}
+              onChange={handleStudentChange}
+              error={errors.studentId}
+              disabled={loading}
+              placeholder="Seleccionar estudiante"
+              className="w-full"
+            />
+            <p className="text-xs text-gray-500">
+              ℹ️ Puedes cambiar el estudiante. El aula e institución se actualizarán automáticamente
+            </p>
+            {selectedStudent && (
+              <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                <div className="flex items-center text-sm text-green-800">
+                  <User className="h-4 w-4 mr-2" />
+                  <div>
+                    <span className="font-medium">{selectedStudent.personalInfo?.names} {selectedStudent.personalInfo?.lastNames}</span>
+                    <span className="text-green-600 ml-2">({selectedStudent.personalInfo?.documentNumber})</span>
+                  </div>
+                </div>
+                {(selectedStudent.classroomName || selectedStudent.institutionName) && (
+                  <div className="mt-1 text-xs text-green-600">
+                    {selectedStudent.classroomName && `Aula: ${selectedStudent.classroomName}`}
+                    {selectedStudent.classroomName && selectedStudent.institutionName && ' • '}
+                    {selectedStudent.institutionName && `Institución: ${selectedStudent.institutionName}`}
+                  </div>
+                )}
               </div>
-              <div>
-                <span className="text-gray-500">Aula:</span>
-                <p className="font-medium">{incident.classroomName || incident.classroomId}</p>
+            )}
+            {incident && (
+              <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <div className="text-sm text-blue-800">
+                  <strong>Información original del incidente:</strong>
+                  <div className="mt-1 text-xs">
+                    <div>Estudiante: {incident.studentName || incident.studentId}</div>
+                    <div>Aula: {incident.classroomName || incident.classroomId}</div>
+                    <div>Institución: {incident.institutionName || incident.institutionId}</div>
+                    <div>Reportado por: {incident.reportedByName || incident.reportedBy}</div>
+                    <div>Fecha de reporte: {formatReportedAt(incident.reportedAt)}</div>
+                  </div>
+                </div>
               </div>
-              <div>
-                <span className="text-gray-500">Institución:</span>
-                <p className="font-medium">{incident.institutionName || incident.institutionId}</p>
-              </div>
-              <div>
-                <span className="text-gray-500">Reportado por:</span>
-                <p className="font-medium">{incident.reportedByName || incident.reportedBy}</p>
-              </div>
-              <div>
-                <span className="text-gray-500">Fecha de reporte:</span>
-                <p className="font-medium">{formatReportedAt(incident.reportedAt)}</p>
-              </div>
-              <div>
-                <span className="text-gray-500">Año académico:</span>
-                <p className="font-medium">{incident.academicYear}</p>
-              </div>
-            </div>
+            )}
           </div>
 
-          {/* Date and Time */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Date/Time and Academic Year */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Incident Date */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -280,6 +365,25 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
                 disabled={loading}
               />
               {errors.incidentTime && <p className="text-red-500 text-xs mt-1">{errors.incidentTime}</p>}
+            </div>
+
+            {/* Academic Year */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Año Académico *
+              </label>
+              <input
+                type="number"
+                value={formData.academicYear}
+                onChange={(e) => handleInputChange('academicYear', parseInt(e.target.value))}
+                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
+                  errors.academicYear ? 'border-red-500' : 'border-gray-300'
+                }`}
+                min="2020"
+                max="2030"
+                disabled={loading}
+              />
+              {errors.academicYear && <p className="text-red-500 text-xs mt-1">{errors.academicYear}</p>}
             </div>
           </div>
 
@@ -323,43 +427,76 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
             </div>
           </div>
 
-          {/* Status */}
+          {/* Reported By */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Estado del Incidente *
+              Reportado por *
             </label>
-            <select
-              value={formData.status}
-              onChange={(e) => handleInputChange('status', e.target.value as IncidentStatus)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+            <UserSelector
+              value={formData.reportedBy}
+              onChange={(userId: string, user?: UserType) => {
+                handleInputChange('reportedBy', userId);
+                // Opcional: guardar información adicional del usuario
+                console.log('Usuario seleccionado:', user);
+              }}
+              error={errors.reportedBy}
               disabled={loading}
-            >
-              <option value="PENDING">Pendiente</option>
-              <option value="IN_PROGRESS">En Proceso</option>
-              <option value="RESOLVED">Resuelto</option>
-              <option value="DISMISSED">Desestimado</option>
-            </select>
+              placeholder="Seleccionar usuario que reporta"
+              allowedRoles={['PROFESOR', 'AUXILIAR', 'DIRECTOR']}
+              className="w-full"
+            />
+            {incident && (
+              <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <div className="text-sm text-blue-800">
+                  <strong>Usuario original:</strong> {incident.reportedByName || incident.reportedBy}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Resolved By (shown only when status is RESOLVED) */}
-          {formData.status === 'RESOLVED' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Resuelto por *
-              </label>
-              <input
-                type="text"
-                value={formData.resolvedBy}
-                onChange={(e) => handleInputChange('resolvedBy', e.target.value)}
-                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.resolvedBy ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="ID del usuario que resolvió el incidente"
-                disabled={loading}
-              />
-              {errors.resolvedBy && <p className="text-red-500 text-xs mt-1">{errors.resolvedBy}</p>}
+          {/* Status and Additional Fields */}
+          <div className="border-t border-gray-200 pt-6">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Seguimiento del Incidente</h3>
+            
+            {/* Status */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Estado del Incidente
+                </label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => handleInputChange('status', e.target.value as IncidentStatus)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  disabled={loading}
+                >
+                  <option value="PENDING">Pendiente</option>
+                  <option value="IN_PROGRESS">En Proceso</option>
+                  <option value="RESOLVED">Resuelto</option>
+                  <option value="DISMISSED">Desestimado</option>
+                </select>
+              </div>
+
+              {/* Resolved By (only if status is RESOLVED) */}
+              {formData.status === 'RESOLVED' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Resuelto por *
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.resolvedBy}
+                    onChange={(e) => handleInputChange('resolvedBy', e.target.value)}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
+                      errors.resolvedBy ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    placeholder="Nombre de quien resolvió el incidente"
+                    disabled={loading}
+                  />
+                  {errors.resolvedBy && <p className="text-red-500 text-xs mt-1">{errors.resolvedBy}</p>}
+                </div>
+              )}
             </div>
-          )}
 
           {/* Location */}
           <div>
@@ -434,18 +571,17 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
             <div className="space-y-2">
               {formData.otherStudentsInvolved.map((studentId, index) => (
                 <div key={index} className="flex gap-2">
-                  <input
-                    type="text"
+                  <StudentSelector
                     value={studentId}
-                    onChange={(e) => updateStudentInvolved(index, e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    placeholder="ID del estudiante"
+                    onChange={(id) => updateStudentInvolved(index, id)}
                     disabled={loading}
+                    placeholder="Seleccionar estudiante involucrado"
+                    className="flex-1"
                   />
                   <button
                     type="button"
                     onClick={() => removeStudentInvolved(index)}
-                    className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
+                    className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 flex-shrink-0"
                     disabled={loading}
                   >
                     <X className="h-4 w-4" />
@@ -455,9 +591,10 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
               <button
                 type="button"
                 onClick={addStudentInvolved}
-                className="text-orange-600 hover:text-orange-800 text-sm"
+                className="text-orange-600 hover:text-orange-800 text-sm flex items-center gap-1"
                 disabled={loading}
               >
+                <User className="h-4 w-4" />
                 + Agregar estudiante
               </button>
             </div>
@@ -485,26 +622,25 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
             </div>
           </div>
 
-          {/* Follow-up Options */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Parents Notified */}
-            <div>
-              <div className="flex items-center">
+            {/* Parent Notification */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div className="flex items-center space-x-3">
                 <input
-                  id="parentsNotified"
                   type="checkbox"
+                  id="parentsNotified"
                   checked={formData.parentsNotified}
                   onChange={(e) => handleInputChange('parentsNotified', e.target.checked)}
                   className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
                   disabled={loading}
                 />
-                <label htmlFor="parentsNotified" className="ml-2 block text-sm text-gray-900">
+                <label htmlFor="parentsNotified" className="text-sm font-medium text-gray-700">
                   Padres notificados
                 </label>
               </div>
-              
+
+              {/* Notification Date */}
               {formData.parentsNotified && (
-                <div className="mt-2">
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Fecha de notificación
                   </label>
@@ -519,21 +655,19 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
               )}
             </div>
 
-            {/* Follow Up Required */}
-            <div>
-              <div className="flex items-center">
-                <input
-                  id="followUpRequired"
-                  type="checkbox"
-                  checked={formData.followUpRequired}
-                  onChange={(e) => handleInputChange('followUpRequired', e.target.checked)}
-                  className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
-                  disabled={loading}
-                />
-                <label htmlFor="followUpRequired" className="ml-2 block text-sm text-gray-900">
-                  Requiere seguimiento
-                </label>
-              </div>
+            {/* Follow up required */}
+            <div className="flex items-center space-x-3">
+              <input
+                type="checkbox"
+                id="followUpRequired"
+                checked={formData.followUpRequired}
+                onChange={(e) => handleInputChange('followUpRequired', e.target.checked)}
+                className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
+                disabled={loading}
+              />
+              <label htmlFor="followUpRequired" className="text-sm font-medium text-gray-700">
+                Requiere seguimiento
+              </label>
             </div>
           </div>
 
@@ -555,12 +689,12 @@ const EditIncidentModal: React.FC<EditIncidentModalProps> = ({
               {loading ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  Guardando...
+                  Actualizando...
                 </>
               ) : (
                 <>
                   <Save className="h-4 w-4" />
-                  Guardar Cambios
+                  Actualizar Incidente
                 </>
               )}
             </button>

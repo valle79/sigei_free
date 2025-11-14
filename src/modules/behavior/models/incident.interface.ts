@@ -61,11 +61,9 @@ export interface IncidentSimpleResponse {
   resolvedAt?: string;
 }
 
-// Interface para crear un incidente
+// Interface para crear un incidente (simplificada - classroom e institution se obtienen automáticamente del estudiante)
 export interface IncidentCreateRequest {
   studentId: string;
-  classroomId: string;
-  institutionId: string;
   incidentDate: string; // LocalDate as string (YYYY-MM-DD)
   incidentTime: string; // LocalTime as string (HH:mm:ss)
   academicYear: number;
@@ -81,8 +79,10 @@ export interface IncidentCreateRequest {
 
 // Interface para actualizar un incidente
 export interface IncidentUpdateRequest {
+  studentId?: string;
   incidentDate?: string;
   incidentTime?: string;
+  academicYear?: number;
   incidentType?: IncidentType;
   severityLevel?: SeverityLevel;
   description?: string;
@@ -95,13 +95,12 @@ export interface IncidentUpdateRequest {
   followUpRequired?: boolean;
   status?: IncidentStatus;
   resolvedBy?: string;
+  reportedBy?: string;
 }
 
-// Interface para formularios
+// Interface para formularios (simplificada - classroom e institution se obtienen automáticamente del estudiante)
 export interface IncidentFormData {
   studentId: string;
-  classroomId: string;
-  institutionId: string;
   incidentDate: string;
   incidentTime: string;
   academicYear: number;

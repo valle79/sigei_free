@@ -72,9 +72,25 @@ export class IncidentService {
         throw new Error(errorMessage);
       }
 
-      const data = await response.json();
-      console.log('✅ Datos recibidos:', data);
-      return data;
+      // Obtener el texto de la respuesta primero
+      const responseText = await response.text();
+        
+      // Si la respuesta está vacía, manejar apropiadamente
+      if (!responseText || responseText.trim() === '') {
+        console.warn('⚠️ Respuesta vacía del servidor');
+        throw new Error('El servidor devolvió una respuesta vacía');
+      }
+      
+      // Intentar parsear como JSON
+      try {
+        const data = JSON.parse(responseText);
+        console.log('✅ Datos parseados exitosamente:', data);
+        return data;
+      } catch (jsonError) {
+        console.error('❌ Error al parsear JSON:', jsonError);
+        console.error('📄 Texto de respuesta que causó el error:', responseText);
+        throw new Error(`Error al parsear la respuesta JSON: ${jsonError}`);
+      }
     } catch (error) {
       console.error('💥 Error en makeRequest:', error);
       throw error;
@@ -84,27 +100,69 @@ export class IncidentService {
   // Crear un nuevo incidente
   async createIncident(request: IncidentCreateRequest): Promise<IncidentResponse> {
     try {
-      return await this.makeRequest<IncidentResponse>(API_BASE_URL, {
+      console.log('📤 Enviando request de creación de incidente:', request);
+      console.log('🔍 Verificando campos obligatorios...');
+      
+      // Validar campos requeridos antes de enviar
+      if (!request.studentId) {
+        throw new Error('El ID del estudiante es requerido');
+      }
+      if (!request.reportedBy) {
+        throw new Error('El usuario que reporta es requerido');
+      }
+      if (!request.description) {
+        throw new Error('La descripción del incidente es requerida');
+      }
+
+      console.log('✅ Validación de campos completada');
+      console.log('🚀 Enviando petición al servidor...');
+      console.log('📦 Datos del request:', JSON.stringify(request, null, 2));
+
+      const response = await this.makeRequest<IncidentResponse>(API_BASE_URL, {
         method: 'POST',
         body: JSON.stringify(request),
       });
+
+      console.log('✅ Incidente creado exitosamente:', response);
+      return response;
     } catch (error: any) {
-      console.error('Error creating incident:', error);
-      throw new Error(
-        error.message || 'Error al crear el incidente'
-      );
+      console.error('❌ Error creating incident:', error);
+      
+      // Mejorar el mensaje de error basado en el tipo
+      let errorMessage = 'Error al crear el incidente';
+      if (error.message) {
+        if (error.message.includes('Cannot invoke') || error.message.includes('NullPointerException')) {
+          errorMessage = 'Error interno del servidor. Algunos datos requeridos no están disponibles. Intente nuevamente.';
+        } else if (error.message.includes('404')) {
+          errorMessage = 'Servicio no encontrado. Verifique que el microservicio esté ejecutándose.';
+        } else if (error.message.includes('500')) {
+          errorMessage = 'Error interno del servidor. Verifique que los datos del estudiante y usuario sean válidos.';
+        } else if (error.message.includes('Connection refused') || error.message.includes('fetch')) {
+          errorMessage = 'No se puede conectar al servidor. Verifique que el microservicio esté ejecutándose.';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      throw new Error(errorMessage);
     }
   }
 
   // Actualizar un incidente existente
   async updateIncident(id: string, request: IncidentUpdateRequest): Promise<IncidentResponse> {
     try {
-      return await this.makeRequest<IncidentResponse>(`${API_BASE_URL}/${id}`, {
+      console.log('📤 Enviando request de actualización de incidente:', request);
+      console.log('🔍 ID del incidente a actualizar:', id);
+      
+      const response = await this.makeRequest<IncidentResponse>(`${API_BASE_URL}/${id}`, {
         method: 'PUT',
         body: JSON.stringify(request),
       });
+      
+      console.log('✅ Incidente actualizado exitosamente:', response);
+      return response;
     } catch (error: any) {
-      console.error('Error updating incident:', error);
+      console.error('❌ Error updating incident:', error);
       throw new Error(
         error.message || 'Error al actualizar el incidente'
       );
@@ -177,12 +235,10 @@ export class IncidentService {
     };
   }
 
-  // Preparar datos para envío a la API
+  // Preparar datos para envío a la API (simplificado - classroom e institution se obtienen automáticamente)
   prepareIncidentForSubmission(formData: any): IncidentCreateRequest {
     return {
       studentId: formData.studentId,
-      classroomId: formData.classroomId,
-      institutionId: formData.institutionId,
       incidentDate: formData.incidentDate,
       incidentTime: formData.incidentTime,
       academicYear: parseInt(formData.academicYear),

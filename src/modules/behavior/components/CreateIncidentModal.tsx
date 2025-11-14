@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Calendar, Clock, User, MapPin, AlertTriangle, FileText } from 'lucide-react';
+import StudentSelector from './StudentSelector';
+import UserSelector from './UserSelector';
 import type { 
   CreateIncidentModalProps, 
   IncidentCreateRequest,
@@ -7,6 +9,8 @@ import type {
   SeverityLevel,
   IncidentFormData
 } from '../models/incident.interface';
+import type { Student } from '../../student/models/student.model';
+import type { User as UserType } from '../../users/models/users.model';
 
 const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
   isOpen,
@@ -16,8 +20,6 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
 }) => {
   const [formData, setFormData] = useState<IncidentFormData>({
     studentId: '',
-    classroomId: '',
-    institutionId: '',
     incidentDate: new Date().toISOString().split('T')[0],
     incidentTime: new Date().toTimeString().split(' ')[0].substring(0, 5),
     academicYear: new Date().getFullYear(),
@@ -32,14 +34,13 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       // Reset form when modal opens
       setFormData({
         studentId: '',
-        classroomId: '',
-        institutionId: '',
         incidentDate: new Date().toISOString().split('T')[0],
         incidentTime: new Date().toTimeString().split(' ')[0].substring(0, 5),
         academicYear: new Date().getFullYear(),
@@ -53,22 +54,25 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
         reportedBy: ''
       });
       setErrors({});
+      setSelectedStudent(null);
     }
   }, [isOpen]);
+
+  const handleStudentChange = (studentId: string, student?: Student) => {
+    setFormData(prev => ({ ...prev, studentId }));
+    setSelectedStudent(student || null);
+    
+    // Limpiar error del estudiante si existía
+    if (errors.studentId) {
+      setErrors(prev => ({ ...prev, studentId: '' }));
+    }
+  };
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
     if (!formData.studentId.trim()) {
-      newErrors.studentId = 'El ID del estudiante es requerido';
-    }
-
-    if (!formData.classroomId.trim()) {
-      newErrors.classroomId = 'El ID del aula es requerido';
-    }
-
-    if (!formData.institutionId.trim()) {
-      newErrors.institutionId = 'El ID de la institución es requerido';
+      newErrors.studentId = 'Debe seleccionar un estudiante';
     }
 
     if (!formData.incidentDate) {
@@ -123,8 +127,6 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
     try {
       const submitData: IncidentCreateRequest = {
         studentId: formData.studentId.trim(),
-        classroomId: formData.classroomId.trim(),
-        institutionId: formData.institutionId.trim(),
         incidentDate: formData.incidentDate,
         incidentTime: formData.incidentTime + ':00', // Add seconds
         academicYear: formData.academicYear,
@@ -139,6 +141,9 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
         immediateAction: formData.immediateAction.trim() || undefined,
         reportedBy: formData.reportedBy.trim()
       };
+
+      console.log('🔍 Datos a enviar al backend:', submitData);
+      console.log('📝 FormData original:', formData);
 
       await onSubmit(submitData);
     } catch (error) {
@@ -196,62 +201,41 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* Basic Info Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Student ID */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                <User className="h-4 w-4 inline mr-1" />
-                ID del Estudiante *
-              </label>
-              <input
-                type="text"
-                value={formData.studentId}
-                onChange={(e) => handleInputChange('studentId', e.target.value)}
-                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.studentId ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Ingrese el ID del estudiante"
-                disabled={loading}
-              />
-              {errors.studentId && <p className="text-red-500 text-xs mt-1">{errors.studentId}</p>}
-            </div>
-
-            {/* Classroom ID */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                ID del Aula *
-              </label>
-              <input
-                type="text"
-                value={formData.classroomId}
-                onChange={(e) => handleInputChange('classroomId', e.target.value)}
-                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.classroomId ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Ingrese el ID del aula"
-                disabled={loading}
-              />
-              {errors.classroomId && <p className="text-red-500 text-xs mt-1">{errors.classroomId}</p>}
-            </div>
-
-            {/* Institution ID */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                ID de la Institución *
-              </label>
-              <input
-                type="text"
-                value={formData.institutionId}
-                onChange={(e) => handleInputChange('institutionId', e.target.value)}
-                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.institutionId ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Ingrese el ID de la institución"
-                disabled={loading}
-              />
-              {errors.institutionId && <p className="text-red-500 text-xs mt-1">{errors.institutionId}</p>}
-            </div>
+          {/* Selector de Estudiante */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">
+              <User className="h-4 w-4 inline mr-1" />
+              Estudiante *
+            </label>
+            <StudentSelector
+              value={formData.studentId}
+              onChange={handleStudentChange}
+              error={errors.studentId}
+              disabled={loading}
+              placeholder="Seleccionar estudiante"
+              className="w-full"
+            />
+            <p className="text-xs text-gray-500">
+              ℹ️ El aula e institución se obtendrán automáticamente del estudiante seleccionado
+            </p>
+            {selectedStudent && (
+              <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                <div className="flex items-center text-sm text-green-800">
+                  <User className="h-4 w-4 mr-2" />
+                  <div>
+                    <span className="font-medium">{selectedStudent.personalInfo?.names} {selectedStudent.personalInfo?.lastNames}</span>
+                    <span className="text-green-600 ml-2">({selectedStudent.personalInfo?.documentNumber})</span>
+                  </div>
+                </div>
+                {(selectedStudent.classroomId || selectedStudent.institutionId) && (
+                  <div className="mt-1 text-xs text-green-600">
+                    {selectedStudent.classroomId && `Aula: ${selectedStudent.classroomId}`}
+                    {selectedStudent.classroomId && selectedStudent.institutionId && ' • '}
+                    {selectedStudent.institutionId && `Institución: ${selectedStudent.institutionId}`}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Date/Time and Academic Year */}
@@ -425,18 +409,17 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
             <div className="space-y-2">
               {formData.otherStudentsInvolved.map((studentId, index) => (
                 <div key={index} className="flex gap-2">
-                  <input
-                    type="text"
+                  <StudentSelector
                     value={studentId}
-                    onChange={(e) => updateStudentInvolved(index, e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    placeholder="ID del estudiante"
+                    onChange={(id) => updateStudentInvolved(index, id)}
                     disabled={loading}
+                    placeholder="Seleccionar estudiante involucrado"
+                    className="flex-1"
                   />
                   <button
                     type="button"
                     onClick={() => removeStudentInvolved(index)}
-                    className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
+                    className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 flex-shrink-0"
                     disabled={loading}
                   >
                     <X className="h-4 w-4" />
@@ -446,9 +429,10 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               <button
                 type="button"
                 onClick={addStudentInvolved}
-                className="text-orange-600 hover:text-orange-800 text-sm"
+                className="text-orange-600 hover:text-orange-800 text-sm flex items-center gap-1"
                 disabled={loading}
               >
+                <User className="h-4 w-4" />
                 + Agregar estudiante
               </button>
             </div>
@@ -481,17 +465,19 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Reportado por *
             </label>
-            <input
-              type="text"
+            <UserSelector
               value={formData.reportedBy}
-              onChange={(e) => handleInputChange('reportedBy', e.target.value)}
-              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                errors.reportedBy ? 'border-red-500' : 'border-gray-300'
-              }`}
-              placeholder="ID del usuario que reporta el incidente"
+              onChange={(userId: string, user?: UserType) => {
+                handleInputChange('reportedBy', userId);
+                // Opcional: guardar información adicional del usuario
+                console.log('Usuario seleccionado:', user);
+              }}
+              error={errors.reportedBy}
               disabled={loading}
+              placeholder="Seleccionar usuario que reporta"
+              allowedRoles={['PROFESOR', 'AUXILIAR', 'DIRECTOR']}
+              className="w-full"
             />
-            {errors.reportedBy && <p className="text-red-500 text-xs mt-1">{errors.reportedBy}</p>}
           </div>
 
           {/* Actions */}
