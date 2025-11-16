@@ -21,39 +21,43 @@ export function EventsTable({
   loading = false,
 }: EventsTableProps) {
   if (loading) {
-    return <div className="text-center py-8">Cargando eventos...</div>;
+    return <div className="text-center py-8 text-gray-600 font-medium">Cargando eventos...</div>;
   }
 
   if (events.length === 0) {
-    return <div className="text-center py-8 text-gray-500">No hay eventos</div>;
+    return <div className="text-center py-8 text-gray-400">No hay eventos</div>;
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse border border-gray-300">
-        <thead className="bg-gray-100">
+    <div className="overflow-x-auto rounded-2xl border border-teal-100">
+      <table className="w-full">
+        <thead className="bg-gradient-to-r from-teal-600 to-teal-500 border-b border-teal-600">
           <tr>
-            <th className="border border-gray-300 px-4 py-2 text-left">Título</th>
-            <th className="border border-gray-300 px-4 py-2 text-left">Descripción</th>
-            <th className="border border-gray-300 px-4 py-2 text-left">Inicio</th>
-            <th className="border border-gray-300 px-4 py-2 text-left">Fin</th>
-            <th className="border border-gray-300 px-4 py-2 text-left">Tipo</th>
-            <th className="border border-gray-300 px-4 py-2 text-center">Acciones</th>
+            <th className="px-6 py-4 text-left text-sm font-bold text-white tracking-wide">Título</th>
+            <th className="px-6 py-4 text-left text-sm font-bold text-white tracking-wide">Descripción</th>
+            <th className="px-6 py-4 text-left text-sm font-bold text-white tracking-wide">Inicio</th>
+            <th className="px-6 py-4 text-left text-sm font-bold text-white tracking-wide">Fin</th>
+            <th className="px-6 py-4 text-left text-sm font-bold text-white tracking-wide">Tipo</th>
+            <th className="px-6 py-4 text-center text-sm font-bold text-white tracking-wide">Acciones</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-teal-50 bg-white">
           {events.map((event) => (
-            <tr key={event.eventId} className="hover:bg-gray-50">
-              <td className="border border-gray-300 px-4 py-2">{event.title}</td>
-              <td className="border border-gray-300 px-4 py-2">{event.description || '-'}</td>
-              <td className="border border-gray-300 px-4 py-2">{event.startDate}</td>
-              <td className="border border-gray-300 px-4 py-2">{event.endDate}</td>
-              <td className="border border-gray-300 px-4 py-2">{event.eventType || '-'}</td>
-              <td className="border border-gray-300 px-4 py-2">
+            <tr key={event.eventId} className="hover:bg-teal-50/40 transition-colors duration-200">
+              <td className="px-6 py-4 text-sm font-semibold text-gray-900">{event.title}</td>
+              <td className="px-6 py-4 text-sm text-gray-600">{event.description || '-'}</td>
+              <td className="px-6 py-4 text-sm text-gray-600">{event.startDate}</td>
+              <td className="px-6 py-4 text-sm text-gray-600">{event.endDate}</td>
+              <td className="px-6 py-4 text-sm">
+                <span className="inline-block px-3 py-1 bg-teal-100 text-teal-700 rounded-full text-xs font-bold tracking-wide">
+                  {event.eventType || '-'}
+                </span>
+              </td>
+              <td className="px-6 py-4">
                 <div className="flex gap-2 justify-center">
                   <button
                     onClick={() => onView(event)}
-                    className="p-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                    className="p-2 bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition-colors shadow-md hover:shadow-lg"
                     title="Ver detalles"
                   >
                     <Eye size={16} />
@@ -61,7 +65,7 @@ export function EventsTable({
                   {!isInactive && (
                     <button
                       onClick={() => onEdit(event)}
-                      className="p-2 bg-yellow-500 text-white rounded hover:bg-yellow-600"
+                      className="p-2 bg-orange-600 text-white rounded-xl hover:bg-orange-700 transition-colors shadow-md hover:shadow-lg"
                       title="Editar"
                     >
                       <Edit2 size={16} />
@@ -71,7 +75,7 @@ export function EventsTable({
                   {isInactive && onRestore ? (
                     <button
                       onClick={() => onRestore(event.eventId)}
-                      className="p-2 bg-green-500 text-white rounded hover:bg-green-600"
+                      className="p-2 bg-cyan-600 text-white rounded-xl hover:bg-cyan-700 transition-colors shadow-md hover:shadow-lg"
                       title="Restaurar evento"
                     >
                       <RotateCcw size={16} />
@@ -79,7 +83,7 @@ export function EventsTable({
                   ) : (
                     <button
                       onClick={() => onDelete(event.eventId)}
-                      className="p-2 bg-red-500 text-white rounded hover:bg-red-600"
+                      className="p-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors shadow-md hover:shadow-lg"
                       title="Eliminar"
                     >
                       <Trash2 size={16} />
