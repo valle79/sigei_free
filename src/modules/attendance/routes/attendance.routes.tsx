@@ -3,17 +3,21 @@
  * Define todas las rutas relacionadas con asistencias
  */
 
-import { Route } from 'react-router-dom'
-import { AttendancePage } from '../pages/AttendancePage'
-import { AttendanceCreatePage } from '../pages/AttendanceCreatePage'
-import { AttendanceDetailPage } from '../pages/AttendanceDetailPage'
-import { AttendanceEditPage } from '../pages/AttendanceEditPage'
+import { Route } from "react-router-dom";
+import { AttendanceRecordsPage } from "../pages/Attendance_Records/AttendanceRecordsPage";
+import { AttendanceRecordsCreatePage } from "../pages/Attendance_Records/AttendanceRecordsCreatePage";
+import { AttendanceRecordsBulkCreatePage } from "../pages/Attendance_Records/AttendanceRecordsBulkCreatePage";
+import { AttendanceRecordsDetailPage } from "../pages/Attendance_Records/AttendanceRecordsDetailPage";
+import { AttendanceRecordsEditPage } from "../pages/Attendance_Records/AttendanceRecordsEditPage";
+import { AttendanceRecordsJustifyPage } from "../pages/Attendance_Records/AttendanceRecordsJustifyPage";
 
 export const attendanceRoutes = (
   <>
-    <Route path="asistencias" element={<AttendancePage />} />
-    <Route path="asistencias/nuevo" element={<AttendanceCreatePage />} />
-    <Route path="asistencias/:id" element={<AttendanceDetailPage />} />
-    <Route path="asistencias/:id/editar" element={<AttendanceEditPage />} />
+    <Route path="asistencias" element={<AttendanceRecordsPage />} />
+    <Route path="asistencias/nuevo" element={<AttendanceRecordsCreatePage />} />
+    <Route path="asistencias/nuevo/masivo" element={<AttendanceRecordsBulkCreatePage />} />
+    <Route path="asistencias/:id" element={<AttendanceRecordsDetailPage />} />
+    <Route path="asistencias/:id/editar" element={<AttendanceRecordsEditPage />} />
+    <Route path="asistencias/:id/justificar" element={<AttendanceRecordsJustifyPage />} />
   </>
-)
+);
