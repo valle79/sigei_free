@@ -228,10 +228,26 @@ export class IncidentService {
       incidentDate: dateString,
       incidentTime: timeString.substring(0, 5), // HH:mm
       reportedAt: reportedAtString,
-      notificationDate: incident.notificationDate ? 
-        new Date(incident.notificationDate).toLocaleString('es-ES') : null,
-      resolvedAt: incident.resolvedAt ? 
-        new Date(incident.resolvedAt).toLocaleString('es-ES') : null
+      notificationDate: incident.notificationDate ? (() => {
+        const date = new Date(incident.notificationDate);
+        const day = date.getDate();
+        const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        const month = months[date.getMonth()];
+        const year = date.getFullYear();
+        const hours = date.getHours().toString().padStart(2, '0');
+        const minutes = date.getMinutes().toString().padStart(2, '0');
+        return `${day}-${month}-${year} ${hours}:${minutes}`;
+      })() : null,
+      resolvedAt: incident.resolvedAt ? (() => {
+        const date = new Date(incident.resolvedAt);
+        const day = date.getDate();
+        const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        const month = months[date.getMonth()];
+        const year = date.getFullYear();
+        const hours = date.getHours().toString().padStart(2, '0');
+        const minutes = date.getMinutes().toString().padStart(2, '0');
+        return `${day}-${month}-${year} ${hours}:${minutes}`;
+      })() : null
     };
   }
 

@@ -7,7 +7,6 @@ import ViewIncidentModal from '../components/ViewIncidentModal';
 import { 
   showSuccessAlert, 
   showErrorAlert,
-  showConfirmDialog,
   showLoadingAlert,
   closeAlert
 } from '../../../shared/utils/sweetAlert';
@@ -21,10 +20,19 @@ import type {
 
 // Funciones utilitarias para convertir arrays de fecha/hora
 const formatIncidentDate = (dateArray: number[] | string): string => {
-  if (typeof dateArray === 'string') return new Date(dateArray).toLocaleDateString('es-ES');
+  const formatToCustomDate = (date: Date): string => {
+    const day = date.getDate();
+    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 
+                   'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+    return `${day}-${month}-${year}`;
+  };
+  
+  if (typeof dateArray === 'string') return formatToCustomDate(new Date(dateArray));
   if (Array.isArray(dateArray) && dateArray.length >= 3) {
     const [year, month, day] = dateArray;
-    return new Date(year, month - 1, day).toLocaleDateString('es-ES');
+    return formatToCustomDate(new Date(year, month - 1, day));
   }
   return 'N/A';
 };
@@ -42,7 +50,7 @@ export function BehaviorPage() {
   const [incidents, setIncidents] = useState<IncidentResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'todos' | 'pendientes' | 'resueltos' | 'en_proceso'>('todos');
+  const [filter, setFilter] = useState<'todos' | 'pendientes' | 'resueltos' | 'en_proceso'| 'cerrado'>('todos');
   const [severityFilter, setSeverityFilter] = useState<'todos' | SeverityLevel>('todos');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIncident, setSelectedIncident] = useState<IncidentResponse | null>(null);
@@ -60,13 +68,16 @@ export function BehaviorPage() {
       // Filtrar los datos según el filtro seleccionado
       switch (filter) {
         case 'pendientes':
-          data = data.filter(incident => incident.status === 'PENDING' || incident.status === 'OPEN');
+          data = data.filter(incident => incident.status === 'OPEN');
           break;
         case 'en_proceso':
-          data = data.filter(incident => incident.status === 'IN_PROGRESS');
+          // IN_PROGRESS removido - filtro ya no disponible
           break;
         case 'resueltos':
           data = data.filter(incident => incident.status === 'RESOLVED');
+          break;
+        case 'cerrado':
+          data = data.filter(incident => incident.status === 'CLOSED');
           break;
         default:
           // Mantener todos los datos
@@ -139,18 +150,7 @@ export function BehaviorPage() {
     setShowViewModal(true);
   };
 
-  const handleEditIncident = async (incident: IncidentResponse) => {
-    if (incident.severityLevel === 'GRAVE') {
-      const result = await showConfirmDialog(
-        '¿Editar incidente grave?',
-        'Este es un incidente de severidad GRAVE. ¿Está seguro de que desea editarlo?'
-      );
-      
-      if (!result.isConfirmed) {
-        return;
-      }
-    }
-    
+  const handleEditIncident = (incident: IncidentResponse) => {
     setSelectedIncidentForEdit(incident);
     setShowEditModal(true);
   };
@@ -172,8 +172,7 @@ export function BehaviorPage() {
     switch (status) {
       case 'OPEN':
         return 'bg-yellow-100 text-yellow-800';
-      case 'IN_PROGRESS':
-        return 'bg-blue-100 text-blue-800';
+
       case 'RESOLVED':
         return 'bg-green-100 text-green-800';
       case 'CLOSED':
@@ -187,8 +186,7 @@ export function BehaviorPage() {
     switch (status) {
       case 'OPEN':
         return 'Abierto';
-      case 'IN_PROGRESS':
-        return 'En Proceso';
+
       case 'RESOLVED':
         return 'Resuelto';
       case 'CLOSED':
@@ -275,6 +273,7 @@ export function BehaviorPage() {
               <option value="pendientes">Pendientes</option>
               <option value="en_proceso">En Proceso</option>
               <option value="resueltos">Resueltos</option>
+              <option value="cerrado">Cerrado</option>
             </select>
           </div>
 
@@ -403,13 +402,23 @@ export function BehaviorPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          <button
-                            onClick={() => handleEditIncident(incident)}
-                            className="text-orange-600 hover:text-orange-800 p-1 rounded"
-                            title="Editar"
-                          >
-                            <Edit3 className="h-4 w-4" />
-                          </button>
+                          {incident.status !== 'CLOSED' ? (
+                            <button
+                              onClick={() => handleEditIncident(incident)}
+                              className="text-orange-600 hover:text-orange-800 p-1 rounded"
+                              title="Editar"
+                            >
+                              <Edit3 className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <button
+                              disabled
+                              className="text-gray-400 p-1 rounded cursor-not-allowed"
+                              title="No se puede editar - Incidente cerrado"
+                            >
+                              <Edit3 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

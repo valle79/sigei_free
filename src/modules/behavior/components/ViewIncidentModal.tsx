@@ -3,13 +3,22 @@ import type { ViewIncidentModalProps, IncidentStatus, SeverityLevel } from '../m
 
 // Utility functions for date/time array conversion
 const formatIncidentDate = (date: string | number[]): string => {
+  const formatToCustomDate = (dateObj: Date): string => {
+    const day = dateObj.getDate();
+    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 
+                   'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const month = months[dateObj.getMonth()];
+    const year = dateObj.getFullYear();
+    return `${day}-${month}-${year}`;
+  };
+  
   if (Array.isArray(date)) {
     // Convert [year, month, day] to readable date format
     const [year, month, day] = date;
     const dateObj = new Date(year, month - 1, day); // month is 0-indexed in JS Date
-    return dateObj.toLocaleDateString('es-ES');
+    return formatToCustomDate(dateObj);
   }
-  return new Date(date).toLocaleDateString('es-ES');
+  return formatToCustomDate(new Date(date));
 };
 
 const formatIncidentTime = (time: string | number[]): string => {
@@ -22,13 +31,24 @@ const formatIncidentTime = (time: string | number[]): string => {
 };
 
 const formatReportedAt = (reportedAt: string | number[]): string => {
+  const formatToCustomDateTime = (date: Date): string => {
+    const day = date.getDate();
+    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 
+                   'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+    const hours = date.getHours().toString().padStart(2, '0');
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    return `${day}-${month}-${year} ${hours}:${minutes}`;
+  };
+  
   if (Array.isArray(reportedAt)) {
     // Convert [year, month, day, hour, minute, second, nanoseconds] to Date
     const [year, month, day, hour, minute, second] = reportedAt;
     const date = new Date(year, month - 1, day, hour, minute, second); // month is 0-indexed in JS Date
-    return date.toLocaleString('es-ES');
+    return formatToCustomDateTime(date);
   }
-  return new Date(reportedAt).toLocaleString('es-ES');
+  return formatToCustomDateTime(new Date(reportedAt));
 };
 
 const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
@@ -55,8 +75,7 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
     switch (status) {
       case 'OPEN':
         return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'IN_PROGRESS':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
+
       case 'RESOLVED':
         return 'bg-green-100 text-green-800 border-green-200';
       case 'CLOSED':
@@ -70,8 +89,7 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
     switch (status) {
       case 'OPEN':
         return 'Abierto';
-      case 'IN_PROGRESS':
-        return 'En Proceso';
+
       case 'RESOLVED':
         return 'Resuelto';
       case 'CLOSED':
@@ -115,8 +133,7 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
     switch (status) {
       case 'OPEN':
         return <Clock className="h-4 w-4" />;
-      case 'IN_PROGRESS':
-        return <Info className="h-4 w-4" />;
+
       case 'RESOLVED':
         return <CheckCircle className="h-4 w-4" />;
       case 'CLOSED':
@@ -263,48 +280,44 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
                 <div>
                   <p className="text-sm"><span className="font-medium">Resuelto por:</span> {incident.resolvedByName || incident.resolvedBy}</p>
                   {incident.resolvedAt && (
-                    <p className="text-sm"><span className="font-medium">Fecha de resolución:</span> {new Date(incident.resolvedAt).toLocaleString('es-ES')}</p>
+                    <p className="text-sm"><span className="font-medium">Fecha de resolución:</span> {(() => {
+                      const formatToCustomDateTime = (date: Date): string => {
+                        const day = date.getDate();
+                        const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+                        const month = months[date.getMonth()];
+                        const year = date.getFullYear();
+                        const hours = date.getHours().toString().padStart(2, '0');
+                        const minutes = date.getMinutes().toString().padStart(2, '0');
+                        return `${day}-${month}-${year} ${hours}:${minutes}`;
+                      };
+                      
+                      if (Array.isArray(incident.resolvedAt)) {
+                        const [year, month, day, hour, minute, second] = incident.resolvedAt;
+                        const date = new Date(year, month - 1, day, hour, minute, second);
+                        return formatToCustomDateTime(date);
+                      } else {
+                        const date = new Date(incident.resolvedAt);
+                        return formatToCustomDateTime(date);
+                      }
+                    })()}</p>
                   )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* Notification and Follow-up Status */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Parents Notification */}
-            <div className="bg-gray-50 rounded-lg p-4">
-              <h3 className="font-medium text-gray-900 mb-2">Notificación a Padres</h3>
-              <div className="flex items-center gap-2">
-                {incident.parentsNotified ? (
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                ) : (
-                  <XCircle className="h-4 w-4 text-red-600" />
-                )}
-                <span className="text-sm">
-                  {incident.parentsNotified ? 'Notificados' : 'No notificados'}
-                </span>
-              </div>
-              {incident.parentsNotified && incident.notificationDate && (
-                <p className="text-xs text-gray-500 mt-1">
-                  Fecha: {new Date(incident.notificationDate).toLocaleString('es-ES')}
-                </p>
+          {/* Follow-up Status */}
+          <div className="bg-gray-50 rounded-lg p-4">
+            <h3 className="font-medium text-gray-900 mb-2">Seguimiento</h3>
+            <div className="flex items-center gap-2">
+              {incident.followUpRequired ? (
+                <AlertTriangle className="h-4 w-4 text-orange-600" />
+              ) : (
+                <CheckCircle className="h-4 w-4 text-green-600" />
               )}
-            </div>
-
-            {/* Follow-up Required */}
-            <div className="bg-gray-50 rounded-lg p-4">
-              <h3 className="font-medium text-gray-900 mb-2">Seguimiento</h3>
-              <div className="flex items-center gap-2">
-                {incident.followUpRequired ? (
-                  <AlertTriangle className="h-4 w-4 text-orange-600" />
-                ) : (
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                )}
-                <span className="text-sm">
-                  {incident.followUpRequired ? 'Requiere seguimiento' : 'No requiere seguimiento'}
-                </span>
-              </div>
+              <span className="text-sm">
+                {incident.followUpRequired ? 'Requiere seguimiento' : 'No requiere seguimiento'}
+              </span>
             </div>
           </div>
         </div>
