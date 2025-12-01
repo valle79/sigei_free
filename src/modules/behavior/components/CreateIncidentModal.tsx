@@ -73,46 +73,74 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
+    const alphanumericRegex = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s.,;:()\-]+$/;
 
     if (!formData.studentId.trim()) {
       newErrors.studentId = 'Debe seleccionar un estudiante';
     }
 
+    // Validar fecha del incidente no sea posterior a la fecha actual
     if (!formData.incidentDate) {
       newErrors.incidentDate = 'La fecha del incidente es requerida';
+    } else {
+      const incidentDate = new Date(formData.incidentDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (incidentDate > today) {
+        newErrors.incidentDate = 'La fecha del incidente no puede ser posterior a la fecha actual';
+      }
     }
 
     if (!formData.incidentTime) {
       newErrors.incidentTime = 'La hora del incidente es requerida';
     }
 
+    // Validar descripción mínimo 5 caracteres
     if (!formData.description.trim()) {
       newErrors.description = 'La descripción es requerida';
-    } else if (formData.description.length < 10) {
-      newErrors.description = 'La descripción debe tener al menos 10 caracteres';
+    } else if (formData.description.trim().length < 5) {
+      newErrors.description = 'La descripción debe tener al menos 5 caracteres';
     } else if (formData.description.length > 1000) {
       newErrors.description = 'La descripción no puede exceder 1000 caracteres';
     }
 
+    // Validar ubicación mínimo 5 caracteres
     if (!formData.location.trim()) {
       newErrors.location = 'La ubicación es requerida';
+    } else if (formData.location.trim().length < 5) {
+      newErrors.location = 'La ubicación debe tener al menos 5 caracteres';
     } else if (formData.location.length > 200) {
       newErrors.location = 'La ubicación no puede exceder 200 caracteres';
     }
 
+    // Validar reportado por es requerido
     if (!formData.reportedBy.trim()) {
       newErrors.reportedBy = 'El usuario que reporta es requerido';
     }
 
-    if (formData.academicYear < 2020 || formData.academicYear > 2030) {
-      newErrors.academicYear = 'El año académico debe estar entre 2020 y 2030';
+    if (formData.academicYear < 2020 || formData.academicYear > new Date().getFullYear()) {
+      newErrors.academicYear = `El año académico debe estar entre 2020 y ${new Date().getFullYear()}`;
     }
 
-    if (formData.witnesses && formData.witnesses.length > 500) {
-      newErrors.witnesses = 'Los testigos no pueden exceder 500 caracteres';
+    // Validar testigos mínimo 5 caracteres y solo letras y números
+    if (formData.witnesses && formData.witnesses.trim()) {
+      if (formData.witnesses.trim().length < 5) {
+        newErrors.witnesses = 'Los testigos deben tener al menos 5 caracteres';
+      } else if (!alphanumericRegex.test(formData.witnesses)) {
+        newErrors.witnesses = 'Los testigos solo pueden contener letras, números y signos de puntuación básicos';
+      } else if (formData.witnesses.length > 500) {
+        newErrors.witnesses = 'Los testigos no pueden exceder 500 caracteres';
+      }
     }
 
-    if (formData.immediateAction && formData.immediateAction.length > 500) {
+    // Validar acción inmediata mínimo 5 caracteres y solo letras y números (OBLIGATORIO)
+    if (!formData.immediateAction || !formData.immediateAction.trim()) {
+      newErrors.immediateAction = 'La acción inmediata es requerida';
+    } else if (formData.immediateAction.trim().length < 5) {
+      newErrors.immediateAction = 'La acción inmediata debe tener al menos 5 caracteres';
+    } else if (!alphanumericRegex.test(formData.immediateAction)) {
+      newErrors.immediateAction = 'La acción inmediata solo puede contener letras, números y signos de puntuación básicos';
+    } else if (formData.immediateAction.length > 500) {
       newErrors.immediateAction = 'La acción inmediata no puede exceder 500 caracteres';
     }
 
@@ -172,6 +200,49 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
     }
   };
 
+  // Funciones de validación en tiempo real
+  const getFieldValidationState = (field: string): 'valid' | 'invalid' | 'neutral' => {
+    const alphanumericRegex = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s.,;:()\-]+$/;
+    
+    switch(field) {
+      case 'incidentDate':
+        if (!formData.incidentDate) return 'neutral';
+        const incidentDate = new Date(formData.incidentDate);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return incidentDate <= today ? 'valid' : 'invalid';
+      
+      case 'location':
+        if (!formData.location) return 'neutral';
+        return formData.location.trim().length >= 5 ? 'valid' : 'invalid';
+      
+      case 'description':
+        if (!formData.description) return 'neutral';
+        return formData.description.trim().length >= 5 ? 'valid' : 'invalid';
+      
+      case 'witnesses':
+        if (!formData.witnesses || !formData.witnesses.trim()) return 'neutral';
+        const witnessesValid = formData.witnesses.trim().length >= 5 && alphanumericRegex.test(formData.witnesses);
+        return witnessesValid ? 'valid' : 'invalid';
+      
+      case 'immediateAction':
+        if (!formData.immediateAction) return 'neutral';
+        const actionValid = formData.immediateAction.trim().length >= 5 && alphanumericRegex.test(formData.immediateAction);
+        return actionValid ? 'valid' : 'invalid';
+      
+      default:
+        return 'neutral';
+    }
+  };
+
+  const getFieldClassName = (field: string, baseClass: string = 'border-gray-300'): string => {
+    const state = getFieldValidationState(field);
+    if (errors[field]) return 'border-red-500';
+    if (state === 'valid') return 'border-green-500';
+    if (state === 'invalid') return 'border-red-500';
+    return baseClass;
+  };
+
   const addStudentInvolved = () => {
     setFormData(prev => ({
       ...prev,
@@ -229,27 +300,6 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               placeholder="Seleccionar estudiante"
               className="w-full"
             />
-            <p className="text-xs text-gray-500">
-              ℹ️ El aula e institución se obtendrán automáticamente del estudiante seleccionado
-            </p>
-            {selectedStudent && (
-              <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                <div className="flex items-center text-sm text-green-800">
-                  <User className="h-4 w-4 mr-2" />
-                  <div>
-                    <span className="font-medium">{selectedStudent.personalInfo?.names} {selectedStudent.personalInfo?.lastNames}</span>
-                    <span className="text-green-600 ml-2">({selectedStudent.personalInfo?.documentNumber})</span>
-                  </div>
-                </div>
-                {(selectedStudent.classroomId || selectedStudent.institutionId) && (
-                  <div className="mt-1 text-xs text-green-600">
-                    {selectedStudent.classroomId && `Aula: ${selectedStudent.classroomId}`}
-                    {selectedStudent.classroomId && selectedStudent.institutionId && ' • '}
-                    {selectedStudent.institutionId && `Institución: ${selectedStudent.institutionId}`}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Date/Time and Academic Year */}
@@ -265,7 +315,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
                 value={formData.incidentDate}
                 onChange={(e) => handleInputChange('incidentDate', e.target.value)}
                 className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.incidentDate ? 'border-red-500' : 'border-gray-300'
+                  getFieldClassName('incidentDate')
                 }`}
                 disabled={loading}
               />
@@ -303,7 +353,7 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
                   errors.academicYear ? 'border-red-500' : 'border-gray-300'
                 }`}
                 min="2020"
-                max="2030"
+                max={new Date().getFullYear().toString()}
                 disabled={loading}
               />
               {errors.academicYear && <p className="text-red-500 text-xs mt-1">{errors.academicYear}</p>}
@@ -361,13 +411,20 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               value={formData.location}
               onChange={(e) => handleInputChange('location', e.target.value)}
               className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                errors.location ? 'border-red-500' : 'border-gray-300'
+                getFieldClassName('location')
               }`}
-              placeholder="Ingrese la ubicación donde ocurrió el incidente"
+              placeholder="Ingrese la ubicación donde ocurrió el incidente (mínimo 5 caracteres)"
               maxLength={200}
               disabled={loading}
             />
             {errors.location && <p className="text-red-500 text-xs mt-1">{errors.location}</p>}
+            {formData.location && !errors.location && (
+              <p className={`text-xs mt-1 ${
+                getFieldValidationState('location') === 'valid' ? 'text-green-600' : 'text-red-600'
+              }`}>
+                {formData.location.trim().length}/5 caracteres mínimos
+              </p>
+            )}
           </div>
 
           {/* Description */}
@@ -380,16 +437,18 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               value={formData.description}
               onChange={(e) => handleInputChange('description', e.target.value)}
               className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                errors.description ? 'border-red-500' : 'border-gray-300'
+                getFieldClassName('description')
               }`}
               rows={4}
-              placeholder="Describa detalladamente el incidente (mínimo 10 caracteres)"
+              placeholder="Describa detalladamente el incidente (mínimo 5 caracteres)"
               maxLength={1000}
               disabled={loading}
             />
             <div className="flex justify-between items-center mt-1">
               {errors.description && <p className="text-red-500 text-xs">{errors.description}</p>}
-              <p className="text-gray-500 text-xs">{formData.description.length}/1000 caracteres</p>
+              <p className={`text-xs ml-auto ${
+                formData.description.trim().length >= 5 ? 'text-green-600' : 'text-gray-500'
+              }`}>{formData.description.length}/1000 caracteres</p>
             </div>
           </div>
 
@@ -402,16 +461,23 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               value={formData.witnesses}
               onChange={(e) => handleInputChange('witnesses', e.target.value)}
               className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                errors.witnesses ? 'border-red-500' : 'border-gray-300'
+                getFieldClassName('witnesses')
               }`}
               rows={2}
-              placeholder="Mencione los testigos del incidente (opcional)"
+              placeholder="Mencione los testigos del incidente (opcional, mínimo 5 caracteres)"
               maxLength={500}
               disabled={loading}
             />
             <div className="flex justify-between items-center mt-1">
               {errors.witnesses && <p className="text-red-500 text-xs">{errors.witnesses}</p>}
-              <p className="text-gray-500 text-xs">{formData.witnesses.length}/500 caracteres</p>
+              {formData.witnesses && !errors.witnesses && (
+                <p className={`text-xs ${
+                  getFieldValidationState('witnesses') === 'valid' ? 'text-green-600' : 'text-red-600'
+                }`}>
+                  {formData.witnesses.trim().length >= 5 ? '✓ Válido' : `${formData.witnesses.trim().length}/5 caracteres mínimos`}
+                </p>
+              )}
+              <p className="text-gray-500 text-xs ml-auto">{formData.witnesses.length}/500 caracteres</p>
             </div>
           </div>
 
@@ -421,26 +487,34 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
               Otros Estudiantes Involucrados
             </label>
             <div className="space-y-2">
-              {formData.otherStudentsInvolved.map((studentId, index) => (
-                <div key={index} className="flex gap-2">
-                  <StudentSelector
-                    value={studentId}
-                    onChange={(id) => updateStudentInvolved(index, id)}
-                    disabled={loading}
-                    placeholder="Seleccionar estudiante involucrado"
-                    className="flex-1"
-                    excludeStudentId={formData.studentId}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeStudentInvolved(index)}
-                    className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 flex-shrink-0"
-                    disabled={loading}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+              {formData.otherStudentsInvolved.map((studentId, index) => {
+                // Crear lista de IDs a excluir: estudiante principal + otros estudiantes ya seleccionados (excepto el actual)
+                const excludeIds = [
+                  formData.studentId,
+                  ...formData.otherStudentsInvolved.filter((id, i) => i !== index && id.trim() !== '')
+                ];
+                
+                return (
+                  <div key={index} className="flex gap-2">
+                    <StudentSelector
+                      value={studentId}
+                      onChange={(id) => updateStudentInvolved(index, id)}
+                      disabled={loading}
+                      placeholder="Seleccionar estudiante involucrado"
+                      className="flex-1"
+                      excludeStudentIds={excludeIds}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeStudentInvolved(index)}
+                      className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 flex-shrink-0"
+                      disabled={loading}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
               <button
                 type="button"
                 onClick={addStudentInvolved}
@@ -456,22 +530,29 @@ const CreateIncidentModal: React.FC<CreateIncidentModalProps> = ({
           {/* Immediate Action */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Acción Inmediata
+              Acción Inmediata *
             </label>
             <textarea
               value={formData.immediateAction}
               onChange={(e) => handleInputChange('immediateAction', e.target.value)}
               className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                errors.immediateAction ? 'border-red-500' : 'border-gray-300'
+                getFieldClassName('immediateAction')
               }`}
               rows={3}
-              placeholder="Describa las acciones inmediatas tomadas (opcional)"
+              placeholder="Describa las acciones inmediatas tomadas (mínimo 5 caracteres)"
               maxLength={500}
               disabled={loading}
             />
             <div className="flex justify-between items-center mt-1">
               {errors.immediateAction && <p className="text-red-500 text-xs">{errors.immediateAction}</p>}
-              <p className="text-gray-500 text-xs">{formData.immediateAction.length}/500 caracteres</p>
+              {formData.immediateAction && !errors.immediateAction && (
+                <p className={`text-xs ${
+                  getFieldValidationState('immediateAction') === 'valid' ? 'text-green-600' : 'text-red-600'
+                }`}>
+                  {formData.immediateAction.trim().length >= 5 ? '✓ Válido' : `${formData.immediateAction.trim().length}/5 caracteres mínimos`}
+                </p>
+              )}
+              <p className="text-gray-500 text-xs ml-auto">{formData.immediateAction.length}/500 caracteres</p>
             </div>
           </div>
 

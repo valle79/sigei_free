@@ -152,7 +152,6 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
             <Eye className="h-6 w-6 text-blue-600" />
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Detalles del Incidente</h2>
-              <p className="text-sm text-gray-500">ID: {incident.id}</p>
             </div>
           </div>
           <button
@@ -203,7 +202,6 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
               </div>
               <div className="space-y-1">
                 <p className="text-sm"><span className="font-medium">Nombre:</span> {incident.studentName || 'N/A'}</p>
-                <p className="text-sm"><span className="font-medium">ID:</span> {incident.studentId}</p>
               </div>
             </div>
 
@@ -248,10 +246,7 @@ const ViewIncidentModal: React.FC<ViewIncidentModalProps> = ({
                   <div className="space-y-1">
                     {incident.otherStudentsInvolved.map((studentId, index) => (
                       <div key={index} className="text-sm text-gray-700">
-                        • {incident.otherStudentsNames?.[index] || studentId}
-                        {incident.otherStudentsNames?.[index] && (
-                          <span className="text-gray-500 ml-1">({studentId})</span>
-                        )}
+                        • {incident.otherStudentsNames?.[index] || 'Estudiante involucrado'}
                       </div>
                     ))}
                   </div>

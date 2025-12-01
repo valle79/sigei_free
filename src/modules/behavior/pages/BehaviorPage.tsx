@@ -270,10 +270,9 @@ export function BehaviorPage() {
               className="pl-10 pr-8 py-2 w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent appearance-none bg-white"
             >
               <option value="todos">Todos los estados</option>
-              <option value="pendientes">Pendientes</option>
-              <option value="en_proceso">En Proceso</option>
+              <option value="pendientes">Abiertos</option>
               <option value="resueltos">Resueltos</option>
-              <option value="cerrado">Cerrado</option>
+              <option value="cerrado">Cerrados</option>
             </select>
           </div>
 
@@ -368,9 +367,6 @@ export function BehaviorPage() {
                           <div>
                             <div className="text-sm font-medium text-gray-900">
                               {incident.studentName || 'N/A'}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              ID: {incident.studentId}
                             </div>
                           </div>
                         </div>

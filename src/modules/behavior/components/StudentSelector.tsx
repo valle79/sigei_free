@@ -10,7 +10,7 @@ interface StudentSelectorProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
-  excludeStudentId?: string; // ID del estudiante a excluir de la lista
+  excludeStudentIds?: string[]; // IDs de estudiantes a excluir de la lista
 }
 
 const StudentSelector: React.FC<StudentSelectorProps> = ({
@@ -20,7 +20,7 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
   disabled = false,
   placeholder = "Seleccionar estudiante",
   className = "",
-  excludeStudentId
+  excludeStudentIds = []
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
@@ -41,9 +41,9 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
   useEffect(() => {
     let filtered = students;
     
-    // Excluir el estudiante principal si se especifica
-    if (excludeStudentId) {
-      filtered = filtered.filter(student => student.studentId !== excludeStudentId);
+    // Excluir los estudiantes especificados
+    if (excludeStudentIds && excludeStudentIds.length > 0) {
+      filtered = filtered.filter(student => !excludeStudentIds.includes(student.studentId));
     }
     
     if (searchTerm.trim()) {
@@ -63,7 +63,7 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
     }
     
     setFilteredStudents(filtered);
-  }, [searchTerm, students, excludeStudentId]);
+  }, [searchTerm, students, excludeStudentIds]);
 
   // Buscar el estudiante seleccionado cuando cambia el valor
   useEffect(() => {
@@ -150,7 +150,6 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
               </div>
               <div className="text-xs text-gray-500 truncate">
                 {selectedStudent.personalInfo?.documentNumber || 'Sin documento'}
-                {selectedStudent.classroomId && ` • Aula: ${selectedStudent.classroomId}`}
               </div>
             </div>
           ) : (
@@ -217,8 +216,6 @@ const StudentSelector: React.FC<StudentSelectorProps> = ({
                       </div>
                       <div className="text-xs text-gray-500 truncate">
                         {student.personalInfo?.documentNumber || 'Sin documento'}
-                        {student.classroomId && ` • Aula: ${student.classroomId}`}
-                        {student.institutionId && ` • Inst: ${student.institutionId}`}
                       </div>
                     </div>
                   </div>
