@@ -5,6 +5,7 @@ import type { Calendar as CalendarType } from '../models/Calendar';
 import type { EventResponse } from '../models/EventResponse';
 import { EventService } from '../service/EventService';
 import { InstitutionService } from '../service/InstitutionService';
+import { formatDate, sortEventsByDate } from '../service/eventHelpers';
 
 interface CalendarEventsModalProps {
   calendar: CalendarType | null;
@@ -67,7 +68,15 @@ export function CalendarEventsModal({
   if (!calendar) return null;
 
   // Filtramos los eventos para que solo queden los ACTIVE
-  const activeEvents = events.filter(ev => eventDetails[ev.eventId]?.status === 'ACTIVE');
+  const activeEventsFiltered = events.filter(ev => eventDetails[ev.eventId]?.status === 'ACTIVE');
+  
+  // Convertimos a EventResponse[] para ordenar
+  const activeEventsData = activeEventsFiltered
+    .map(ev => eventDetails[ev.eventId])
+    .filter(Boolean) as EventResponse[];
+  
+  // Ordenamos por fecha (más próximos primero)
+  const activeEvents = sortEventsByDate(activeEventsData);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
@@ -113,8 +122,10 @@ export function CalendarEventsModal({
             </div>
           ) : (
             <div className="space-y-5">
-              {activeEvents.map((eventCal) => {
-                const event = eventDetails[eventCal.eventId]!; // seguro que existe y es ACTIVE
+              {activeEvents.map((event) => {
+                // Buscamos el eventCalendar correspondiente para obtener el ID
+                const eventCal = events.find(ec => ec.eventId === event.eventId);
+                if (!eventCal) return null;
 
                 return (
                   <div
@@ -144,14 +155,14 @@ export function CalendarEventsModal({
                           <Clock size={20} className="text-teal-600 flex-shrink-0" />
                           <div>
                             <p className="text-xs text-gray-500 uppercase font-semibold tracking-wider mb-1">Inicia</p>
-                            <p className="text-base font-semibold text-gray-800">{event.startDate}</p>
+                            <p className="text-base font-semibold text-gray-800">{formatDate(event.startDate)}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
                           <Clock size={20} className="text-orange-600 flex-shrink-0" />
                           <div>
                             <p className="text-xs text-gray-500 uppercase font-semibold tracking-wider mb-1">Finaliza</p>
-                            <p className="text-base font-semibold text-gray-800">{event.endDate}</p>
+                            <p className="text-base font-semibold text-gray-800">{formatDate(event.endDate)}</p>
                           </div>
                         </div>
                       </div>

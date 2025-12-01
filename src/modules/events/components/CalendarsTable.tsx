@@ -1,5 +1,6 @@
 import { Eye, LinkIcon, CalendarIcon } from 'lucide-react';
 import type { Calendar } from '../models/Calendar';
+import { formatDate } from '../service/eventHelpers';
 
 interface CalendarsTableProps {
   calendars: Calendar[];
@@ -57,11 +58,11 @@ export function CalendarsTable({
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Inicio</p>
-                <p className="text-base font-semibold text-gray-900">{calendar.startDate}</p>
+                <p className="text-base font-semibold text-gray-900">{formatDate(calendar.startDate)}</p>
               </div>
               <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Fin</p>
-                <p className="text-base font-semibold text-gray-900">{calendar.endDate}</p>
+                <p className="text-base font-semibold text-gray-900">{formatDate(calendar.endDate)}</p>
               </div>
             </div>
 

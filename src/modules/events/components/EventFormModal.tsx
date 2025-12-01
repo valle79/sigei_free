@@ -41,6 +41,12 @@ export function EventFormModal({
   });
 
   const [institutions, setInstitutions] = useState<InstitutionMinimal[]>([]);
+  const [isAllDay, setIsAllDay] = useState(true);
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('17:00');
+
+  // Verificar si las fechas son iguales
+  const isSameDay = formData.startDate && formData.endDate && formData.startDate === formData.endDate;
 
   // Cargar instituciones
   useEffect(() => {
@@ -95,7 +101,19 @@ export function EventFormModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData as EventCreateRequest);
+    
+    // Si es el mismo día, agregar info de horario a la descripción
+    let finalData = { ...formData } as EventCreateRequest;
+    
+    if (isSameDay && !isAllDay) {
+      const timeInfo = `\n\n⏰ Horario: ${startTime} - ${endTime}`;
+      finalData.description = (finalData.description || '') + timeInfo;
+    } else if (isSameDay && isAllDay) {
+      const timeInfo = `\n\n⏰ Todo el día`;
+      finalData.description = (finalData.description || '') + timeInfo;
+    }
+    
+    onSubmit(finalData);
   };
 
   return (
@@ -181,6 +199,56 @@ export function EventFormModal({
               />
             </div>
           </div>
+
+          {/* Campos de hora cuando las fechas son iguales */}
+          {isSameDay && (
+            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-2xl border-2 border-blue-200 space-y-4">
+              <div className="flex items-center gap-3 pb-3 border-b border-blue-200">
+                <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse"></div>
+                <p className="text-sm font-bold text-blue-900">⏰ El evento es en el mismo día</p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={isAllDay}
+                  onChange={(e) => setIsAllDay(e.target.checked)}
+                  className="w-5 h-5 accent-blue-600 rounded cursor-pointer"
+                  id="isAllDay"
+                />
+                <label htmlFor="isAllDay" className="text-sm font-semibold text-gray-700 cursor-pointer">
+                  Evento de todo el día
+                </label>
+              </div>
+
+              {!isAllDay && (
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">
+                      Hora inicio
+                    </label>
+                    <input
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition-all bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">
+                      Hora fin
+                    </label>
+                    <input
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition-all bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Tipo de evento */}
           <div>
