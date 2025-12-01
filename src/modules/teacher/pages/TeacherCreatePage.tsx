@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, X, User, Building2, Clock } from "lucide-react";
+import { ArrowLeft, Plus, X, User, Building2, Clock, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { teacherAssignmentService } from "../service/Teacher.service";
 import { externalDataService } from "../service/ExternalData.service";
 import type {
@@ -20,6 +20,8 @@ import type {
      AssignmentType,
      SessionType,
 } from "../models/teacher.model";
+
+import { DateRangePicker, isWeekday, isDateAfter } from "../components/DateRangePicker";
 
 const DAYS_OF_WEEK = [
      { value: "MONDAY", label: "Lunes" },
@@ -66,6 +68,11 @@ export function TeacherCreatePage() {
                classroomId: string;
           }>
      >([]);
+
+     const [dateErrors, setDateErrors] = useState({
+          startDate: '',
+          endDate: ''
+     });
 
      useEffect(() => {
           loadInitialData();
@@ -158,10 +165,26 @@ export function TeacherCreatePage() {
                return;
           }
 
+          if (!isWeekday(formData.startDate) || !isWeekday(formData.endDate)) {
+               showErrorAlert(
+                    "Error",
+                    "Las fechas deben ser días laborales (lunes a viernes)"
+               );
+               return;
+          }
+
           if (new Date(formData.endDate) < new Date(formData.startDate)) {
                showErrorAlert(
                     "Error",
                     "La fecha de fin debe ser posterior a la fecha de inicio"
+               );
+               return;
+          }
+
+          if (dateErrors.startDate || dateErrors.endDate) {
+               showErrorAlert(
+                    "Error",
+                    "Corrija los errores en las fechas antes de continuar"
                );
                return;
           }
@@ -252,7 +275,28 @@ export function TeacherCreatePage() {
           setSchedules(updated);
      };
 
-     return (
+     const handleDateRangeChange = (startDate: string, endDate: string) => {
+          let newErrors = { ...dateErrors };
+
+          // Validar fecha de inicio
+          if (startDate && !isWeekday(startDate)) {
+               newErrors.startDate = 'Solo se permiten fechas de lunes a viernes';
+          } else {
+               newErrors.startDate = '';
+          }
+
+          // Validar fecha de fin
+          if (endDate && !isWeekday(endDate)) {
+               newErrors.endDate = 'Solo se permiten fechas de lunes a viernes';
+          } else if (endDate && startDate && !isDateAfter(startDate, endDate)) {
+               newErrors.endDate = 'La fecha de fin debe ser posterior a la fecha de inicio';
+          } else {
+               newErrors.endDate = '';
+          }
+
+          setDateErrors(newErrors);
+          setFormData(prev => ({ ...prev, startDate, endDate }));
+     }; return (
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                <button
                     onClick={() => navigate("/asignaciones")}
@@ -389,45 +433,13 @@ export function TeacherCreatePage() {
                                         </select>
                                    </div>
 
-                                   <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Fecha Inicio{" "}
-                                             <span className="text-red-500">
-                                                  *
-                                             </span>
-                                        </label>
-                                        <input
-                                             type="date"
-                                             value={formData.startDate}
-                                             onChange={(e) =>
-                                                  setFormData({
-                                                       ...formData,
-                                                       startDate:
-                                                            e.target.value,
-                                                  })
-                                             }
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                             required
-                                        />
-                                   </div>
-
-                                   <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Fecha Fin{" "}
-                                             <span className="text-red-500">
-                                                  *
-                                             </span>
-                                        </label>
-                                        <input
-                                             type="date"
-                                             value={formData.endDate}
-                                             onChange={(e) =>
-                                                  setFormData({
-                                                       ...formData,
-                                                       endDate: e.target.value,
-                                                  })
-                                             }
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                   <div className="md:col-span-2">
+                                        <DateRangePicker
+                                             label="Período de Asignación"
+                                             startDate={formData.startDate}
+                                             endDate={formData.endDate}
+                                             onChange={handleDateRangeChange}
+                                             error={dateErrors.startDate || dateErrors.endDate}
                                              required
                                         />
                                    </div>
@@ -479,108 +491,114 @@ export function TeacherCreatePage() {
                                    {classrooms.map((classroom, index) => (
                                         <div
                                              key={index}
-                                             className="flex gap-3 items-start p-4 bg-gray-50 rounded-lg border border-gray-200"
+                                             className="p-4 bg-gray-50 rounded-lg border border-gray-200"
                                         >
-                                             <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                  <div>
-                                                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                            Aula{" "}
-                                                            <span className="text-red-500">
-                                                                 *
-                                                            </span>
-                                                       </label>
-                                                       <select
-                                                            value={
-                                                                 classroom.classroomId
-                                                            }
-                                                            onChange={(e) =>
-                                                                 updateClassroom(
-                                                                      index,
-                                                                      "classroomId",
-                                                                      e.target
-                                                                           .value
-                                                                 )
-                                                            }
-                                                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                                            required
-                                                            disabled={
-                                                                 !formData.institutionId
-                                                            }
-                                                       >
-                                                            <option value="">
-                                                                 {formData.institutionId
-                                                                      ? "Seleccione un aula"
-                                                                      : "Primero seleccione una institución"}
-                                                            </option>
-                                                            {classroomOptions
-                                                                 .filter(
-                                                                      (cr) =>
-                                                                           !classrooms.some(
-                                                                                (
-                                                                                     c,
-                                                                                     ci
-                                                                                ) =>
-                                                                                     ci !==
-                                                                                          index &&
-                                                                                     c.classroomId ===
-                                                                                          cr.id
+                                             <div className="flex gap-3 items-start">
+                                                  <div className="flex-1">
+                                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                            <div>
+                                                                 <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                                      Aula{" "}
+                                                                      <span className="text-red-500">
+                                                                           *
+                                                                      </span>
+                                                                 </label>
+                                                                 <select
+                                                                      value={
+                                                                           classroom.classroomId
+                                                                      }
+                                                                      onChange={(e) =>
+                                                                           updateClassroom(
+                                                                                index,
+                                                                                "classroomId",
+                                                                                e.target
+                                                                                     .value
                                                                            )
-                                                                 )
-                                                                 .map((cr) => (
-                                                                      <option
-                                                                           key={
-                                                                                cr.id
-                                                                           }
-                                                                           value={
-                                                                                cr.id
-                                                                           }
-                                                                      >
-                                                                           {
-                                                                                cr.name
-                                                                           }
+                                                                      }
+                                                                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                                      required
+                                                                      disabled={
+                                                                           !formData.institutionId
+                                                                      }
+                                                                 >
+                                                                      <option value="">
+                                                                           {formData.institutionId
+                                                                                ? "Seleccione un aula"
+                                                                                : "Primero seleccione una institución"}
                                                                       </option>
-                                                                 ))}
-                                                       </select>
+                                                                      {classroomOptions
+                                                                           .filter(
+                                                                                (cr) =>
+                                                                                     !classrooms.some(
+                                                                                          (
+                                                                                               c,
+                                                                                               ci
+                                                                                          ) =>
+                                                                                               ci !==
+                                                                                               index &&
+                                                                                               c.classroomId ===
+                                                                                               cr.id
+                                                                                     )
+                                                                           )
+                                                                           .map((cr) => (
+                                                                                <option
+                                                                                     key={
+                                                                                          cr.id
+                                                                                     }
+                                                                                     value={
+                                                                                          cr.id
+                                                                                     }
+                                                                                >
+                                                                                     {
+                                                                                          cr.name
+                                                                                     }
+                                                                                </option>
+                                                                           ))}
+                                                                 </select>
+                                                            </div>
+                                                            <div className="flex flex-col justify-end">
+                                                                 <div className="h-8 flex items-center">
+                                                                      <label className="flex items-center gap-2 cursor-pointer">
+                                                                           <input
+                                                                                type="checkbox"
+                                                                                checked={
+                                                                                     classroom.isPrimary
+                                                                                }
+                                                                                onChange={(
+                                                                                     e
+                                                                                ) =>
+                                                                                     updateClassroom(
+                                                                                          index,
+                                                                                          "isPrimary",
+                                                                                          e
+                                                                                               .target
+                                                                                               .checked
+                                                                                     )
+                                                                                }
+                                                                                className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                                                                           />
+                                                                           <span className="text-sm font-medium text-gray-700">
+                                                                                Aula Principal
+                                                                           </span>
+                                                                      </label>
+                                                                 </div>
+                                                            </div>
+                                                       </div>
                                                   </div>
-                                                  <div className="flex items-end">
-                                                       <label className="flex items-center gap-2 cursor-pointer">
-                                                            <input
-                                                                 type="checkbox"
-                                                                 checked={
-                                                                      classroom.isPrimary
-                                                                 }
-                                                                 onChange={(
-                                                                      e
-                                                                 ) =>
-                                                                      updateClassroom(
-                                                                           index,
-                                                                           "isPrimary",
-                                                                           e
-                                                                                .target
-                                                                                .checked
-                                                                      )
-                                                                 }
-                                                                 className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-                                                            />
-                                                            <span className="text-sm font-medium text-gray-700">
-                                                                 Aula Principal
-                                                            </span>
-                                                       </label>
-                                                  </div>
+                                                  {classrooms.length > 1 && (
+                                                       <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                 removeClassroom(
+                                                                      index
+                                                                 )
+                                                            }
+                                                            className="p-2 text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                                                       >
+                                                            <X className="h-5 w-5" />
+                                                       </button>
+                                                  )}
                                              </div>
-                                             {classrooms.length > 1 && (
-                                                  <button
-                                                       type="button"
-                                                       onClick={() =>
-                                                            removeClassroom(
-                                                                 index
-                                                            )
-                                                       }
-                                                       className="p-2 text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                                                  >
-                                                       <X className="h-5 w-5" />
-                                                  </button>
-                                             )}
                                         </div>
                                    ))}
                               </div>
