@@ -83,3 +83,25 @@ export const showLoadingAlert = (title: string = 'Cargando...') => {
 export const closeAlert = () => {
      Swal.close()
 }
+
+export const showSuccessAlertHtml = (title: string, htmlMessage: string) => {
+     return Swal.fire({
+          icon: 'success',
+          title,
+          html: htmlMessage,
+          confirmButtonText: 'Entendido',
+          confirmButtonColor: '#10b981',
+          width: '600px'
+     })
+}
+
+export const showErrorAlertHtml = (title: string, htmlMessage: string) => {
+     return Swal.fire({
+          icon: 'error',
+          title,
+          html: htmlMessage,
+          confirmButtonText: 'Entendido',
+          confirmButtonColor: '#ef4444',
+          width: '600px'
+     })
+}
