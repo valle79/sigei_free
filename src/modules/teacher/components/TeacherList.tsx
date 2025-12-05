@@ -183,13 +183,21 @@ export function TeacherList({
                                                        onClick={() =>
                                                             handleEdit(item.id)
                                                        }
-                                                       className="inline-flex items-center px-3 py-1.5 border border-indigo-300 rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+                                                       disabled={
+                                                            item.status ===
+                                                            "INACTIVE"
+                                                       }
+                                                       className={`inline-flex items-center px-3 py-1.5 border border-indigo-300 rounded-md text-indigo-700 bg-indigo-50 transition-colors ${item.status ===
+                                                                 "INACTIVE"
+                                                                 ? "opacity-50 cursor-not-allowed"
+                                                                 : "hover:bg-indigo-100"
+                                                            }`}
                                                        title="Editar"
                                                   >
                                                        <Pencil className="h-4 w-4" />
                                                   </button>
                                                   {item.status ===
-                                                  "INACTIVE" ? (
+                                                       "INACTIVE" ? (
                                                        <button
                                                             onClick={() =>
                                                                  onRestore?.(

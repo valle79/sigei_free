@@ -29,8 +29,6 @@ const DAYS_OF_WEEK = [
      { value: "WEDNESDAY", label: "Miércoles" },
      { value: "THURSDAY", label: "Jueves" },
      { value: "FRIDAY", label: "Viernes" },
-     { value: "SATURDAY", label: "Sábado" },
-     { value: "SUNDAY", label: "Domingo" },
 ];
 
 export function TeacherCreatePage() {
@@ -270,6 +268,15 @@ export function TeacherCreatePage() {
      };
 
      const updateSchedule = (index: number, field: string, value: string) => {
+          if (field === "startTime" || field === "endTime") {
+               if (value && (value < "08:00" || value > "12:30")) {
+                    showErrorAlert(
+                         "Horario inválido",
+                         "El horario debe estar entre las 08:00 AM y las 12:30 PM"
+                    );
+                    return;
+               }
+          }
           const updated = [...schedules];
           updated[index] = { ...updated[index], [field]: value };
           setSchedules(updated);

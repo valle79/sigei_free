@@ -44,7 +44,7 @@ export const externalDataService = {
                const users = await usersService.getAll();
                const teachers = users.filter(
                     (user) =>
-                         user.role === "PROFESOR" 
+                         user.role === "PROFESOR" && user.status === "ACTIVE"
                );
 
                return teachers.map((teacher) => ({
@@ -57,12 +57,30 @@ export const externalDataService = {
           }
      },
 
-     async getInstitutions(): Promise<InstitutionOption[]> {
+     async getInstitutions(includeId?: string): Promise<InstitutionOption[]> {
           try {
                const institutions =
                     await institutionService.getActiveInstitutions();
 
-               return institutions.map((institution) => ({
+               const filteredInstitutions = institutions.filter((institution) => {
+                    // Always include the specified institution (e.g. for editing)
+                    if (includeId && institution.institutionId === includeId) {
+                         return true;
+                    }
+
+                    // Filter out inactive institutions (already done by getActiveInstitutions but double check)
+                    if (institution.status === "INACTIVE") return false;
+
+                    // Filter out institutions that have inactive classrooms
+                    const hasInactiveClassrooms = institution.classrooms?.some(
+                         (classroom) => classroom.status === "INACTIVE"
+                    );
+                    if (hasInactiveClassrooms) return false;
+
+                    return true;
+               });
+
+               return filteredInstitutions.map((institution) => ({
                     id: institution.institutionId,
                     name: institution.institutionInformation.institutionName,
                }));
@@ -85,7 +103,11 @@ export const externalDataService = {
                if (!institution.classrooms) return [];
 
                return institution.classrooms
-                    .filter((classroom) => !classroom.deletedAt)
+                    .filter(
+                         (classroom) =>
+                              !classroom.deletedAt &&
+                              classroom.status === "ACTIVE"
+                    )
                     .map((classroom) => ({
                          id: classroom.classroomId,
                          name: classroom.classroomName,

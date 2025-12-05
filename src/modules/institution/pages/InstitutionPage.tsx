@@ -3,13 +3,13 @@ import { Eye, Edit3, Trash2, RotateCcw } from 'lucide-react';
 import { institutionService } from '../service/Institution.service';
 import CreateInstitutionModal from '../components/CreateInstitutionModal';
 import EditInstitutionModal from '../components/EditInstitutionModal';
-import { 
-  showDeleteConfirm, 
-  showRestoreConfirm, 
-  showSuccessAlert, 
-  showErrorAlert 
+import {
+  showDeleteConfirm,
+  showRestoreConfirm,
+  showSuccessAlert,
+  showErrorAlert
 } from '../../../shared/utils/sweetAlert';
-import type { 
+import type {
   InstitutionWithUsersAndClassroomsResponse
 } from '../models/Institution.interface';
 
@@ -29,7 +29,7 @@ export function InstitutionPage() {
     setError(null);
     try {
       let data = await institutionService.getAllInstitutionsWithUsersAndClassrooms();
-      
+
       // Filtrar los datos según el filtro seleccionado
       switch (filter) {
         case 'activos':
@@ -65,7 +65,7 @@ export function InstitutionPage() {
 
   const handleDelete = async (institutionId: string, institutionName: string) => {
     const result = await showDeleteConfirm(institutionName);
-    
+
     if (result.isConfirmed) {
       try {
         await institutionService.deleteInstitution(institutionId);
@@ -82,7 +82,7 @@ export function InstitutionPage() {
 
   const handleRestore = async (institutionId: string, institutionName: string) => {
     const result = await showRestoreConfirm(institutionName);
-    
+
     if (result.isConfirmed) {
       try {
         await institutionService.restoreInstitution(institutionId);
@@ -104,7 +104,7 @@ export function InstitutionPage() {
   // Función para manejar la edición
   const handleEdit = (institution: InstitutionWithUsersAndClassroomsResponse) => {
     console.log('Editando institución:', institution);
-    
+
     // Usar directamente los datos con usuarios y aulas completos
     setSelectedInstitutionForEdit(institution);
     setShowEditModal(true);
@@ -114,7 +114,7 @@ export function InstitutionPage() {
     <div className="p-6 max-w-7xl mx-auto">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Gestión de Instituciones</h1>
-        <button 
+        <button
           onClick={() => {
             console.log('Botón Nueva Institución clickeado');
             setShowCreateModal(true);
@@ -129,31 +129,28 @@ export function InstitutionPage() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="flex gap-2">
             <button
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition duration-200 ${
-                filter === 'activos'
-                  ? 'bg-green-100 text-green-800 border border-green-300'
-                  : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition duration-200 ${filter === 'activos'
+                ? 'bg-green-100 text-green-800 border border-green-300'
+                : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
+                }`}
               onClick={() => setFilter('activos')}
             >
               Activas
             </button>
             <button
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition duration-200 ${
-                filter === 'inactivos'
-                  ? 'bg-red-100 text-red-800 border border-red-300'
-                  : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition duration-200 ${filter === 'inactivos'
+                ? 'bg-red-100 text-red-800 border border-red-300'
+                : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
+                }`}
               onClick={() => setFilter('inactivos')}
             >
               Inactivas
             </button>
             <button
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition duration-200 ${
-                filter === 'todos'
-                  ? 'bg-blue-100 text-blue-800 border border-blue-300'
-                  : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition duration-200 ${filter === 'todos'
+                ? 'bg-blue-100 text-blue-800 border border-blue-300'
+                : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
+                }`}
               onClick={() => setFilter('todos')}
             >
               Todas
@@ -180,7 +177,7 @@ export function InstitutionPage() {
           </div>
         </div>
       )}
-      
+
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
           <div className="flex">
@@ -191,7 +188,7 @@ export function InstitutionPage() {
             </div>
             <div className="ml-3">
               <p className="text-sm font-medium">{error}</p>
-              <button 
+              <button
                 onClick={() => setError(null)}
                 className="text-red-500 hover:text-red-700 text-xs underline mt-1"
               >
@@ -296,11 +293,10 @@ export function InstitutionPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
-                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                              isActive
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-red-100 text-red-800'
-                            }`}>
+                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${isActive
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-red-100 text-red-800'
+                              }`}>
                               {isActive ? 'Activo' : 'Inactivo'}
                             </span>
                             {isDeleted && (
@@ -323,7 +319,7 @@ export function InstitutionPage() {
                               title="Ver detalles"
                             >
                               <Eye className="h-4 w-4 mr-1" />
-                              
+
                             </button>
                             {!isDeleted ? (
                               <button
@@ -332,7 +328,7 @@ export function InstitutionPage() {
                                 title="Editar institución"
                               >
                                 <Edit3 className="h-4 w-4 mr-1" />
-                                
+
                               </button>
                             ) : (
                               <div
@@ -340,7 +336,7 @@ export function InstitutionPage() {
                                 title="Institución eliminada - No editable"
                               >
                                 <Edit3 className="h-4 w-4 mr-1 opacity-50" />
-                                
+
                               </div>
                             )}
                             {!isDeleted ? (
@@ -353,7 +349,7 @@ export function InstitutionPage() {
                                 title="Eliminar institución"
                               >
                                 <Trash2 className="h-4 w-4 mr-1" />
-                                
+
                               </button>
                             ) : (
                               <button
@@ -365,7 +361,7 @@ export function InstitutionPage() {
                                 title="Restaurar institución"
                               >
                                 <RotateCcw className="h-4 w-4 mr-1" />
-                                
+
                               </button>
                             )}
                           </div>
@@ -425,11 +421,11 @@ export function InstitutionPage() {
   );
 }
 
-function InstitutionDetailsModal({ 
-  institution, 
-  onClose 
-}: { 
-  institution: InstitutionWithUsersAndClassroomsResponse; 
+function InstitutionDetailsModal({
+  institution,
+  onClose
+}: {
+  institution: InstitutionWithUsersAndClassroomsResponse;
   onClose: () => void;
 }) {
   return (
@@ -463,7 +459,7 @@ function InstitutionDetailsModal({
 
         <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            
+
             <div className="space-y-6">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-3 border-b border-gray-200 pb-2">
@@ -481,11 +477,10 @@ function InstitutionDetailsModal({
                   )}
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-gray-700">Estado:</span>
-                    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${
-                      institution.status === 'ACTIVE' 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
-                    }`}>
+                    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${institution.status === 'ACTIVE'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-red-100 text-red-800'
+                      }`}>
                       {institution.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}
                     </span>
                   </div>
@@ -542,17 +537,17 @@ function InstitutionDetailsModal({
                   Información del Sistema
                 </h3>
                 <div className="space-y-3">
-                  <InfoField 
-                    label="Fecha de Creación" 
-                    value={new Date(institution.createdAt).toLocaleString()} 
+                  <InfoField
+                    label="Fecha de Creación"
+                    value={new Date(institution.createdAt).toLocaleString()}
                   />
-                  <InfoField 
-                    label="Última Actualización" 
-                    value={new Date(institution.updatedAt).toLocaleString()} 
+                  <InfoField
+                    label="Última Actualización"
+                    value={new Date(institution.updatedAt).toLocaleString()}
                   />
                   {institution.deletedAt && (
-                    <InfoField 
-                      label="Fecha de Eliminación" 
+                    <InfoField
+                      label="Fecha de Eliminación"
                       value={new Date(institution.deletedAt).toLocaleString()}
                       valueClassName="text-red-600"
                     />
@@ -582,10 +577,10 @@ function InstitutionDetailsModal({
                   </h3>
                   <div className="space-y-3">
                     {institution.contactMethods.map((contact, index) => (
-                      <InfoField 
-                        key={index} 
-                        label={contact.type} 
-                        value={contact.value} 
+                      <InfoField
+                        key={index}
+                        label={contact.type}
+                        value={contact.value}
                       />
                     ))}
                   </div>
@@ -723,13 +718,13 @@ function InstitutionDetailsModal({
   );
 }
 
-function InfoField({ 
-  label, 
-  value, 
-  valueClassName = "text-gray-900" 
-}: { 
-  label: string; 
-  value: string; 
+function InfoField({
+  label,
+  value,
+  valueClassName = "text-gray-900"
+}: {
+  label: string;
+  value: string;
   valueClassName?: string;
 }) {
   return (
