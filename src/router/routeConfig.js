@@ -1,0 +1,91 @@
+import {
+     LayoutDashboard,
+     Users,
+     Building2,
+     Settings,
+     UserCog,
+     BookOpen,
+     ClipboardList,
+     CalendarDays,
+     FileText,
+     Bell,
+     Brain,
+     HeartPulse,
+     GraduationCap,
+     Home,
+     MessageSquare,
+     BarChart3,
+     Shield,
+} from "lucide-react";
+import { ROUTES } from "./routes";
+
+const adminMenu = [
+     { label: "Dashboard", path: ROUTES.ADMIN.ROOT, icon: LayoutDashboard },
+     { label: "Instituciones", path: ROUTES.ADMIN.INSTITUCIONES, icon: Building2 },
+     { label: "Usuarios", path: ROUTES.ADMIN.USUARIOS, icon: Users },
+     { label: "Roles", path: ROUTES.ADMIN.ROLES, icon: Shield },
+     { label: "Configuración", path: ROUTES.ADMIN.CONFIGURACION, icon: Settings },
+];
+
+const direccionMenu = [
+     { label: "Dashboard", path: ROUTES.DIRECCION.ROOT, icon: LayoutDashboard },
+     { label: "Personal", path: ROUTES.DIRECCION.PERSONAL, icon: UserCog },
+     { label: "Estudiantes", path: ROUTES.DIRECCION.ESTUDIANTES, icon: GraduationCap },
+     { label: "Reportes", path: ROUTES.DIRECCION.REPORTES, icon: BarChart3 },
+     { label: "Comunicados", path: ROUTES.DIRECCION.COMUNICADOS, icon: Bell },
+];
+
+const secretariaMenu = [
+     { label: "Dashboard", path: ROUTES.SECRETARIA.ROOT, icon: LayoutDashboard },
+     { label: "Matrículas", path: ROUTES.SECRETARIA.MATRICULAS, icon: ClipboardList },
+     { label: "Estudiantes", path: ROUTES.SECRETARIA.ESTUDIANTES, icon: GraduationCap },
+     { label: "Documentos", path: ROUTES.SECRETARIA.DOCUMENTOS, icon: FileText },
+     { label: "Horarios", path: ROUTES.SECRETARIA.HORARIOS, icon: CalendarDays },
+];
+
+const docenteMenu = [
+     { label: "Dashboard", path: ROUTES.DOCENTE.ROOT, icon: LayoutDashboard },
+     { label: "Mis Cursos", path: ROUTES.DOCENTE.CURSOS, icon: BookOpen },
+     { label: "Asistencia", path: ROUTES.DOCENTE.ASISTENCIA, icon: ClipboardList },
+     { label: "Calificaciones", path: ROUTES.DOCENTE.CALIFICACIONES, icon: FileText },
+     { label: "Horario", path: ROUTES.DOCENTE.HORARIO, icon: CalendarDays },
+];
+
+const auxiliarMenu = [
+     { label: "Dashboard", path: ROUTES.AUXILIAR.ROOT, icon: LayoutDashboard },
+     { label: "Asistencia", path: ROUTES.AUXILIAR.ASISTENCIA, icon: ClipboardList },
+     { label: "Incidencias", path: ROUTES.AUXILIAR.INCIDENCIAS, icon: Bell },
+     { label: "Estudiantes", path: ROUTES.AUXILIAR.ESTUDIANTES, icon: GraduationCap },
+];
+
+const psicologoMenu = [
+     { label: "Dashboard", path: ROUTES.PSICOLOGO.ROOT, icon: LayoutDashboard },
+     { label: "Atenciones", path: ROUTES.PSICOLOGO.ATENCIONES, icon: HeartPulse },
+     { label: "Evaluaciones", path: ROUTES.PSICOLOGO.EVALUACIONES, icon: Brain },
+     { label: "Informes", path: ROUTES.PSICOLOGO.INFORMES, icon: FileText },
+];
+
+const familiaMenu = [
+     { label: "Inicio", path: ROUTES.FAMILIA.ROOT, icon: Home },
+     { label: "Mis Hijos", path: ROUTES.FAMILIA.HIJOS, icon: GraduationCap },
+     { label: "Calificaciones", path: ROUTES.FAMILIA.CALIFICACIONES, icon: FileText },
+     { label: "Comunicados", path: ROUTES.FAMILIA.COMUNICADOS, icon: MessageSquare },
+     { label: "Asistencia", path: ROUTES.FAMILIA.ASISTENCIA, icon: ClipboardList },
+];
+
+const SIDEBAR_CONFIG = {
+     ADMINISTRADOR: adminMenu,
+     DIRECTOR: direccionMenu,
+     SUBDIRECTOR: direccionMenu,
+     SECRETARIA: secretariaMenu,
+     DOCENTE: docenteMenu,
+     AUXILIAR: auxiliarMenu,
+     PSICOLOGO: psicologoMenu,
+     APODERADO: familiaMenu,
+     PADRE: familiaMenu,
+     MADRE: familiaMenu,
+};
+
+export function getSidebarMenu(role) {
+     return SIDEBAR_CONFIG[role] || [];
+}

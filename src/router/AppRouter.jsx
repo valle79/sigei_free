@@ -1,0 +1,148 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import { useAuth } from "@/core/auth/AuthContext";
+import ProtectedRoute from "@/core/auth/ProtectedRoute";
+import { MainLayout } from "@/shared/components/layout";
+import { EnDesarrollo } from "@/shared/components/feedback";
+import { LoginPage } from "@/features/auth";
+import {
+     AdminDashboard,
+     DireccionDashboard,
+     SecretariaDashboard,
+     DocenteDashboard,
+     AuxiliarDashboard,
+     PsicologoDashboard,
+     FamiliaDashboard,
+} from "@/features/dashboard";
+import { getRouteByRole } from "@/core/utils/constants";
+
+function RootRedirect() {
+     const { isAuthenticated, role, loading } = useAuth();
+
+     if (loading) {
+          return (
+               <div className="min-h-screen flex items-center justify-center bg-slate-100">
+                    <div className="w-10 h-10 border-3 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
+               </div>
+          );
+     }
+
+     if (isAuthenticated && role) {
+          return <Navigate to={getRouteByRole(role)} replace />;
+     }
+
+     return <Navigate to="/login" replace />;
+}
+
+export default function AppRouter() {
+     return (
+          <Routes>
+               <Route path="/" element={<RootRedirect />} />
+               <Route path="/login" element={<LoginPage />} />
+
+               <Route
+                    path="/admin"
+                    element={
+                         <ProtectedRoute allowedRoles={["ADMINISTRADOR"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<AdminDashboard />} />
+                    <Route path="instituciones" element={<EnDesarrollo titulo="Instituciones" />} />
+                    <Route path="usuarios" element={<EnDesarrollo titulo="Usuarios" />} />
+                    <Route path="roles" element={<EnDesarrollo titulo="Roles" />} />
+                    <Route path="configuracion" element={<EnDesarrollo titulo="Configuración" />} />
+               </Route>
+
+               <Route
+                    path="/direccion"
+                    element={
+                         <ProtectedRoute allowedRoles={["DIRECTOR", "SUBDIRECTOR"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<DireccionDashboard />} />
+                    <Route path="personal" element={<EnDesarrollo titulo="Personal" />} />
+                    <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
+                    <Route path="reportes" element={<EnDesarrollo titulo="Reportes" />} />
+                    <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
+               </Route>
+
+               <Route
+                    path="/secretaria"
+                    element={
+                         <ProtectedRoute allowedRoles={["SECRETARIA"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<SecretariaDashboard />} />
+                    <Route path="matriculas" element={<EnDesarrollo titulo="Matrículas" />} />
+                    <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
+                    <Route path="documentos" element={<EnDesarrollo titulo="Documentos" />} />
+                    <Route path="horarios" element={<EnDesarrollo titulo="Horarios" />} />
+               </Route>
+
+               <Route
+                    path="/docente"
+                    element={
+                         <ProtectedRoute allowedRoles={["DOCENTE"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<DocenteDashboard />} />
+                    <Route path="cursos" element={<EnDesarrollo titulo="Mis Cursos" />} />
+                    <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
+                    <Route path="calificaciones" element={<EnDesarrollo titulo="Calificaciones" />} />
+                    <Route path="horario" element={<EnDesarrollo titulo="Horario" />} />
+               </Route>
+
+               <Route
+                    path="/auxiliar"
+                    element={
+                         <ProtectedRoute allowedRoles={["AUXILIAR"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<AuxiliarDashboard />} />
+                    <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
+                    <Route path="incidencias" element={<EnDesarrollo titulo="Incidencias" />} />
+                    <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
+               </Route>
+
+               <Route
+                    path="/psicologo"
+                    element={
+                         <ProtectedRoute allowedRoles={["PSICOLOGO"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<PsicologoDashboard />} />
+                    <Route path="atenciones" element={<EnDesarrollo titulo="Atenciones" />} />
+                    <Route path="evaluaciones" element={<EnDesarrollo titulo="Evaluaciones" />} />
+                    <Route path="informes" element={<EnDesarrollo titulo="Informes" />} />
+               </Route>
+
+               <Route
+                    path="/familia"
+                    element={
+                         <ProtectedRoute allowedRoles={["APODERADO", "PADRE", "MADRE"]}>
+                              <MainLayout />
+                         </ProtectedRoute>
+                    }
+               >
+                    <Route index element={<FamiliaDashboard />} />
+                    <Route path="hijos" element={<EnDesarrollo titulo="Mis Hijos" />} />
+                    <Route path="calificaciones" element={<EnDesarrollo titulo="Calificaciones" />} />
+                    <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
+                    <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
+               </Route>
+
+               <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+     );
+}

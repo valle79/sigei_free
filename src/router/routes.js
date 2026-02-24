@@ -1,0 +1,58 @@
+export const ROUTES = {
+     LOGIN: "/login",
+     ROOT: "/",
+
+     ADMIN: {
+          ROOT: "/admin",
+          INSTITUCIONES: "/admin/instituciones",
+          USUARIOS: "/admin/usuarios",
+          ROLES: "/admin/roles",
+          CONFIGURACION: "/admin/configuracion",
+     },
+
+     DIRECCION: {
+          ROOT: "/direccion",
+          PERSONAL: "/direccion/personal",
+          ESTUDIANTES: "/direccion/estudiantes",
+          REPORTES: "/direccion/reportes",
+          COMUNICADOS: "/direccion/comunicados",
+     },
+
+     SECRETARIA: {
+          ROOT: "/secretaria",
+          MATRICULAS: "/secretaria/matriculas",
+          ESTUDIANTES: "/secretaria/estudiantes",
+          DOCUMENTOS: "/secretaria/documentos",
+          HORARIOS: "/secretaria/horarios",
+     },
+
+     DOCENTE: {
+          ROOT: "/docente",
+          CURSOS: "/docente/cursos",
+          ASISTENCIA: "/docente/asistencia",
+          CALIFICACIONES: "/docente/calificaciones",
+          HORARIO: "/docente/horario",
+     },
+
+     AUXILIAR: {
+          ROOT: "/auxiliar",
+          ASISTENCIA: "/auxiliar/asistencia",
+          INCIDENCIAS: "/auxiliar/incidencias",
+          ESTUDIANTES: "/auxiliar/estudiantes",
+     },
+
+     PSICOLOGO: {
+          ROOT: "/psicologo",
+          ATENCIONES: "/psicologo/atenciones",
+          EVALUACIONES: "/psicologo/evaluaciones",
+          INFORMES: "/psicologo/informes",
+     },
+
+     FAMILIA: {
+          ROOT: "/familia",
+          HIJOS: "/familia/hijos",
+          CALIFICACIONES: "/familia/calificaciones",
+          COMUNICADOS: "/familia/comunicados",
+          ASISTENCIA: "/familia/asistencia",
+     },
+};
