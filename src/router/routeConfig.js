@@ -29,6 +29,7 @@ const adminMenu = [
 
 const direccionMenu = [
      { label: "Dashboard", path: ROUTES.DIRECCION.ROOT, icon: LayoutDashboard },
+     { label: "Mi Institución", path: ROUTES.DIRECCION.INSTITUCION, icon: Building2 },
      { label: "Personal", path: ROUTES.DIRECCION.PERSONAL, icon: UserCog },
      { label: "Estudiantes", path: ROUTES.DIRECCION.ESTUDIANTES, icon: GraduationCap },
      { label: "Reportes", path: ROUTES.DIRECCION.REPORTES, icon: BarChart3 },

@@ -26,4 +26,9 @@ export const institutionService = {
           const { data } = await apiClient.delete(ENDPOINTS.INSTITUTIONS.BY_ID(id));
           return data;
      },
+
+     toggleStatus: async (id) => {
+          const { data } = await apiClient.patch(ENDPOINTS.INSTITUTIONS.TOGGLE_STATUS(id));
+          return data;
+     },
 };

@@ -13,6 +13,7 @@ import {
      PsicologoDashboard,
      FamiliaDashboard,
 } from "@/features/dashboard";
+import { InstitutionsListPage } from "@/features/institutions";
 import { getRouteByRole } from "@/core/utils/constants";
 
 function RootRedirect() {
@@ -48,7 +49,7 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<AdminDashboard />} />
-                    <Route path="instituciones" element={<EnDesarrollo titulo="Instituciones" />} />
+                    <Route path="instituciones" element={<InstitutionsListPage />} />
                     <Route path="usuarios" element={<EnDesarrollo titulo="Usuarios" />} />
                     <Route path="roles" element={<EnDesarrollo titulo="Roles" />} />
                     <Route path="configuracion" element={<EnDesarrollo titulo="Configuración" />} />
@@ -63,6 +64,7 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<DireccionDashboard />} />
+                    <Route path="institucion" element={<InstitutionsListPage />} />
                     <Route path="personal" element={<EnDesarrollo titulo="Personal" />} />
                     <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
                     <Route path="reportes" element={<EnDesarrollo titulo="Reportes" />} />

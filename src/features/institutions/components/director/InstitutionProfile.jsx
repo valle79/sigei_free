@@ -1,0 +1,145 @@
+import { useState, useEffect, useRef } from "react";
+import { Building2, Pencil, Save, X } from "lucide-react";
+import { Button, Card, Badge } from "@/shared/components/ui";
+import InstitutionForm from "../shared/InstitutionForm";
+import { ROLES } from "@/core/utils/constants";
+import { INSTITUTION_STATUS } from "../../models/institutionModel";
+import { formatInstitutionForApi } from "../../models/institutionModel";
+import { alertApiError, alertConfirmUpdate } from "@/shared/components/feedback";
+
+export default function InstitutionProfile({
+     institution,
+     role,
+     onUpdate,
+     loading,
+}) {
+     const [editing, setEditing] = useState(false);
+     const [saving, setSaving] = useState(false);
+     const formDataRef = useRef({});
+
+     function handleFieldChange(field, value) {
+          if (field.startsWith("address.")) {
+               const addressField = field.split(".")[1];
+               formDataRef.current = {
+                    ...formDataRef.current,
+                    address: { ...(formDataRef.current.address || institution?.address || {}), [addressField]: value },
+               };
+          } else {
+               formDataRef.current = { ...formDataRef.current, [field]: value };
+          }
+     }
+
+     function handleStartEdit() {
+          formDataRef.current = { ...institution };
+          setEditing(true);
+     }
+
+     function handleCancelEdit() {
+          formDataRef.current = {};
+          setEditing(false);
+     }
+
+     async function handleSave() {
+          setSaving(true);
+          try {
+               const confirm = await alertConfirmUpdate("institución");
+               if (!confirm.isConfirmed) {
+                    setSaving(false);
+                    return;
+               }
+
+               const merged = { ...institution, ...formDataRef.current };
+               await onUpdate(institution.id, formatInstitutionForApi(merged));
+               setEditing(false);
+               formDataRef.current = {};
+          } catch (err) {
+               alertApiError(err);
+          } finally {
+               setSaving(false);
+          }
+     }
+
+     if (!institution) return null;
+
+     return (
+          <div className="space-y-6">
+               {/* Profile Header */}
+               <Card>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                         <div className="flex items-center gap-4">
+                              <div className="p-3 bg-primary-100 rounded-xl">
+                                   <Building2 className="w-8 h-8 text-primary-600" />
+                              </div>
+                              <div>
+                                   <div className="flex items-center gap-2">
+                                        <h2 className="text-lg font-bold text-gray-900">
+                                             {institution.name}
+                                        </h2>
+                                        <Badge
+                                             variant={institution.status === INSTITUTION_STATUS.ACTIVE ? "success" : "gray"}
+                                             size="sm"
+                                             dot
+                                        >
+                                             {institution.status === INSTITUTION_STATUS.ACTIVE ? "Activa" : "Inactiva"}
+                                        </Badge>
+                                   </div>
+                                   <p className="text-sm text-gray-500">
+                                        Código: {institution.modularCode} &middot; {institution.level}
+                                   </p>
+                              </div>
+                         </div>
+                         <div className="flex items-center gap-2">
+                              {editing ? (
+                                   <>
+                                        <Button
+                                             variant="ghost"
+                                             size="sm"
+                                             icon={X}
+                                             onClick={handleCancelEdit}
+                                             disabled={saving}
+                                        >
+                                             Cancelar
+                                        </Button>
+                                        <Button
+                                             variant="primary"
+                                             size="sm"
+                                             icon={Save}
+                                             onClick={handleSave}
+                                             loading={saving}
+                                        >
+                                             Guardar
+                                        </Button>
+                                   </>
+                              ) : (
+                                   <Button
+                                        variant="outline"
+                                        size="sm"
+                                        icon={Pencil}
+                                        onClick={handleStartEdit}
+                                   >
+                                        Editar Información
+                                   </Button>
+                              )}
+                         </div>
+                    </div>
+               </Card>
+
+               {/* Form */}
+               <InstitutionForm
+                    institution={institution}
+                    role={role}
+                    readOnly={!editing}
+                    onChange={handleFieldChange}
+               />
+
+               {!editing && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                         <p className="text-xs text-blue-700">
+                              <strong>Nota:</strong> No puede modificar el nombre ni el código modular
+                              de la institución. Para cambios en esos campos, contacte al administrador.
+                         </p>
+                    </div>
+               )}
+          </div>
+     );
+}

@@ -12,6 +12,7 @@ export const ROUTES = {
 
      DIRECCION: {
           ROOT: "/direccion",
+          INSTITUCION: "/direccion/institucion",
           PERSONAL: "/direccion/personal",
           ESTUDIANTES: "/direccion/estudiantes",
           REPORTES: "/direccion/reportes",

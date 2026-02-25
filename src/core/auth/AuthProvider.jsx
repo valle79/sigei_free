@@ -3,6 +3,19 @@ import { AuthContext } from "./AuthContext";
 import { authService } from "./authService";
 import { getTokenRole, isTokenExpired, getTokenClaims } from "@/core/utils/token";
 
+function normalizeProfile(profile) {
+     if (!profile) return null;
+     return {
+          userId: profile.userId || profile.user_id,
+          institutionId: profile.institutionId || profile.institution_id,
+          username: profile.username,
+          firstName: profile.firstName || profile.first_name,
+          lastName: profile.lastName || profile.last_name,
+          email: profile.email,
+          role: profile.role,
+     };
+}
+
 export function AuthProvider({ children }) {
      const [user, setUser] = useState(null);
      const [role, setRole] = useState(null);
@@ -20,7 +33,7 @@ export function AuthProvider({ children }) {
           const saved = localStorage.getItem("user_profile");
           if (saved) {
                try {
-                    const profile = JSON.parse(saved);
+                    const profile = normalizeProfile(JSON.parse(saved));
                     setUser(profile);
                     setRole(profile.role || getTokenRole(token));
                     return;
@@ -58,9 +71,10 @@ export function AuthProvider({ children }) {
                     let userRole = getTokenRole(access_token);
 
                     if (profile) {
-                         localStorage.setItem("user_profile", JSON.stringify(profile));
-                         setUser(profile);
-                         userRole = profile.role || userRole;
+                         const normalized = normalizeProfile(profile);
+                         localStorage.setItem("user_profile", JSON.stringify(normalized));
+                         setUser(normalized);
+                         userRole = normalized.role || userRole;
                          setRole(userRole);
                     } else {
                          const claims = getTokenClaims(access_token);
