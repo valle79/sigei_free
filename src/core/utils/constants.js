@@ -54,7 +54,7 @@ export const STATUS = {
      INACTIVE: "I",
 };
 
-export const DOCUMENT_TYPES = ["DNI", "CE", "PASAPORTE"];
+export const DOCUMENT_TYPES = ["DNI", "CNE"];
 
 export const GENDERS = {
      M: "Masculino",

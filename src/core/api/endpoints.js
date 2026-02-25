@@ -20,7 +20,23 @@ export const ENDPOINTS = {
      STUDENTS: {
           BASE: "/api/students",
           BY_ID: (id) => `/api/students/${id}`,
+          BY_STATUS: (status) => `/api/students/status/${status}`,
+          BY_CUI: (cui) => `/api/students/cui/${cui}`,
+          BY_CLASSROOM: (classroomId) => `/api/students/classroom/${classroomId}`,
           BY_INSTITUTION: (institutionId) => `/api/students/institution/${institutionId}`,
+          MY_CHILDREN: (documentNumber) => `/api/students/my-children/${documentNumber}`,
+          RESTORE: (id) => `/api/students/${id}/restore`,
+          EXISTS_CUI: (cui) => `/api/students/exists/cui/${cui}`,
+          EXISTS_DOCUMENT: (doc) => `/api/students/exists/document/${doc}`,
+     },
+     GUARDIANS: {
+          BASE: "/api/guardians",
+          BY_ID: (id) => `/api/guardians/${id}`,
+          BY_STUDENT: (studentId) => `/api/guardians/student/${studentId}`,
+          EXISTS_DOCUMENT: (doc) => `/api/guardians/exists/document/${doc}`,
+          EXISTS_PHONE: (phone) => `/api/guardians/exists/phone/${phone}`,
+          EXISTS_EMAIL: (email) => `/api/guardians/exists/email/${email}`,
+          EXISTS_WHATSAPP: (whatsapp) => `/api/guardians/exists/whatsapp/${whatsapp}`,
      },
      ENROLLMENTS: {
           BASE: "/api/enrollments",

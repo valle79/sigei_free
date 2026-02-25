@@ -14,6 +14,8 @@ import {
      FamiliaDashboard,
 } from "@/features/dashboard";
 import { InstitutionsListPage } from "@/features/institutions";
+import { StudentsListPage } from "@/features/students";
+import FamiliaMyChildrenPage from "@/features/students/components/familia/FamiliaMyChildrenPage";
 import { getRouteByRole } from "@/core/utils/constants";
 
 function RootRedirect() {
@@ -81,7 +83,7 @@ export default function AppRouter() {
                >
                     <Route index element={<SecretariaDashboard />} />
                     <Route path="matriculas" element={<EnDesarrollo titulo="Matrículas" />} />
-                    <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
+                    <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="documentos" element={<EnDesarrollo titulo="Documentos" />} />
                     <Route path="horarios" element={<EnDesarrollo titulo="Horarios" />} />
                </Route>
@@ -112,7 +114,7 @@ export default function AppRouter() {
                     <Route index element={<AuxiliarDashboard />} />
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="incidencias" element={<EnDesarrollo titulo="Incidencias" />} />
-                    <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
+                    <Route path="estudiantes" element={<StudentsListPage />} />
                </Route>
 
                <Route
@@ -138,7 +140,7 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<FamiliaDashboard />} />
-                    <Route path="hijos" element={<EnDesarrollo titulo="Mis Hijos" />} />
+                    <Route path="hijos" element={<FamiliaMyChildrenPage />} />
                     <Route path="calificaciones" element={<EnDesarrollo titulo="Calificaciones" />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
