@@ -40,14 +40,26 @@ export default function StudentForm({
           setForm((prev) => {
                const updated = { ...prev, [field]: value };
                onChange?.(field, value);
+               if (field === "cui") {
+                    const digits = value.replace(/\D/g, "");
+                    if (digits.length >= 8 && (updated.documentType === "DNI" || !updated.documentType)) {
+                         const docNum = digits.slice(0, 8);
+                         updated.documentNumber = docNum;
+                         onChange?.("documentNumber", docNum);
+                    }
+               }
                return updated;
           });
      }
 
      function handleDocTypeChange(value) {
           handleChange("documentType", value);
-          // Limpiar número al cambiar tipo
-          handleChange("documentNumber", "");
+          const digits = form.cui?.replace(/\D/g, "") || "";
+          if (value === "DNI" && digits.length >= 8) {
+               handleChange("documentNumber", digits.slice(0, 8));
+          } else {
+               handleChange("documentNumber", "");
+          }
      }
 
      return (

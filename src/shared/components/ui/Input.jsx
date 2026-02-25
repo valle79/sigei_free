@@ -8,7 +8,6 @@ const Input = forwardRef(function Input(
           (e) => {
                if (filter) {
                     const filtered = filter(e.target.value);
-                    // Solo disparar si el valor cambió (evita cursor jump)
                     if (filtered !== e.target.value) {
                          const nativeEvent = { ...e, target: { ...e.target, value: filtered } };
                          onChange?.(nativeEvent);

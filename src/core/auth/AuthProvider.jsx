@@ -8,11 +8,12 @@ function normalizeProfile(profile) {
      return {
           userId: profile.userId || profile.user_id,
           institutionId: profile.institutionId || profile.institution_id,
-          username: profile.username,
+          username: profile.username || profile.userName,
           firstName: profile.firstName || profile.first_name,
           lastName: profile.lastName || profile.last_name,
           email: profile.email,
           role: profile.role,
+          documentNumber: profile.documentNumber || profile.document_number || null,
      };
 }
 
@@ -72,6 +73,15 @@ export function AuthProvider({ children }) {
 
                     if (profile) {
                          const normalized = normalizeProfile(profile);
+                         try {
+                              const meRes = await authService.getMe();
+                              const meData = meRes?.success ? meRes.data : meRes;
+                              if (meData?.documentNumber || meData?.document_number) {
+                                   normalized.documentNumber = meData.documentNumber || meData.document_number;
+                              }
+                         } catch {
+                              /* silent — documentNumber no disponible */
+                         }
                          localStorage.setItem("user_profile", JSON.stringify(normalized));
                          setUser(normalized);
                          userRole = normalized.role || userRole;

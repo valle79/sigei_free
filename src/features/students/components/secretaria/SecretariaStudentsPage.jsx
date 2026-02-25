@@ -97,18 +97,17 @@ export default function SecretariaStudentsPage() {
                          const studentData = isSuccessResponse(response) ? extractData(response) : response;
                          const studentId = studentData?.id || studentData;
                          if (studentId) {
-                              // Registrar todos los apoderados en paralelo
                               await Promise.all(
                                    guardiansPayload.map((gPayload) =>
                                         createGuardian({ ...gPayload, studentId })
                                    )
                               );
                          }
-                    } catch {
+                    } catch (error) {
+                         console.error("Error al crear apoderados:", error);
                     }
                }
           }
-          // No cerrar modal aquí — el StudentModal maneja el flujo de hermanos
           refreshList();
      }
 

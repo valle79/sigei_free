@@ -187,18 +187,14 @@ export function validateStudentForm(data) {
 
 /* ── Fecha de nacimiento para nivel inicial ── */
 
-/** Calcula el rango de fechas válidas para nivel inicial (3-5 años) */
 export function getBirthDateRange() {
      const today = new Date();
      const year = today.getFullYear();
-     // Máximo 6 años (margen) → nacido desde enero del año - 6
      const min = `${year - 6}-01-01`;
-     // Mínimo 3 años → nacido hasta marzo 31 del año - 3 (corte escolar Perú)
      const max = `${year - 3}-03-31`;
      return { min, max };
 }
 
-/** Valida que la fecha de nacimiento corresponda a un niño de 3-5 años */
 export function validateBirthDateAge(dateStr) {
      if (!dateStr) return null;
      const birth = new Date(dateStr + "T00:00:00");

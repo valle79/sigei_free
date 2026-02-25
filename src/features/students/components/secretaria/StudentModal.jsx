@@ -70,7 +70,6 @@ export default function StudentModal({
      const formDataRef = useRef(formData);
      const guardiansRef = useRef(guardians);
 
-     // Sincronizar refs
      useEffect(() => {
           formDataRef.current = formData;
      }, [formData]);
@@ -78,7 +77,6 @@ export default function StudentModal({
           guardiansRef.current = guardians;
      }, [guardians]);
 
-     // Inicializar al abrir
      useEffect(() => {
           if (isOpen) {
                const data = student
@@ -90,7 +88,6 @@ export default function StudentModal({
                setErrors({});
                setAsyncErrors({});
 
-               // Si NO estamos editando y no venimos con guardians pre-cargados
                if (!student?.id && !guardians.some((g) => g.firstName?.trim())) {
                     setGuardians([createEmptyGuardian()]);
                     setGuardianErrors([{}]);
@@ -108,7 +105,6 @@ export default function StudentModal({
           setStep(1);
           setErrors({});
           setAsyncErrors({});
-          // Mantener guardians del registro anterior
           setGuardians(prevGuardians.map((g) => ({
                ...g,
                id: null,
@@ -285,7 +281,6 @@ export default function StudentModal({
 
      async function handleSubmit() {
           if (isEditing) {
-               // Editar solo valida step 1
                if (!validateStep1()) return;
                setSaving(true);
                try {
@@ -299,7 +294,6 @@ export default function StudentModal({
                return;
           }
 
-          // Crear: validar step 2 (guardians)
           if (!validateStep2()) return;
 
           setSaving(true);
@@ -307,10 +301,8 @@ export default function StudentModal({
                const guardiansPayload = guardiansRef.current.map((g) => formatGuardianForApi(g));
                await onSave(null, formatStudentForApi(formDataRef.current), guardiansPayload);
 
-               // Guardar una copia de los guardians para el flujo de hermanos
                const savedGuardians = [...guardiansRef.current];
 
-               // Preguntar si quiere registrar otro hijo
                const result = await Swal.fire({
                     title: "¡Estudiante registrado!",
                     text: "¿Desea registrar otro hijo/a con los mismos apoderados?",

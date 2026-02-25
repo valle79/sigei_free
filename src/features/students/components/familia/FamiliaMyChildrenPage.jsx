@@ -30,7 +30,7 @@ export default function FamiliaMyChildrenPage() {
      const [guardiansLoading, setGuardiansLoading] = useState(false);
 
      const fetchChildren = useCallback(async () => {
-          const documentNumber = user?.username;
+          const documentNumber = user?.documentNumber;
           if (!documentNumber) {
                setLoading(false);
                return;
