@@ -7,7 +7,7 @@ import {
      SEVERITY_VARIANT,
      STATUS_VARIANT,
 } from "../models/disciplineModel";
-import { Eye, Pencil, CheckCircle, Trash2 } from "lucide-react";
+import { Eye, Pencil, PlayCircle, CheckCircle, Lock, Trash2 } from "lucide-react";
 
 const STATUS_FILTERS = [
      { value: "all", label: "Todos" },
@@ -21,7 +21,9 @@ export default function IncidentTable({
      incidents,
      onView,
      onEdit,
+     onAssignResponsible,
      onResolve,
+     onClose,
      onDelete,
 }) {
      const columns = [
@@ -90,9 +92,10 @@ export default function IncidentTable({
           {
                key: "actions",
                label: "Acciones",
-               width: "130px",
+               width: "150px",
                render: (row) => (
                     <div className="flex items-center gap-1">
+                         {/* Ver detalles - siempre visible */}
                          <button
                               onClick={(e) => {
                                    e.stopPropagation();
@@ -103,30 +106,64 @@ export default function IncidentTable({
                          >
                               <Eye className="w-4 h-4" />
                          </button>
-                         {row.status !== INCIDENT_STATUS.RESOLVED && row.status !== INCIDENT_STATUS.CLOSED && (
-                              <>
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             onEdit(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                                        title="Editar"
-                                   >
-                                        <Pencil className="w-4 h-4" />
-                                   </button>
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             onResolve(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
-                                        title="Resolver"
-                                   >
-                                        <CheckCircle className="w-4 h-4" />
-                                   </button>
-                              </>
+
+                         {/* Editar - solo cuando está Abierto */}
+                         {row.status === INCIDENT_STATUS.OPEN && (
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        onEdit(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                                   title="Editar"
+                              >
+                                   <Pencil className="w-4 h-4" />
+                              </button>
                          )}
+
+                         {/* Pasar a En Proceso - solo cuando está Abierto */}
+                         {row.status === INCIDENT_STATUS.OPEN && (
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        onAssignResponsible(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                   title="Pasar a En Proceso"
+                              >
+                                   <PlayCircle className="w-4 h-4" />
+                              </button>
+                         )}
+
+                         {/* Resolver - solo cuando está En Proceso */}
+                         {row.status === INCIDENT_STATUS.IN_PROGRESS && (
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        onResolve(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                   title="Resolver"
+                              >
+                                   <CheckCircle className="w-4 h-4" />
+                              </button>
+                         )}
+
+                         {/* Cerrar - solo cuando está Resuelto */}
+                         {row.status === INCIDENT_STATUS.RESOLVED && (
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        onClose(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                                   title="Cerrar incidencia"
+                              >
+                                   <Lock className="w-4 h-4" />
+                              </button>
+                         )}
+
+                         {/* Eliminar - siempre visible */}
                          <button
                               onClick={(e) => {
                                    e.stopPropagation();

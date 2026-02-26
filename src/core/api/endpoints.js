@@ -68,6 +68,7 @@ export const ENDPOINTS = {
                BY_STUDENT: (studentId) => `/api/v1/incidents/student/${studentId}`,
                BY_STATUS: (status) => `/api/v1/incidents/status/${status}`,
                RESOLVE: (id) => `/api/v1/incidents/${id}/resolve`,
+               CHANGE_STATUS: (id) => `/api/v1/incidents/${id}/status`,
           },
      },
      PSYCHOLOGY: {

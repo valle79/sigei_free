@@ -7,24 +7,52 @@ import {
      formatIncidentForUpdate,
 } from "../models/disciplineModel";
 import { alertApiError } from "@/shared/components/feedback";
+import { useAuth } from "@/core/auth/AuthContext";
+import { studentService } from "@/features/students/services/studentService";
+import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
 
 export default function IncidentModal({ isOpen, onClose, incident = null, onSave }) {
+     const { user } = useAuth();
      const isEditing = !!incident?.id;
      const [formData, setFormData] = useState(createEmptyIncident());
      const [errors, setErrors] = useState({});
      const [saving, setSaving] = useState(false);
      const formDataRef = useRef(formData);
+     const [students, setStudents] = useState([]);
+     const [loadingStudents, setLoadingStudents] = useState(false);
+
+     // Fetch students by institution when modal opens
+     useEffect(() => {
+          if (isOpen && user?.institutionId) {
+               setLoadingStudents(true);
+               studentService
+                    .getByInstitution(user.institutionId)
+                    .then((response) => {
+                         const data = isSuccessResponse(response) ? extractData(response) : response;
+                         setStudents(Array.isArray(data) ? data : []);
+                    })
+                    .catch(() => setStudents([]))
+                    .finally(() => setLoadingStudents(false));
+          }
+     }, [isOpen, user?.institutionId]);
 
      useEffect(() => {
           if (isOpen) {
+               const reportedByName = user
+                    ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+                    : "";
                const data = incident
                     ? { ...createEmptyIncident(), ...incident }
-                    : createEmptyIncident();
+                    : {
+                         ...createEmptyIncident(),
+                         reportedBy: reportedByName,
+                         institutionId: user?.institutionId || "",
+                    };
                setFormData(data);
                formDataRef.current = data;
                setErrors({});
           }
-     }, [isOpen, incident]);
+     }, [isOpen, incident, user]);
 
      function handleFieldChange(field, value) {
           setFormData((prev) => {
@@ -83,6 +111,8 @@ export default function IncidentModal({ isOpen, onClose, incident = null, onSave
                          formData={formData}
                          onChange={handleFieldChange}
                          errors={errors}
+                         students={students}
+                         loadingStudents={loadingStudents}
                     />
                     <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                          <Button variant="ghost" onClick={onClose}>

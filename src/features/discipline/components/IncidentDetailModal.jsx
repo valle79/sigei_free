@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Modal, Badge } from "@/shared/components/ui";
 import {
      INCIDENT_TYPE_LABELS,
@@ -6,6 +7,8 @@ import {
      SEVERITY_VARIANT,
      STATUS_VARIANT,
 } from "../models/disciplineModel";
+import { studentService } from "@/features/students/services/studentService";
+import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
 
 function DetailRow({ label, value }) {
      return (
@@ -17,6 +20,53 @@ function DetailRow({ label, value }) {
 }
 
 export default function IncidentDetailModal({ isOpen, onClose, incident }) {
+     const [studentName, setStudentName] = useState("");
+     const [otherStudentNames, setOtherStudentNames] = useState([]);
+
+     useEffect(() => {
+          if (!incident?.studentId) {
+               setStudentName("");
+               return;
+          }
+          let cancelled = false;
+          studentService.getById(incident.studentId).then((response) => {
+               if (cancelled) return;
+               const student = isSuccessResponse(response) ? extractData(response) : response;
+               if (student) {
+                    const name = `${student.lastName || ""} ${student.motherLastName || ""} ${student.firstName || ""}`.trim();
+                    setStudentName(name || incident.studentId);
+               } else {
+                    setStudentName(incident.studentId);
+               }
+          }).catch(() => {
+               if (!cancelled) setStudentName(incident.studentId);
+          });
+          return () => { cancelled = true; };
+     }, [incident?.studentId]);
+
+     useEffect(() => {
+          const ids = incident?.otherStudentsInvolved;
+          if (!ids || ids.length === 0) {
+               setOtherStudentNames([]);
+               return;
+          }
+          let cancelled = false;
+          Promise.all(
+               ids.map((id) =>
+                    studentService.getById(id).then((response) => {
+                         const student = isSuccessResponse(response) ? extractData(response) : response;
+                         if (student) {
+                              return `${student.lastName || ""} ${student.motherLastName || ""} ${student.firstName || ""}`.trim() || id;
+                         }
+                         return id;
+                    }).catch(() => id)
+               )
+          ).then((names) => {
+               if (!cancelled) setOtherStudentNames(names);
+          });
+          return () => { cancelled = true; };
+     }, [incident?.otherStudentsInvolved]);
+
      if (!incident) return null;
 
      return (
@@ -51,7 +101,7 @@ export default function IncidentDetailModal({ isOpen, onClose, incident }) {
                               label="Tipo de incidente"
                               value={INCIDENT_TYPE_LABELS[incident.incidentType] || incident.incidentType}
                          />
-                         <DetailRow label="ID Estudiante" value={incident.studentId} />
+                         <DetailRow label="Estudiante" value={studentName || "Cargando..."} />
                     </div>
 
                     <div>
@@ -60,6 +110,22 @@ export default function IncidentDetailModal({ isOpen, onClose, incident }) {
                               {incident.description || "—"}
                          </p>
                     </div>
+
+                    {otherStudentNames.length > 0 && (
+                         <div>
+                              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Otros estudiantes involucrados</p>
+                              <div className="flex flex-wrap gap-2 mt-1">
+                                   {otherStudentNames.map((name, idx) => (
+                                        <span
+                                             key={idx}
+                                             className="inline-flex items-center px-2.5 py-1 bg-primary-50 text-primary-700 text-xs font-medium rounded-lg border border-primary-200"
+                                        >
+                                             {name}
+                                        </span>
+                                   ))}
+                              </div>
+                         </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                          <DetailRow label="Ubicación" value={incident.location} />

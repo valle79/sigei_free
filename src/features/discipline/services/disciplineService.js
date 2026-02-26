@@ -39,6 +39,15 @@ export const incidentService = {
           return data;
      },
 
+     changeStatus: async (id, status, resolvedBy) => {
+          let url = `${ENDPOINTS.DISCIPLINE.INCIDENTS.CHANGE_STATUS(id)}?status=${encodeURIComponent(status)}`;
+          if (resolvedBy) {
+               url += `&resolvedBy=${encodeURIComponent(resolvedBy)}`;
+          }
+          const { data } = await apiClient.patch(url);
+          return data;
+     },
+
      delete: async (id) => {
           await apiClient.delete(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_ID(id));
      },

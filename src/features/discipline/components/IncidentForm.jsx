@@ -1,3 +1,4 @@
+import { useState, useRef, useEffect } from "react";
 import { FormField } from "@/shared/components/form";
 import {
      INCIDENT_TYPE,
@@ -11,7 +12,82 @@ export default function IncidentForm({
      onChange,
      errors = {},
      readOnly = false,
+     students = [],
+     loadingStudents = false,
 }) {
+     const [studentSearch, setStudentSearch] = useState("");
+     const [showStudentDropdown, setShowStudentDropdown] = useState(false);
+     const dropdownRef = useRef(null);
+
+     const [otherSearch, setOtherSearch] = useState("");
+     const [showOtherDropdown, setShowOtherDropdown] = useState(false);
+     const otherDropdownRef = useRef(null);
+
+     // Close dropdowns when clicking outside
+     useEffect(() => {
+          function handleClickOutside(e) {
+               if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+                    setShowStudentDropdown(false);
+               }
+               if (otherDropdownRef.current && !otherDropdownRef.current.contains(e.target)) {
+                    setShowOtherDropdown(false);
+               }
+          }
+          document.addEventListener("mousedown", handleClickOutside);
+          return () => document.removeEventListener("mousedown", handleClickOutside);
+     }, []);
+
+     // Sync search text when formData.studentId changes (e.g. editing)
+     useEffect(() => {
+          if (formData.studentId && students.length > 0) {
+               const found = students.find((s) => s.id === formData.studentId);
+               if (found) {
+                    setStudentSearch(
+                         `${found.firstName || ""} ${found.lastName || ""} ${found.motherLastName || ""}`.trim()
+                    );
+               }
+          }
+     }, [formData.studentId, students]);
+
+     const filteredStudents = students.filter((s) => {
+          if (!studentSearch) return true;
+          const term = studentSearch.toLowerCase();
+          const fullName = `${s.firstName || ""} ${s.lastName || ""} ${s.motherLastName || ""}`.toLowerCase();
+          const doc = (s.documentNumber || "").toLowerCase();
+          const cui = (s.cui || "").toLowerCase();
+          return fullName.includes(term) || doc.includes(term) || cui.includes(term);
+     });
+
+     // Filtered students for "other students involved" (exclude already selected + main student)
+     const selectedOtherIds = formData.otherStudentsInvolved || [];
+     const filteredOtherStudents = students.filter((s) => {
+          if (s.id === formData.studentId) return false;
+          if (selectedOtherIds.includes(s.id)) return false;
+          if (!otherSearch) return true;
+          const term = otherSearch.toLowerCase();
+          const fullName = `${s.firstName || ""} ${s.lastName || ""} ${s.motherLastName || ""}`.toLowerCase();
+          const doc = (s.documentNumber || "").toLowerCase();
+          const cui = (s.cui || "").toLowerCase();
+          return fullName.includes(term) || doc.includes(term) || cui.includes(term);
+     });
+
+     function getStudentFullName(studentId) {
+          const s = students.find((st) => st.id === studentId);
+          if (!s) return studentId;
+          return `${s.firstName || ""} ${s.lastName || ""} ${s.motherLastName || ""}`.trim();
+     }
+
+     function handleRemoveOtherStudent(studentId) {
+          const updated = selectedOtherIds.filter((id) => id !== studentId);
+          onChange("otherStudentsInvolved", updated);
+     }
+
+     function handleAddOtherStudent(studentId) {
+          const updated = [...selectedOtherIds, studentId];
+          onChange("otherStudentsInvolved", updated);
+          setOtherSearch("");
+          setShowOtherDropdown(false);
+     }
      function handleChange(field, value) {
           onChange(field, value);
      }
@@ -91,26 +167,65 @@ export default function IncidentForm({
                     </FormField>
                </div>
 
-               {/* Row 3: Student ID */}
+               {/* Row 3: Student (dropdown) + Reportado por (auto) */}
                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="ID del Estudiante" required error={errors.studentId}>
-                         <input
-                              type="text"
-                              value={formData.studentId || ""}
-                              onChange={(e) => handleChange("studentId", e.target.value)}
-                              disabled={readOnly}
-                              placeholder="Ingrese el ID del estudiante"
-                              className={inputClass}
-                         />
+                    <FormField label="Estudiante" required error={errors.studentId}>
+                         <div className="relative" ref={dropdownRef}>
+                              <input
+                                   type="text"
+                                   value={studentSearch}
+                                   onChange={(e) => {
+                                        setStudentSearch(e.target.value);
+                                        setShowStudentDropdown(true);
+                                        if (!e.target.value) {
+                                             onChange("studentId", "");
+                                        }
+                                   }}
+                                   onFocus={() => setShowStudentDropdown(true)}
+                                   disabled={readOnly}
+                                   placeholder={loadingStudents ? "Cargando estudiantes..." : "Buscar estudiante por nombre o documento..."}
+                                   className={inputClass}
+                                   autoComplete="off"
+                              />
+                              {showStudentDropdown && !readOnly && (
+                                   <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                                        {loadingStudents ? (
+                                             <div className="px-3 py-2 text-sm text-gray-500">Cargando...</div>
+                                        ) : filteredStudents.length === 0 ? (
+                                             <div className="px-3 py-2 text-sm text-gray-500">No se encontraron estudiantes</div>
+                                        ) : (
+                                             filteredStudents.map((s) => (
+                                                  <button
+                                                       key={s.id}
+                                                       type="button"
+                                                       className="w-full text-left px-3 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                                                       onClick={() => {
+                                                            onChange("studentId", s.id);
+                                                            setStudentSearch(
+                                                                 `${s.firstName || ""} ${s.lastName || ""} ${s.motherLastName || ""}`.trim()
+                                                            );
+                                                            setShowStudentDropdown(false);
+                                                       }}
+                                                  >
+                                                       <span className="font-medium">
+                                                            {`${s.firstName || ""} ${s.lastName || ""} ${s.motherLastName || ""}`.trim()}
+                                                       </span>
+                                                       {s.documentNumber && (
+                                                            <span className="text-gray-400 ml-2">— {s.documentNumber}</span>
+                                                       )}
+                                                  </button>
+                                             ))
+                                        )}
+                                   </div>
+                              )}
+                         </div>
                     </FormField>
                     <FormField label="Reportado por" required error={errors.reportedBy}>
                          <input
                               type="text"
                               value={formData.reportedBy || ""}
-                              onChange={(e) => handleChange("reportedBy", e.target.value)}
-                              disabled={readOnly}
-                              placeholder="Nombre de quien reporta"
-                              className={inputClass}
+                              disabled
+                              className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 text-gray-600"
                          />
                     </FormField>
                </div>
@@ -151,7 +266,75 @@ export default function IncidentForm({
                     </FormField>
                </div>
 
-               {/* Row 6: Acción inmediata */}
+               {/* Row 6: Otros estudiantes involucrados */}
+               <FormField label="Otros estudiantes involucrados" error={errors.otherStudentsInvolved}>
+                    {/* Tags de estudiantes seleccionados */}
+                    {selectedOtherIds.length > 0 && (
+                         <div className="flex flex-wrap gap-2 mb-2">
+                              {selectedOtherIds.map((id) => (
+                                   <span
+                                        key={id}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-primary-50 text-primary-700 text-xs font-medium rounded-lg border border-primary-200"
+                                   >
+                                        {getStudentFullName(id)}
+                                        {!readOnly && (
+                                             <button
+                                                  type="button"
+                                                  onClick={() => handleRemoveOtherStudent(id)}
+                                                  className="ml-0.5 text-primary-400 hover:text-primary-700 transition-colors"
+                                             >
+                                                  ×
+                                             </button>
+                                        )}
+                                   </span>
+                              ))}
+                         </div>
+                    )}
+                    {/* Buscador */}
+                    {!readOnly && (
+                         <div className="relative" ref={otherDropdownRef}>
+                              <input
+                                   type="text"
+                                   value={otherSearch}
+                                   onChange={(e) => {
+                                        setOtherSearch(e.target.value);
+                                        setShowOtherDropdown(true);
+                                   }}
+                                   onFocus={() => setShowOtherDropdown(true)}
+                                   placeholder={loadingStudents ? "Cargando..." : "Buscar estudiante para agregar..."}
+                                   className={inputClass}
+                                   autoComplete="off"
+                              />
+                              {showOtherDropdown && (
+                                   <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                                        {loadingStudents ? (
+                                             <div className="px-3 py-2 text-sm text-gray-500">Cargando...</div>
+                                        ) : filteredOtherStudents.length === 0 ? (
+                                             <div className="px-3 py-2 text-sm text-gray-500">No se encontraron estudiantes</div>
+                                        ) : (
+                                             filteredOtherStudents.map((s) => (
+                                                  <button
+                                                       key={s.id}
+                                                       type="button"
+                                                       className="w-full text-left px-3 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                                                       onClick={() => handleAddOtherStudent(s.id)}
+                                                  >
+                                                       <span className="font-medium">
+                                                            {`${s.firstName || ""} ${s.lastName || ""} ${s.motherLastName || ""}`.trim()}
+                                                       </span>
+                                                       {s.documentNumber && (
+                                                            <span className="text-gray-400 ml-2">— {s.documentNumber}</span>
+                                                       )}
+                                                  </button>
+                                             ))
+                                        )}
+                                   </div>
+                              )}
+                         </div>
+                    )}
+               </FormField>
+
+               {/* Row 7: Acción inmediata */}
                <FormField label="Acción inmediata tomada" error={errors.immediateAction}>
                     <textarea
                          value={formData.immediateAction || ""}

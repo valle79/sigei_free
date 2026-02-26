@@ -44,10 +44,30 @@ export function useIncidents() {
           return response;
      }, []);
 
+     const assignResponsible = useCallback(async (id, resolvedBy) => {
+          try {
+               await incidentService.changeStatus(id, "IN_PROGRESS", resolvedBy);
+               alertSuccess("Responsable asignado, incidencia en proceso");
+          } catch (err) {
+               alertApiError(err);
+               throw err;
+          }
+     }, []);
+
      const resolveIncident = useCallback(async (id, resolvedBy) => {
           try {
                await incidentService.resolve(id, resolvedBy);
                alertSuccess("Incidencia resuelta correctamente");
+          } catch (err) {
+               alertApiError(err);
+               throw err;
+          }
+     }, []);
+
+     const closeIncident = useCallback(async (id) => {
+          try {
+               await incidentService.changeStatus(id, "CLOSED");
+               alertSuccess("Incidencia cerrada correctamente");
           } catch (err) {
                alertApiError(err);
                throw err;
@@ -68,7 +88,9 @@ export function useIncidents() {
           fetchAll,
           createIncident,
           updateIncident,
+          assignResponsible,
           resolveIncident,
+          closeIncident,
           deleteIncident,
      };
 }
