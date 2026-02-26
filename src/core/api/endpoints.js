@@ -62,8 +62,13 @@ export const ENDPOINTS = {
           BY_DATE: (date) => `/api/attendance/date/${date}`,
      },
      DISCIPLINE: {
-          INCIDENTS: "/api/incidents",
-          BY_ID: (id) => `/api/incidents/${id}`,
+          INCIDENTS: {
+               BASE: "/api/v1/incidents",
+               BY_ID: (id) => `/api/v1/incidents/${id}`,
+               BY_STUDENT: (studentId) => `/api/v1/incidents/student/${studentId}`,
+               BY_STATUS: (status) => `/api/v1/incidents/status/${status}`,
+               RESOLVE: (id) => `/api/v1/incidents/${id}/resolve`,
+          },
      },
      PSYCHOLOGY: {
           EVALUATIONS: "/api/evaluations",

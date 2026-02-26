@@ -1,24 +1,45 @@
 import apiClient from "@/core/api/apiClient";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export const disciplineService = {
+export const incidentService = {
      getAll: async () => {
-          const { data } = await apiClient.get(ENDPOINTS.DISCIPLINE.BASE);
+          const { data } = await apiClient.get(ENDPOINTS.DISCIPLINE.INCIDENTS.BASE);
           return data;
      },
 
      getById: async (id) => {
-          const { data } = await apiClient.get(ENDPOINTS.DISCIPLINE.BY_ID(id));
+          const { data } = await apiClient.get(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_ID(id));
+          return data;
+     },
+
+     getByStudent: async (studentId) => {
+          const { data } = await apiClient.get(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_STUDENT(studentId));
+          return data;
+     },
+
+     getByStatus: async (status) => {
+          const { data } = await apiClient.get(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_STATUS(status));
           return data;
      },
 
      create: async (payload) => {
-          const { data } = await apiClient.post(ENDPOINTS.DISCIPLINE.BASE, payload);
+          const { data } = await apiClient.post(ENDPOINTS.DISCIPLINE.INCIDENTS.BASE, payload);
           return data;
      },
 
      update: async (id, payload) => {
-          const { data } = await apiClient.put(ENDPOINTS.DISCIPLINE.BY_ID(id), payload);
+          const { data } = await apiClient.put(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_ID(id), payload);
           return data;
+     },
+
+     resolve: async (id, resolvedBy) => {
+          const { data } = await apiClient.patch(
+               `${ENDPOINTS.DISCIPLINE.INCIDENTS.RESOLVE(id)}?resolvedBy=${encodeURIComponent(resolvedBy)}`
+          );
+          return data;
+     },
+
+     delete: async (id) => {
+          await apiClient.delete(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_ID(id));
      },
 };
