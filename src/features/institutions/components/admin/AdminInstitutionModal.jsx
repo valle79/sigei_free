@@ -41,6 +41,8 @@ export default function AdminInstitutionModal({
                          ...prev,
                          address: { ...prev.address, [addressField]: value },
                     };
+               } else if (field === "schedules") {
+                    updated = { ...prev, schedules: value };
                } else {
                     updated = { ...prev, [field]: value };
                }
@@ -58,8 +60,9 @@ export default function AdminInstitutionModal({
           const newErrors = {};
 
           if (!isEditing) {
-               if (!current.modularCode?.trim()) newErrors.modularCode = "Código modular requerido";
+               if (!current.codeInstitution?.trim()) newErrors.codeInstitution = "Código de institución requerido";
                if (!current.name?.trim()) newErrors.name = "Nombre requerido";
+               if (!current.institutionType) newErrors.institutionType = "Tipo de institución requerido";
                if (!current.level) newErrors.level = "Nivel requerido";
           }
 

@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { institutionService } from "../services/institutionService";
+import { parseInstitutionFromApi } from "../models/institutionModel";
 import {
      alertApiError,
      alertCreated,
@@ -21,7 +22,8 @@ export function useInstitutions() {
           try {
                const response = await institutionService.getAll();
                const data = isSuccessResponse(response) ? extractData(response) : response;
-               setInstitutions(Array.isArray(data) ? data : []);
+               const list = Array.isArray(data) ? data : [];
+               setInstitutions(list.map(parseInstitutionFromApi));
           } catch (err) {
                setError(err);
                alertApiError(err);
@@ -50,9 +52,9 @@ export function useInstitutions() {
           alertDeleted("Institución");
      }, []);
 
-     const toggleStatus = useCallback(async (id) => {
+     const toggleStatus = useCallback(async (id, currentStatus) => {
           try {
-               await institutionService.toggleStatus(id);
+               await institutionService.toggleStatus(id, currentStatus);
                alertSuccess("Estado actualizado correctamente");
           } catch (err) {
                alertApiError(err);

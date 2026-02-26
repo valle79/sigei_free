@@ -4,6 +4,12 @@ import StatusSwitch from "../shared/StatusSwitch";
 import { INSTITUTION_STATUS } from "../../models/institutionModel";
 import { Eye, Pencil } from "lucide-react";
 
+const INSTITUTION_STATUS_FILTERS = [
+     { value: "all", label: "Todos" },
+     { value: INSTITUTION_STATUS.ACTIVE, label: "Activos" },
+     { value: INSTITUTION_STATUS.INACTIVE, label: "Inactivos" },
+];
+
 export default function InstitutionTable({
      institutions,
      onView,
@@ -27,7 +33,9 @@ export default function InstitutionTable({
                render: (row) => (
                     <div>
                          <p className="font-medium text-gray-800">{row.name}</p>
-                         <p className="text-xs text-gray-400">{row.level}</p>
+                         <p className="text-xs text-gray-400">
+                              {[row.institutionType, row.level].filter(Boolean).join(" · ")}
+                         </p>
                     </div>
                ),
           },
@@ -110,6 +118,7 @@ export default function InstitutionTable({
                data={institutions}
                emptyMessage="No se encontraron instituciones"
                pageSize={10}
+               statusFilters={INSTITUTION_STATUS_FILTERS}
           />
      );
 }

@@ -14,37 +14,25 @@ export default function ClassroomTable({
                key: "name",
                label: "Aula",
                render: (row) => (
-                    <span className="font-semibold text-gray-800">{row.name}</span>
-               ),
-          },
-          {
-               key: "section",
-               label: "Sección",
-               width: "100px",
-               render: (row) => (
-                    <Badge variant="purple" size="sm">
-                         {row.section || "—"}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                         {row.color && (
+                              <span
+                                   className="w-3 h-3 rounded-full inline-block flex-shrink-0"
+                                   style={{ backgroundColor: row.color }}
+                              />
+                         )}
+                         <span className="font-semibold text-gray-800">{row.name}</span>
+                    </div>
                ),
           },
           {
                key: "age",
                label: "Edad",
-               width: "80px",
-               render: (row) => (
-                    <span className="text-sm text-gray-600">
-                         {row.age ? `${row.age} años` : "—"}
-                    </span>
-               ),
-          },
-          {
-               key: "shift",
-               label: "Turno",
                width: "100px",
                render: (row) => (
-                    <Badge variant="info" size="sm">
-                         {row.shift || "—"}
-                    </Badge>
+                    <span className="text-sm text-gray-600">
+                         {row.age || "—"}
+                    </span>
                ),
           },
           {

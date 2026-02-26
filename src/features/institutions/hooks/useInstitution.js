@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { institutionService } from "../services/institutionService";
+import { parseInstitutionFromApi } from "../models/institutionModel";
 import {
      alertApiError,
      alertUpdated,
@@ -16,7 +17,8 @@ export function useInstitution() {
           setError(null);
           try {
                const response = await institutionService.getById(id);
-               const data = isSuccessResponse(response) ? extractData(response) : response;
+               const raw = isSuccessResponse(response) ? extractData(response) : response;
+               const data = parseInstitutionFromApi(raw);
                setInstitution(data);
                return data;
           } catch (err) {

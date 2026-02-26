@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { classroomService } from "../services/classroomService";
+import { parseClassroomFromApi } from "../models/classroomModel";
 import {
      alertApiError,
      alertCreated,
@@ -20,7 +21,8 @@ export function useClassrooms(institutionId) {
           try {
                const response = await classroomService.getAll(institutionId);
                const data = isSuccessResponse(response) ? extractData(response) : response;
-               setClassrooms(Array.isArray(data) ? data : []);
+               const list = Array.isArray(data) ? data : [];
+               setClassrooms(list.map(parseClassroomFromApi));
           } catch (err) {
                setError(err);
                alertApiError(err);
@@ -41,9 +43,9 @@ export function useClassrooms(institutionId) {
           return response;
      }, [institutionId]);
 
-     const toggleStatus = useCallback(async (classroomId) => {
+     const toggleStatus = useCallback(async (classroomId, currentStatus) => {
           try {
-               await classroomService.toggleStatus(institutionId, classroomId);
+               await classroomService.toggleStatus(institutionId, classroomId, currentStatus);
                alertSuccess("Estado del aula actualizado");
           } catch (err) {
                alertApiError(err);

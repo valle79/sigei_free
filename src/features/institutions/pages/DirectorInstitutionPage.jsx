@@ -47,7 +47,7 @@ export default function DirectorInstitutionPage() {
           const term = classroomSearch.toLowerCase();
           return (
                c.name?.toLowerCase().includes(term) ||
-               c.section?.toLowerCase().includes(term)
+               c.age?.toLowerCase().includes(term)
           );
      });
 
@@ -72,7 +72,7 @@ export default function DirectorInstitutionPage() {
      }
 
      async function handleToggleClassroomStatus(classroom) {
-          await toggleClassroomStatus(classroom.id);
+          await toggleClassroomStatus(classroom.id, classroom.status);
           fetchClassrooms();
      }
 

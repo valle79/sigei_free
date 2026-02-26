@@ -4,38 +4,41 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 export const classroomService = {
      getAll: async (institutionId) => {
           const { data } = await apiClient.get(
-               ENDPOINTS.INSTITUTIONS.CLASSROOMS.BASE(institutionId)
+               ENDPOINTS.CLASSROOMS.BY_INSTITUTION(institutionId)
           );
           return data;
      },
 
      getById: async (institutionId, classroomId) => {
           const { data } = await apiClient.get(
-               ENDPOINTS.INSTITUTIONS.CLASSROOMS.BY_ID(institutionId, classroomId)
+               ENDPOINTS.CLASSROOMS.BY_ID(classroomId)
           );
           return data;
      },
 
      create: async (institutionId, payload) => {
           const { data } = await apiClient.post(
-               ENDPOINTS.INSTITUTIONS.CLASSROOMS.BASE(institutionId),
-               payload
+               ENDPOINTS.CLASSROOMS.BASE,
+               { ...payload, institutionId }
           );
           return data;
      },
 
      update: async (institutionId, classroomId, payload) => {
           const { data } = await apiClient.put(
-               ENDPOINTS.INSTITUTIONS.CLASSROOMS.BY_ID(institutionId, classroomId),
+               ENDPOINTS.CLASSROOMS.BY_ID(classroomId),
                payload
           );
           return data;
      },
 
-     toggleStatus: async (institutionId, classroomId) => {
-          const { data } = await apiClient.patch(
-               ENDPOINTS.INSTITUTIONS.CLASSROOMS.TOGGLE_STATUS(institutionId, classroomId)
-          );
-          return data;
+     toggleStatus: async (institutionId, classroomId, currentStatus) => {
+          if (currentStatus === "ACTIVE" || currentStatus === "A") {
+               const { data } = await apiClient.delete(ENDPOINTS.CLASSROOMS.BY_ID(classroomId));
+               return data;
+          } else {
+               const { data } = await apiClient.patch(ENDPOINTS.CLASSROOMS.RESTORE(classroomId));
+               return data;
+          }
      },
 };

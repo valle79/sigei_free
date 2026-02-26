@@ -67,7 +67,7 @@ export default function AdminInstitutionsPage() {
      }
 
      async function handleToggleStatus(institution) {
-          await toggleStatus(institution.id);
+          await toggleStatus(institution.id, institution.status);
           fetchAll();
      }
 

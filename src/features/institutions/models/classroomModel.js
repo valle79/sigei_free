@@ -1,6 +1,6 @@
 export const CLASSROOM_STATUS = {
-     ACTIVE: "A",
-     INACTIVE: "I",
+     ACTIVE: "ACTIVE",
+     INACTIVE: "INACTIVE",
 };
 
 export const CLASSROOM_STATUS_LABELS = {
@@ -14,42 +14,51 @@ export const CLASSROOM_SHIFTS = [
 ];
 
 export const CLASSROOM_AGES = [
-     { value: "3", label: "3 años" },
-     { value: "4", label: "4 años" },
-     { value: "5", label: "5 años" },
+     { value: "3 años", label: "3 años" },
+     { value: "4 años", label: "4 años" },
+     { value: "5 años", label: "5 años" },
+];
+
+export const CLASSROOM_COLORS = [
+     { value: "#EF4444", label: "Rojo" },
+     { value: "#F59E0B", label: "Amarillo" },
+     { value: "#10B981", label: "Verde" },
+     { value: "#3B82F6", label: "Azul" },
+     { value: "#8B5CF6", label: "Morado" },
+     { value: "#EC4899", label: "Rosa" },
+     { value: "#F97316", label: "Naranja" },
+     { value: "#06B6D4", label: "Cian" },
 ];
 
 export function createEmptyClassroom() {
      return {
           id: null,
           name: "",
-          section: "",
           age: "",
-          shift: "",
           capacity: "",
+          color: "",
           status: CLASSROOM_STATUS.ACTIVE,
      };
 }
 
 export function formatClassroomForApi(classroom) {
      return {
-          name: classroom.name,
-          section: classroom.section,
-          age: classroom.age,
-          shift: classroom.shift,
+          classroomName: classroom.name,
+          classroomAge: classroom.age,
           capacity: Number(classroom.capacity),
+          color: classroom.color || null,
      };
 }
 
 export function parseClassroomFromApi(apiData) {
      return {
           id: apiData.id,
-          name: apiData.name || "",
-          section: apiData.section || "",
-          age: apiData.age || "",
-          shift: apiData.shift || "",
+          name: apiData.classroomName || apiData.name || "",
+          age: apiData.classroomAge || apiData.age || "",
           capacity: apiData.capacity || "",
+          color: apiData.color || "",
           status: apiData.status || CLASSROOM_STATUS.ACTIVE,
+          institutionId: apiData.institutionId || null,
           createdAt: apiData.createdAt || null,
           updatedAt: apiData.updatedAt || null,
      };

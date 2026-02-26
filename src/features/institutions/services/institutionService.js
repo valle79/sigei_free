@@ -27,8 +27,13 @@ export const institutionService = {
           return data;
      },
 
-     toggleStatus: async (id) => {
-          const { data } = await apiClient.patch(ENDPOINTS.INSTITUTIONS.TOGGLE_STATUS(id));
-          return data;
+     toggleStatus: async (id, currentStatus) => {
+          if (currentStatus === "ACTIVE") {
+               const { data } = await apiClient.delete(ENDPOINTS.INSTITUTIONS.BY_ID(id));
+               return data;
+          } else {
+               const { data } = await apiClient.patch(ENDPOINTS.INSTITUTIONS.RESTORE(id));
+               return data;
+          }
      },
 };
