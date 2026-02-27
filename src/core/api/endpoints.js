@@ -76,7 +76,18 @@ export const ENDPOINTS = {
           SESSIONS: "/api/sessions",
      },
      EVENTS: {
-          BASE: "/api/events",
-          BY_ID: (id) => `/api/events/${id}`,
+          BASE: "/api/v1/events",
+          BY_ID: (id) => `/api/v1/events/${id}`,
+          BY_INSTITUTION: (institutionId) => `/api/v1/events/institution/${institutionId}`,
+          INACTIVE: "/api/v1/events/inactive",
+          RESTORE: (id) => `/api/v1/events/${id}/restore`,
+     },
+     CALENDARS: {
+          BASE: "/api/v1/calendars",
+          BY_ID: (id) => `/api/v1/calendars/${id}`,
+          BY_INSTITUTION: (institutionId) => `/api/v1/calendars/institution/${institutionId}`,
+          WITH_EVENTS: (id) => `/api/v1/calendars/${id}/events`,
+          IMPORT: "/api/v1/calendars/import",
+          ADD_EVENTS: (id) => `/api/v1/calendars/${id}/events`,
      },
 };

@@ -17,6 +17,7 @@ import { InstitutionsListPage } from "@/features/institutions";
 import { StudentsListPage } from "@/features/students";
 import FamiliaMyChildrenPage from "@/features/students/components/familia/FamiliaMyChildrenPage";
 import { IncidentsPage } from "@/features/discipline";
+import { EventsPage } from "@/features/events";
 import { getRouteByRole } from "@/core/utils/constants";
 
 function RootRedirect() {
@@ -87,6 +88,7 @@ export default function AppRouter() {
                     <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="documentos" element={<EnDesarrollo titulo="Documentos" />} />
                     <Route path="horarios" element={<EnDesarrollo titulo="Horarios" />} />
+                    <Route path="eventos" element={<EventsPage />} />
                </Route>
 
                <Route

@@ -1,67 +1,77 @@
+// Event Types (basado en el backend)
+export const EVENT_TYPES = {
+     CIVICO: "CIVICO",
+     CULTURAL: "CULTURAL",
+     RELIGIOSO: "RELIGIOSO",
+     INSTITUCIONAL: "INSTITUCIONAL",
+};
+
+export const EVENT_TYPE_LABELS = {
+     [EVENT_TYPES.CIVICO]: "Cívico",
+     [EVENT_TYPES.CULTURAL]: "Cultural",
+     [EVENT_TYPES.RELIGIOSO]: "Religioso",
+     [EVENT_TYPES.INSTITUCIONAL]: "Institucional",
+};
+
+export const EVENT_TYPE_OPTIONS = Object.keys(EVENT_TYPES).map((key) => ({
+     value: EVENT_TYPES[key],
+     label: EVENT_TYPE_LABELS[EVENT_TYPES[key]],
+}));
+
+// Event Status
 export const EVENT_STATUS = {
-     ACTIVE: "A",
-     INACTIVE: "I",
-     COMPLETED: "C",
-     CANCELLED: "X",
+     ACTIVE: "ACTIVE",
+     INACTIVE: "INACTIVE",
 };
 
 export const EVENT_STATUS_LABELS = {
      [EVENT_STATUS.ACTIVE]: "Activo",
      [EVENT_STATUS.INACTIVE]: "Inactivo",
-     [EVENT_STATUS.COMPLETED]: "Completado",
-     [EVENT_STATUS.CANCELLED]: "Cancelado",
 };
 
-export const EVENT_TYPES = [
-     "REUNIÓN",
-     "ACTIVIDAD",
-     "CEREMONIA",
-     "TALLER",
-     "CAPACITACIÓN",
-     "DEPORTIVO",
-     "CULTURAL",
-];
-
+// Factory para crear evento vacío
 export function createEmptyEvent() {
      return {
-          id: null,
           title: "",
           description: "",
-          type: "",
-          date: "",
-          startTime: "",
-          endTime: "",
-          location: "",
-          organizer: "",
-          status: EVENT_STATUS.ACTIVE,
+          startDate: "",
+          endDate: "",
+          eventType: EVENT_TYPES.CIVICO,
+          isHoliday: false,
+          isRecurring: false,
+          isNational: false,
+          affectsClasses: false,
      };
 }
 
-export function formatEventForApi(event) {
+// Formatear para enviar al backend (CREATE)
+export function formatEventForCreate(event, institutionId, userId) {
+     return {
+          institutionId,
+          title: event.title,
+          description: event.description,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          eventType: event.eventType,
+          isHoliday: event.isHoliday || false,
+          isRecurring: event.isRecurring || false,
+          isNational: event.isNational || false,
+          affectsClasses: event.affectsClasses || false,
+          createdBy: userId,
+     };
+}
+
+// Formatear para actualizar (UPDATE)
+export function formatEventForUpdate(event) {
      return {
           title: event.title,
           description: event.description,
-          type: event.type,
-          date: event.date,
-          startTime: event.startTime,
-          endTime: event.endTime,
-          location: event.location,
-          organizer: event.organizer,
-     };
-}
-
-export function parseEventFromApi(apiData) {
-     return {
-          id: apiData.id,
-          title: apiData.title || "",
-          description: apiData.description || "",
-          type: apiData.type || "",
-          date: apiData.date || "",
-          startTime: apiData.startTime || "",
-          endTime: apiData.endTime || "",
-          location: apiData.location || "",
-          organizer: apiData.organizer || "",
-          status: apiData.status || EVENT_STATUS.ACTIVE,
-          createdAt: apiData.createdAt || null,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          eventType: event.eventType,
+          isHoliday: event.isHoliday || false,
+          isRecurring: event.isRecurring || false,
+          isNational: event.isNational || false,
+          affectsClasses: event.affectsClasses || false,
      };
 }

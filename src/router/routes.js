@@ -25,6 +25,7 @@ export const ROUTES = {
           ESTUDIANTES: "/secretaria/estudiantes",
           DOCUMENTOS: "/secretaria/documentos",
           HORARIOS: "/secretaria/horarios",
+          EVENTOS: "/secretaria/eventos",
      },
 
      DOCENTE: {

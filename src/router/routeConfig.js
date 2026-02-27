@@ -7,6 +7,7 @@ import {
      BookOpen,
      ClipboardList,
      CalendarDays,
+     Calendar,
      FileText,
      Bell,
      Brain,
@@ -42,6 +43,7 @@ const secretariaMenu = [
      { label: "Estudiantes", path: ROUTES.SECRETARIA.ESTUDIANTES, icon: GraduationCap },
      { label: "Documentos", path: ROUTES.SECRETARIA.DOCUMENTOS, icon: FileText },
      { label: "Horarios", path: ROUTES.SECRETARIA.HORARIOS, icon: CalendarDays },
+     { label: "Eventos", path: ROUTES.SECRETARIA.EVENTOS, icon: Calendar },
 ];
 
 const docenteMenu = [
