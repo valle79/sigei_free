@@ -17,6 +17,7 @@ export const ROUTES = {
           ESTUDIANTES: "/direccion/estudiantes",
           REPORTES: "/direccion/reportes",
           COMUNICADOS: "/direccion/comunicados",
+          ACADEMIC: "/direccion/academic",
      },
 
      SECRETARIA: {
@@ -31,6 +32,7 @@ export const ROUTES = {
      DOCENTE: {
           ROOT: "/docente",
           CURSOS: "/docente/cursos",
+          CURSO_DETAIL: "/docente/cursos/:courseId",
           ASISTENCIA: "/docente/asistencia",
           CALIFICACIONES: "/docente/calificaciones",
           HORARIO: "/docente/horario",

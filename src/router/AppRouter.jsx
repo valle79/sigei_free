@@ -18,6 +18,8 @@ import { StudentsListPage } from "@/features/students";
 import FamiliaMyChildrenPage from "@/features/students/components/familia/FamiliaMyChildrenPage";
 import { IncidentsPage } from "@/features/discipline";
 import { EventsPage } from "@/features/events";
+import AcademicPage from "@/features/academic/pages/AcademicPage";
+import CourseDetailPage from "@/features/academic/pages/CourseDetailPage";
 import { getRouteByRole } from "@/core/utils/constants";
 
 function RootRedirect() {
@@ -70,7 +72,7 @@ export default function AppRouter() {
                     <Route index element={<DireccionDashboard />} />
                     <Route path="institucion" element={<InstitutionsListPage />} />
                     <Route path="personal" element={<EnDesarrollo titulo="Personal" />} />
-                    <Route path="estudiantes" element={<EnDesarrollo titulo="Estudiantes" />} />
+                    <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
                </Route>
@@ -100,7 +102,8 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<DocenteDashboard />} />
-                    <Route path="cursos" element={<EnDesarrollo titulo="Mis Cursos" />} />
+                    <Route path="cursos" element={<AcademicPage />} />
+                    <Route path="cursos/:courseId" element={<CourseDetailPage />} />
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="calificaciones" element={<EnDesarrollo titulo="Calificaciones" />} />
                     <Route path="horario" element={<EnDesarrollo titulo="Horario" />} />

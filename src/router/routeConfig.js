@@ -17,6 +17,7 @@ import {
      MessageSquare,
      BarChart3,
      Shield,
+     BookOpenCheck,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 
@@ -33,6 +34,7 @@ const direccionMenu = [
      { label: "Mi Institución", path: ROUTES.DIRECCION.INSTITUCION, icon: Building2 },
      { label: "Personal", path: ROUTES.DIRECCION.PERSONAL, icon: UserCog },
      { label: "Estudiantes", path: ROUTES.DIRECCION.ESTUDIANTES, icon: GraduationCap },
+     { label: "Cursos", path: ROUTES.DIRECCION.ESTUDIANTES, icon: BookOpenCheck },
      { label: "Reportes", path: ROUTES.DIRECCION.REPORTES, icon: BarChart3 },
      { label: "Comunicados", path: ROUTES.DIRECCION.COMUNICADOS, icon: Bell },
 ];
@@ -48,7 +50,7 @@ const secretariaMenu = [
 
 const docenteMenu = [
      { label: "Dashboard", path: ROUTES.DOCENTE.ROOT, icon: LayoutDashboard },
-     { label: "Mis Cursos", path: ROUTES.DOCENTE.CURSOS, icon: BookOpen },
+     { label: "Cursos", path: ROUTES.DOCENTE.CURSOS, icon: BookOpenCheck },
      { label: "Asistencia", path: ROUTES.DOCENTE.ASISTENCIA, icon: ClipboardList },
      { label: "Calificaciones", path: ROUTES.DOCENTE.CALIFICACIONES, icon: FileText },
      { label: "Horario", path: ROUTES.DOCENTE.HORARIO, icon: CalendarDays },

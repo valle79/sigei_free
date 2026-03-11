@@ -50,8 +50,34 @@ export const ENDPOINTS = {
           BY_ID: (id) => `/api/enrollments/${id}`,
      },
      ACADEMIC: {
-          COURSES: "/api/courses",
-          COMPETENCIES: "/api/competencies",
+          COURSES: {
+               BASE: "/api/v1/courses",
+               BY_ID: (id) => `/api/v1/courses/${id}`,
+               BY_INSTITUTION: (institutionId) => `/api/v1/courses/institution/${institutionId}`,
+               ACTIVE_BY_INSTITUTION: (institutionId) => `/api/v1/courses/institution/${institutionId}/active`,
+               RESTORE: (id) => `/api/v1/courses/${id}/restore`,
+          },
+          COMPETENCIES: {
+               BASE: "/api/v1/competencies",
+               BY_ID: (id) => `/api/v1/competencies/${id}`,
+               BY_COURSE: (courseId) => `/api/v1/competencies/course/${courseId}`,
+               ACTIVE_BY_COURSE: (courseId) => `/api/v1/competencies/course/${courseId}/active`,
+               RESTORE: (id) => `/api/v1/competencies/${id}/restore`,
+          },
+          CAPACITIES: {
+               BASE: "/api/v1/capacities",
+               BY_ID: (id) => `/api/v1/capacities/${id}`,
+               BY_COMPETENCY: (competencyId) => `/api/v1/capacities/competency/${competencyId}`,
+               ACTIVE_BY_COMPETENCY: (competencyId) => `/api/v1/capacities/competency/${competencyId}/active`,
+               RESTORE: (id) => `/api/v1/capacities/${id}/restore`,
+          },
+          PERFORMANCES: {
+               BASE: "/api/v1/performances",
+               BY_ID: (id) => `/api/v1/performances/${id}`,
+               BY_CAPACITY: (capacityId) => `/api/v1/performances/capacity/${capacityId}`,
+               ACTIVE_BY_CAPACITY: (capacityId) => `/api/v1/performances/capacity/${capacityId}/active`,
+               RESTORE: (id) => `/api/v1/performances/${id}/restore`,
+          },
      },
      GRADES: {
           BASE: "/api/grades",
