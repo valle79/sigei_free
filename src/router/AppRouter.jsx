@@ -22,6 +22,7 @@ import { IncidentsPage } from "@/features/discipline";
 import { EventsPage } from "@/features/events";
 import AcademicPage from "@/features/academic/pages/AcademicPage";
 import CourseDetailPage from "@/features/academic/pages/CourseDetailPage";
+import { TeachersListPage, TeacherSchedulePage } from "@/features/teachers";
 import { getRouteByRole } from "@/core/utils/constants";
 
 function RootRedirect() {
@@ -73,7 +74,7 @@ export default function AppRouter() {
                >
                     <Route index element={<DireccionDashboard />} />
                     <Route path="institucion" element={<InstitutionsListPage />} />
-                    <Route path="personal" element={<EnDesarrollo titulo="Personal" />} />
+                    <Route path="personal" element={<TeachersListPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
@@ -109,7 +110,7 @@ export default function AppRouter() {
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="calificaciones" element={<GradesPage />} />
                     {notesRoutes}
-                    <Route path="horario" element={<EnDesarrollo titulo="Horario" />} />
+                    <Route path="horario" element={<TeacherSchedulePage />} />
                </Route>
 
                <Route

@@ -13,6 +13,23 @@ export const ENDPOINTS = {
           BY_INSTITUTION: (institutionId) => `/api/users/institution/${institutionId}`,
           RESTORE: (id) => `/api/users/${id}/restore`,
      },
+     TEACHER_ASSIGNMENTS: {
+          BASE: "/api/teacher-assignments",
+          BY_ID: (id) => `/api/teacher-assignments/${id}`,
+          BY_TEACHER: (teacherUserId) => `/api/teacher-assignments/teacher/${teacherUserId}`,
+          BY_INSTITUTION: (institutionId) => `/api/teacher-assignments/institution/${institutionId}`,
+          BY_ACADEMIC_YEAR: (year) => `/api/teacher-assignments/academic-year/${year}`,
+          BY_STATUS: (status) => `/api/teacher-assignments/status/${status}`,
+          BY_TYPE: (type) => `/api/teacher-assignments/type/${type}`,
+          RESTORE: (id) => `/api/teacher-assignments/${id}/restore`,
+     },
+     ASSIGNMENTS_MANAGEMENT: {
+          BASE: "/api/assignments-management",
+          CLASSROOMS: (assignmentId) => `/api/assignments-management/${assignmentId}/classrooms`,
+          CLASSROOM_BY_ID: (assignmentId, classroomId) =>
+               `/api/assignments-management/${assignmentId}/classrooms/${classroomId}`,
+          SCHEDULES: (assignmentId) => `/api/assignments-management/${assignmentId}/schedules`,
+     },
      INSTITUTIONS: {
           BASE: "/api/institutions",
           BY_ID: (id) => `/api/institutions/${id}`,
