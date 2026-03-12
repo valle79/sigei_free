@@ -3,6 +3,8 @@ import { useAuth } from "@/core/auth/AuthContext";
 import ProtectedRoute from "@/core/auth/ProtectedRoute";
 import { MainLayout } from "@/shared/components/layout";
 import { EnDesarrollo } from "@/shared/components/feedback";
+import GradesPage from "@/features/grades/pages/GradesPage";
+import { notesRoutes } from "@/router/notes.routes";
 import { LoginPage } from "@/features/auth";
 import {
      AdminDashboard,
@@ -105,7 +107,8 @@ export default function AppRouter() {
                     <Route path="cursos" element={<AcademicPage />} />
                     <Route path="cursos/:courseId" element={<CourseDetailPage />} />
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
-                    <Route path="calificaciones" element={<EnDesarrollo titulo="Calificaciones" />} />
+                    <Route path="calificaciones" element={<GradesPage />} />
+                    {notesRoutes}
                     <Route path="horario" element={<EnDesarrollo titulo="Horario" />} />
                </Route>
 
