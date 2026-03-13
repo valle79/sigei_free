@@ -13,6 +13,18 @@ import { useAuth } from "@/core/auth/AuthContext";
 import { SearchInput } from "@/shared/components/form";
 import { Badge, Button, Card, Input, Modal, Select, Table } from "@/shared/components/ui";
 import { LoadingScreen, alertWarning } from "@/shared/components/feedback";
+import {
+     filterDocumentInput,
+     filterDigitsOnly,
+     filterNameInput,
+     filterPhoneInput,
+     getDocumentError,
+     isRequired,
+     isValidDocumentNumber,
+     isValidEmail,
+     isValidName,
+     isValidPhone,
+} from "@/core/utils/validators";
 import { useTeacherAssignments } from "../hooks/useTeacherAssignments";
 import {
      ASSIGNMENT_STATUS,
@@ -62,9 +74,21 @@ function hasTimeOverlap(startA, endA, startB, endB) {
      return bStart < aEnd && bEnd > aStart;
 }
 
+function getAcademicYearBounds(academicYear) {
+     if (!/^\d{4}$/.test(String(academicYear || ""))) {
+          return null;
+     }
+
+     return {
+          minDate: `${academicYear}-03-01`,
+          maxDate: `${academicYear}-12-31`,
+     };
+}
+
 export default function DirectorTeachersAssignmentsPage() {
      const { user } = useAuth();
      const institutionId = user?.institutionId;
+     const [defaultAcademicYear] = useState(() => String(new Date().getFullYear()));
 
      const {
           teachers,
@@ -91,9 +115,13 @@ export default function DirectorTeachersAssignmentsPage() {
      const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
      const [teacherSearch, setTeacherSearch] = useState("");
      const [assignmentSearch, setAssignmentSearch] = useState("");
+     const [teacherErrors, setTeacherErrors] = useState({});
+     const [assignmentErrors, setAssignmentErrors] = useState({});
 
      const [teacherForm, setTeacherForm] = useState(createEmptyTeacherUser(institutionId));
-     const [assignmentForm, setAssignmentForm] = useState(createEmptyAssignment("", institutionId));
+     const [assignmentForm, setAssignmentForm] = useState(
+          createEmptyAssignment("", institutionId, defaultAcademicYear)
+     );
 
      const [selectedClassroomId, setSelectedClassroomId] = useState("");
      const [isPrimaryClassroom, setIsPrimaryClassroom] = useState(false);
@@ -115,10 +143,10 @@ export default function DirectorTeachersAssignmentsPage() {
           ]);
      }, [institutionId, fetchTeachers, fetchAssignments, fetchInstitutionClassrooms]);
 
-     useEffect(() => {
-          setTeacherForm(createEmptyTeacherUser(institutionId));
-          setAssignmentForm(createEmptyAssignment("", institutionId));
-     }, [institutionId]);
+     const academicYearBounds = useMemo(
+          () => getAcademicYearBounds(assignmentForm.academicYear),
+          [assignmentForm.academicYear]
+     );
 
      const teachersById = useMemo(() => {
           const map = new Map();
@@ -221,7 +249,7 @@ export default function DirectorTeachersAssignmentsPage() {
           },
           {
                key: "academicYear",
-               label: "Anio",
+               label: "Año",
                render: (row) => row.academicYear || "-",
           },
           {
@@ -294,15 +322,181 @@ export default function DirectorTeachersAssignmentsPage() {
           }
      }
 
+     function openTeacherModal() {
+          setTeacherForm(createEmptyTeacherUser(institutionId));
+          setTeacherErrors({});
+          setTeacherModalOpen(true);
+     }
+
+     function closeTeacherModal() {
+          setTeacherModalOpen(false);
+          setTeacherErrors({});
+     }
+
+     function openAssignmentModal() {
+          setAssignmentForm(createEmptyAssignment("", institutionId, defaultAcademicYear));
+          setAssignmentErrors({});
+          setAssignmentModalOpen(true);
+     }
+
+     function closeAssignmentModal() {
+          setAssignmentModalOpen(false);
+          setAssignmentErrors({});
+     }
+
+     function handleTeacherFieldChange(field, value) {
+          setTeacherForm((prev) => ({ ...prev, [field]: value }));
+          if (teacherErrors[field]) {
+               setTeacherErrors((prev) => ({ ...prev, [field]: undefined }));
+          }
+     }
+
+     function handleTeacherDocumentTypeChange(value) {
+          setTeacherForm((prev) => ({
+               ...prev,
+               documentType: value,
+               documentNumber: "",
+          }));
+          setTeacherErrors((prev) => ({
+               ...prev,
+               documentType: undefined,
+               documentNumber: undefined,
+          }));
+     }
+
+     function handleAssignmentFieldChange(field, value) {
+          setAssignmentForm((prev) => ({ ...prev, [field]: value }));
+          setAssignmentErrors((prev) => {
+               if (field === "startDate" || field === "endDate" || field === "academicYear") {
+                    return {
+                         ...prev,
+                         startDate: undefined,
+                         endDate: undefined,
+                         academicYear: undefined,
+                    };
+               }
+
+               if (prev[field]) {
+                    return { ...prev, [field]: undefined };
+               }
+
+               return prev;
+          });
+     }
+
+     function validateTeacherForm() {
+          const newErrors = {};
+
+          if (!isRequired(teacherForm.firstName)) {
+               newErrors.firstName = "Nombres requeridos";
+          } else if (!isValidName(teacherForm.firstName)) {
+               newErrors.firstName = "Solo se permiten letras y espacios";
+          }
+
+          if (!isRequired(teacherForm.lastName)) {
+               newErrors.lastName = "Apellido paterno requerido";
+          } else if (!isValidName(teacherForm.lastName)) {
+               newErrors.lastName = "Solo se permiten letras y espacios";
+          }
+
+          if (!isRequired(teacherForm.motherLastName)) {
+               newErrors.motherLastName = "Apellido materno requerido";
+          } else if (!isValidName(teacherForm.motherLastName)) {
+               newErrors.motherLastName = "Solo se permiten letras y espacios";
+          }
+
+          if (!isRequired(teacherForm.documentType)) {
+               newErrors.documentType = "Tipo de documento requerido";
+          }
+
+          if (!isRequired(teacherForm.documentNumber)) {
+               newErrors.documentNumber = "Número de documento requerido";
+          } else if (!isValidDocumentNumber(teacherForm.documentType, teacherForm.documentNumber)) {
+               newErrors.documentNumber = getDocumentError(teacherForm.documentType);
+          }
+
+          if (!isRequired(teacherForm.phone)) {
+               newErrors.phone = "Teléfono requerido";
+          } else if (!isValidPhone(teacherForm.phone)) {
+               newErrors.phone = "Teléfono inválido (9 dígitos y empieza con 9)";
+          }
+
+          if (teacherForm.email && teacherForm.email.trim() && !isValidEmail(teacherForm.email)) {
+               newErrors.email = "Correo electrónico inválido";
+          }
+
+          setTeacherErrors(newErrors);
+          return Object.keys(newErrors).length === 0;
+     }
+
+     function validateAssignmentForm() {
+          const newErrors = {};
+
+          if (!isRequired(assignmentForm.teacherUserId)) {
+               newErrors.teacherUserId = "Debe seleccionar un docente";
+          }
+
+          if (!isRequired(assignmentForm.startDate)) {
+               newErrors.startDate = "Fecha de inicio requerida";
+          }
+
+          if (!isRequired(assignmentForm.endDate)) {
+               newErrors.endDate = "Fecha de fin requerida";
+          }
+
+          if (
+               assignmentForm.startDate &&
+               assignmentForm.endDate &&
+               assignmentForm.startDate > assignmentForm.endDate
+          ) {
+               newErrors.endDate = "La fecha de fin debe ser mayor o igual a la fecha de inicio";
+          }
+
+          if (!isRequired(assignmentForm.academicYear)) {
+               newErrors.academicYear = "Año académico requerido";
+          } else if (!/^\d{4}$/.test(assignmentForm.academicYear)) {
+               newErrors.academicYear = "Debe ingresar un año válido (4 dígitos)";
+          }
+
+          const academicYearBounds = getAcademicYearBounds(assignmentForm.academicYear);
+
+          const startYear = assignmentForm.startDate?.split("-")[0];
+          const endYear = assignmentForm.endDate?.split("-")[0];
+          if (assignmentForm.academicYear && startYear && startYear !== assignmentForm.academicYear) {
+               newErrors.startDate = "La fecha de inicio debe pertenecer al año académico";
+          }
+
+          if (assignmentForm.academicYear && endYear && endYear !== assignmentForm.academicYear) {
+               newErrors.endDate = "La fecha de fin debe pertenecer al año académico";
+          }
+
+          if (academicYearBounds && assignmentForm.startDate && assignmentForm.startDate < academicYearBounds.minDate) {
+               newErrors.startDate = "En inicial, el periodo lectivo inicia en marzo";
+          }
+
+          if (academicYearBounds && assignmentForm.endDate && assignmentForm.endDate > academicYearBounds.maxDate) {
+               newErrors.endDate = "En inicial, el periodo lectivo finaliza en diciembre";
+          }
+
+          setAssignmentErrors(newErrors);
+          return Object.keys(newErrors).length === 0;
+     }
+
      async function handleSubmitTeacher(event) {
           event.preventDefault();
+
+          if (!validateTeacherForm()) return;
+
           await createTeacher(teacherForm);
           setTeacherModalOpen(false);
           setTeacherForm(createEmptyTeacherUser(institutionId));
+          setTeacherErrors({});
      }
 
      async function handleSubmitAssignment(event) {
           event.preventDefault();
+
+          if (!validateAssignmentForm()) return;
 
           if (assignmentForm.startDate && assignmentForm.endDate && assignmentForm.startDate > assignmentForm.endDate) {
                alertWarning("La fecha de inicio no puede ser mayor a la fecha de fin");
@@ -311,7 +505,8 @@ export default function DirectorTeachersAssignmentsPage() {
 
           await createAssignment(assignmentForm);
           setAssignmentModalOpen(false);
-          setAssignmentForm(createEmptyAssignment("", institutionId));
+          setAssignmentForm(createEmptyAssignment("", institutionId, defaultAcademicYear));
+          setAssignmentErrors({});
      }
 
      async function handleAssignClassroom(event) {
@@ -396,10 +591,10 @@ export default function DirectorTeachersAssignmentsPage() {
                          <Button variant="ghost" icon={RefreshCw} onClick={handleRefreshAll}>
                               Actualizar
                          </Button>
-                         <Button variant="outline" icon={UserPlus} onClick={() => setTeacherModalOpen(true)}>
+                         <Button variant="outline" icon={UserPlus} onClick={openTeacherModal}>
                               Nuevo docente
                          </Button>
-                         <Button variant="primary" icon={Plus} onClick={() => setAssignmentModalOpen(true)}>
+                         <Button variant="primary" icon={Plus} onClick={openAssignmentModal}>
                               Nueva asignacion
                          </Button>
                     </div>
@@ -456,7 +651,7 @@ export default function DirectorTeachersAssignmentsPage() {
                     <SearchInput
                          value={assignmentSearch}
                          onChange={setAssignmentSearch}
-                         placeholder="Buscar por docente, tipo o anio..."
+                         placeholder="Buscar por docente, tipo o año..."
                     />
                     <Table
                          columns={assignmentColumns}
@@ -607,7 +802,7 @@ export default function DirectorTeachersAssignmentsPage() {
 
                <Modal
                     isOpen={teacherModalOpen}
-                    onClose={() => setTeacherModalOpen(false)}
+                    onClose={closeTeacherModal}
                     title="Registrar docente"
                     size="lg"
                >
@@ -615,71 +810,69 @@ export default function DirectorTeachersAssignmentsPage() {
                          <Input
                               label="Nombres"
                               value={teacherForm.firstName}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, firstName: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("firstName", event.target.value)}
+                              filter={filterNameInput}
+                              error={teacherErrors.firstName}
                               required
                          />
                          <Input
                               label="Apellido paterno"
                               value={teacherForm.lastName}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, lastName: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("lastName", event.target.value)}
+                              filter={filterNameInput}
+                              error={teacherErrors.lastName}
                               required
                          />
                          <Input
                               label="Apellido materno"
                               value={teacherForm.motherLastName}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, motherLastName: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("motherLastName", event.target.value)}
+                              filter={filterNameInput}
+                              error={teacherErrors.motherLastName}
                               required
                          />
                          <Select
                               label="Tipo documento"
                               value={teacherForm.documentType}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, documentType: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherDocumentTypeChange(event.target.value)}
                               options={[
                                    { value: "DNI", label: "DNI" },
                                    { value: "CNE", label: "CNE" },
                               ]}
+                              error={teacherErrors.documentType}
                          />
                          <Input
                               label="Numero documento"
                               value={teacherForm.documentNumber}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, documentNumber: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("documentNumber", event.target.value)}
+                              filter={(value) => filterDocumentInput(teacherForm.documentType, value)}
+                              maxLength={teacherForm.documentType === "DNI" ? 8 : 12}
+                              error={teacherErrors.documentNumber}
                               required
                          />
                          <Input
                               label="Telefono"
                               value={teacherForm.phone}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, phone: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("phone", event.target.value)}
+                              filter={filterPhoneInput}
+                              maxLength={9}
+                              error={teacherErrors.phone}
                               required
                          />
                          <Input
                               label="Correo"
                               type="email"
                               value={teacherForm.email}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, email: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("email", event.target.value)}
+                              error={teacherErrors.email}
                          />
                          <Input
                               label="Direccion"
                               value={teacherForm.address}
-                              onChange={(event) =>
-                                   setTeacherForm((prev) => ({ ...prev, address: event.target.value }))
-                              }
+                              onChange={(event) => handleTeacherFieldChange("address", event.target.value)}
                          />
                          <div className="md:col-span-2 flex justify-end gap-2 mt-2">
-                              <Button type="button" variant="ghost" onClick={() => setTeacherModalOpen(false)}>
+                              <Button type="button" variant="ghost" onClick={closeTeacherModal}>
                                    Cancelar
                               </Button>
                               <Button type="submit" variant="primary">
@@ -691,7 +884,7 @@ export default function DirectorTeachersAssignmentsPage() {
 
                <Modal
                     isOpen={assignmentModalOpen}
-                    onClose={() => setAssignmentModalOpen(false)}
+                    onClose={closeAssignmentModal}
                     title="Nueva asignacion docente"
                     size="lg"
                >
@@ -699,46 +892,45 @@ export default function DirectorTeachersAssignmentsPage() {
                          <Select
                               label="Docente"
                               value={assignmentForm.teacherUserId}
-                              onChange={(event) =>
-                                   setAssignmentForm((prev) => ({ ...prev, teacherUserId: event.target.value }))
-                              }
+                              onChange={(event) => handleAssignmentFieldChange("teacherUserId", event.target.value)}
                               options={activeTeachers.map((teacher) => ({
                                    value: teacher.id,
                                    label: teacher.fullName,
                               }))}
                               placeholder="Seleccione docente"
+                              error={assignmentErrors.teacherUserId}
                               required
                          />
                          <Select
                               label="Tipo"
                               value={assignmentForm.assignmentType}
-                              onChange={(event) =>
-                                   setAssignmentForm((prev) => ({ ...prev, assignmentType: event.target.value }))
-                              }
+                              onChange={(event) => handleAssignmentFieldChange("assignmentType", event.target.value)}
                               options={ASSIGNMENT_TYPE_OPTIONS}
                          />
                          <Input
                               label="Fecha inicio"
                               type="date"
                               value={assignmentForm.startDate}
-                              onChange={(event) =>
-                                   setAssignmentForm((prev) => ({ ...prev, startDate: event.target.value }))
-                              }
+                              onChange={(event) => handleAssignmentFieldChange("startDate", event.target.value)}
+                              min={academicYearBounds?.minDate}
+                              max={academicYearBounds?.maxDate}
+                              error={assignmentErrors.startDate}
                          />
                          <Input
                               label="Fecha fin"
                               type="date"
                               value={assignmentForm.endDate}
-                              onChange={(event) =>
-                                   setAssignmentForm((prev) => ({ ...prev, endDate: event.target.value }))
-                              }
+                              onChange={(event) => handleAssignmentFieldChange("endDate", event.target.value)}
+                              min={assignmentForm.startDate || academicYearBounds?.minDate}
+                              max={academicYearBounds?.maxDate}
+                              error={assignmentErrors.endDate}
                          />
                          <Input
-                              label="Anio academico"
+                              label="Año académico"
                               value={assignmentForm.academicYear}
-                              onChange={(event) =>
-                                   setAssignmentForm((prev) => ({ ...prev, academicYear: event.target.value }))
-                              }
+                              onChange={(event) => handleAssignmentFieldChange("academicYear", event.target.value)}
+                              filter={(value) => filterDigitsOnly(value, 4)}
+                              error={assignmentErrors.academicYear}
                               placeholder="2026"
                          />
                          <div className="md:col-span-2">
@@ -747,13 +939,11 @@ export default function DirectorTeachersAssignmentsPage() {
                                    className="w-full border border-gray-200 rounded-xl bg-gray-50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                                    rows={3}
                                    value={assignmentForm.notes}
-                                   onChange={(event) =>
-                                        setAssignmentForm((prev) => ({ ...prev, notes: event.target.value }))
-                                   }
+                                   onChange={(event) => handleAssignmentFieldChange("notes", event.target.value)}
                               />
                          </div>
                          <div className="md:col-span-2 flex justify-end gap-2 mt-2">
-                              <Button type="button" variant="ghost" onClick={() => setAssignmentModalOpen(false)}>
+                              <Button type="button" variant="ghost" onClick={closeAssignmentModal}>
                                    Cancelar
                               </Button>
                               <Button type="submit" variant="primary">

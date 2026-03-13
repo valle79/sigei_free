@@ -17,8 +17,4 @@ export const authService = {
           return data;
      },
 
-     getMe: async () => {
-          const { data } = await apiClient.get(ENDPOINTS.USERS.ME);
-          return data;
-     },
 };

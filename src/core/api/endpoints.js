@@ -33,6 +33,7 @@ export const ENDPOINTS = {
      INSTITUTIONS: {
           BASE: "/api/institutions",
           BY_ID: (id) => `/api/institutions/${id}`,
+          DETAIL: (id) => `/api/institutions/${id}/detail`,
           RESTORE: (id) => `/api/institutions/${id}/restore`,
      },
      CLASSROOMS: {

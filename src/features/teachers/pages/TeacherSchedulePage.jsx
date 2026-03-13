@@ -73,7 +73,7 @@ export default function TeacherSchedulePage() {
                                         <div>
                                              <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2">
                                                   <ClipboardList className="w-4 h-4 text-indigo-600" />
-                                                  {formatAssignmentType(assignment.assignmentType)} - {assignment.academicYear || "Sin anio"}
+                                                  {formatAssignmentType(assignment.assignmentType)} - {assignment.academicYear || "Sin año"}
                                              </h2>
                                              <p className="text-sm text-gray-500">
                                                   Periodo: {assignment.startDate || "-"} a {assignment.endDate || "-"}

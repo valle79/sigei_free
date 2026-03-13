@@ -80,14 +80,14 @@ export function parseTeacherUserFromApi(apiData = {}) {
      };
 }
 
-export function createEmptyAssignment(teacherUserId = "", institutionId = "") {
+export function createEmptyAssignment(teacherUserId = "", institutionId = "", academicYear = "") {
      return {
           teacherUserId,
           institutionId,
           assignmentType: "REGULAR",
           startDate: "",
           endDate: "",
-          academicYear: "",
+          academicYear,
           notes: "",
      };
 }

@@ -3,10 +3,48 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 
 export const classroomService = {
      getAll: async (institutionId) => {
-          const { data } = await apiClient.get(
-               ENDPOINTS.CLASSROOMS.BY_INSTITUTION(institutionId)
-          );
-          return data;
+          const normalizeClassroomsResponse = (response) => {
+               const payload = response?.success ? response.data : response;
+               const classrooms = Array.isArray(payload?.classrooms)
+                    ? payload.classrooms
+                    : [];
+
+               if (response?.success) {
+                    return {
+                         ...response,
+                         data: classrooms,
+                    };
+               }
+
+               return classrooms;
+          };
+
+          try {
+               const { data } = await apiClient.get(
+                    ENDPOINTS.CLASSROOMS.BY_INSTITUTION(institutionId)
+               );
+               return data;
+          } catch (error) {
+               if (error?.response?.status !== 404) {
+                    throw error;
+               }
+
+               try {
+                    const { data: detailResponse } = await apiClient.get(
+                         ENDPOINTS.INSTITUTIONS.DETAIL(institutionId)
+                    );
+                    return normalizeClassroomsResponse(detailResponse);
+               } catch (detailError) {
+                    if (detailError?.response?.status !== 404) {
+                         throw detailError;
+                    }
+
+                    const { data: institutionResponse } = await apiClient.get(
+                         ENDPOINTS.INSTITUTIONS.BY_ID(institutionId)
+                    );
+                    return normalizeClassroomsResponse(institutionResponse);
+               }
+          }
      },
 
      getById: async (institutionId, classroomId) => {
