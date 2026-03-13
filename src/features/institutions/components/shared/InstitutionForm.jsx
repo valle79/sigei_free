@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Input, Select } from "@/shared/components/ui";
+import { Input, Select, Button } from "@/shared/components/ui";
 import { FormSection } from "@/shared/components/form";
 import {
      INSTITUTION_LEVELS,
@@ -32,8 +32,11 @@ export default function InstitutionForm({
      onChange,
      errors = {},
      readOnly = false,
+     availableDirectors = []
 }) {
      const [form, setForm] = useState(createEmptyInstitution());
+     const [isChangingDirector, setIsChangingDirector] = useState(false);
+     const [directorAction, setDirectorAction] = useState("NEW");
 
      useEffect(() => {
           if (institution) {
@@ -52,6 +55,7 @@ export default function InstitutionForm({
 
           if (isAdmin) {
                if (isCreating) return false;
+               if (!isCreating && isChangingDirector && fieldName.startsWith("directorData.")) return false;
                return fieldName !== "director";
           }
 
@@ -63,12 +67,52 @@ export default function InstitutionForm({
      }
 
      function handleChange(field, value) {
+          if (field === "isChangingDirector") {
+               if (value === true) {
+                    setForm((prev) => ({
+                         ...prev,
+                         director: null,
+                         directorData: {
+                              firstName: "",
+                              lastName: "",
+                              motherLastName: "",
+                              documentType: "DNI",
+                              documentNumber: "",
+                              email: "",
+                              phone: "",
+                              username: "",
+                         }
+                    }));
+               } else {
+                    if (institution) {
+                         setForm((prev) => ({
+                              ...prev,
+                              director: institution.director || "",
+                              directorData: institution.directorData || prev.directorData
+                         }));
+                    }
+               }
+               onChange?.("isChangingDirector", value);
+               return;
+          }
+          if (field === "directorAction") {
+               setDirectorAction(value);
+               onChange?.("directorAction", value);
+               return;
+          }
           setForm((prev) => {
                if (field.startsWith("address.")) {
                     const addressField = field.split(".")[1];
                     return {
                          ...prev,
                          address: { ...prev.address, [addressField]: value },
+                    };
+               }
+               if (field.startsWith("directorData.")) {
+                    const dirField = field.split(".")[1];
+                    return {
+                         ...prev,
+                         directorData: { ...prev.directorData, [dirField]: value },
                     };
                }
                return { ...prev, [field]: value };
@@ -228,16 +272,145 @@ export default function InstitutionForm({
                               error={errors.dre}
                               placeholder="Ej: DRE LIMA METROPOLITANA"
                          />
-                         <Input
-                              label="Director (ID)"
-                              value={form.director}
-                              onChange={(e) => handleChange("director", e.target.value)}
-                              disabled={getFieldDisabled("director")}
-                              error={errors.director}
-                              placeholder="UUID del director"
-                         />
+                         {!isCreating && (
+                              <div className="flex flex-col justify-end">
+                                   {isChangingDirector ? (
+                                        <div className="flex flex-col gap-3">
+                                             <div className="flex items-center gap-4">
+                                                  <label className="flex items-center gap-2 cursor-pointer">
+                                                       <input 
+                                                            type="radio" 
+                                                            name="directorAction" 
+                                                            value="NEW" 
+                                                            checked={directorAction === "NEW"} 
+                                                            onChange={(e) => handleChange("directorAction", e.target.value)} 
+                                                       />
+                                                       <span className="text-sm">Crear Nuevo Director</span>
+                                                  </label>
+                                                  <label className="flex items-center gap-2 cursor-pointer">
+                                                       <input 
+                                                            type="radio" 
+                                                            name="directorAction" 
+                                                            value="EXISTING" 
+                                                            checked={directorAction === "EXISTING"} 
+                                                            onChange={(e) => handleChange("directorAction", e.target.value)} 
+                                                       />
+                                                       <span className="text-sm">Seleccionar Existente</span>
+                                                  </label>
+                                             </div>
+                                             
+                                             <div className="flex items-end gap-2">
+                                                  <div className="flex-1">
+                                                       {directorAction === "EXISTING" ? (
+                                                            <Select
+                                                                 label="Seleccione Director"
+                                                                 value={form.director || ""}
+                                                                 onChange={(e) => handleChange("director", e.target.value)}
+                                                                 options={availableDirectors.map(d => ({ value: d.id, label: `${d.documentNumber} - ${d.firstName} ${d.lastName}` }))}
+                                                                 placeholder="Seleccione un director"
+                                                                 error={errors.director}
+                                                            />
+                                                       ) : (
+                                                            <div className="text-sm text-gray-500 pb-2">
+                                                                 Complete los datos del director en la sección inferior.
+                                                            </div>
+                                                       )}
+                                                  </div>
+                                                  {isAdmin && !readOnly && (
+                                                       <Button type="button" variant="outline" onClick={() => { setIsChangingDirector(false); handleChange("isChangingDirector", false); }}>
+                                                            Cancelar
+                                                       </Button>
+                                                  )}
+                                             </div>
+                                        </div>
+                                   ) : (
+                                        <div className="flex items-end gap-2">
+                                             <div className="flex-1">
+                                                  <Input
+                                                       label="Director Actual"
+                                                       value={form.directorName || form.director || "Sin director"}
+                                                       disabled={true}
+                                                  />
+                                             </div>
+                                             {isAdmin && !readOnly && (
+                                                  <Button type="button" variant="primary" onClick={() => { setIsChangingDirector(true); handleChange("isChangingDirector", true); }}>
+                                                       Cambiar Director
+                                                  </Button>
+                                             )}
+                                        </div>
+                                   )}
+                              </div>
+                         )}
                     </div>
                </FormSection>
+
+               {((isCreating && isAdmin && directorAction === "NEW") || 
+                  (!isCreating && isChangingDirector && directorAction === "NEW") || 
+                  (!isCreating && !isChangingDirector && !!form.directorData?.documentNumber)) && (
+                    <FormSection 
+                         title="Datos del Director" 
+                         description={isCreating || isChangingDirector ? "Se creará una cuenta de director para esta institución" : "Datos del director asignado"}
+                    >
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <Input
+                                   label="Nombres"
+                                   value={form.directorData?.firstName || ""}
+                                   onChange={(e) => handleChange("directorData.firstName", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.firstName")}
+                                   error={errors["directorData.firstName"]}
+                                   placeholder="Nombres del director"
+                              />
+                              <Input
+                                   label="Apellido Paterno"
+                                   value={form.directorData?.lastName || ""}
+                                   onChange={(e) => handleChange("directorData.lastName", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.lastName")}
+                                   error={errors["directorData.lastName"]}
+                                   placeholder="Apellido paterno del director"
+                              />
+                              <Input
+                                   label="Apellido Materno"
+                                   value={form.directorData?.motherLastName || ""}
+                                   onChange={(e) => handleChange("directorData.motherLastName", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.motherLastName")}
+                                   error={errors["directorData.motherLastName"]}
+                                   placeholder="Apellido materno del director"
+                              />
+                              <Select
+                                   label="Tipo de Documento"
+                                   value={form.directorData?.documentType || "DNI"}
+                                   onChange={(e) => handleChange("directorData.documentType", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.documentType")}
+                                   options={[{ value: "DNI", label: "DNI" }, { value: "CE", label: "CE" }]}
+                              />
+                              <Input
+                                   label="Número de Documento"
+                                   value={form.directorData?.documentNumber || ""}
+                                   onChange={(e) => handleChange("directorData.documentNumber", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.documentNumber")}
+                                   error={errors["directorData.documentNumber"]}
+                                   placeholder="N° de documento"
+                              />
+                              <Input
+                                   label="Teléfono / Celular"
+                                   value={form.directorData?.phone || ""}
+                                   onChange={(e) => handleChange("directorData.phone", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.phone")}
+                                   error={errors["directorData.phone"]}
+                                   placeholder="123456789"
+                              />
+                              <Input
+                                   label="Correo Electrónico"
+                                   type="email"
+                                   value={form.directorData?.email || ""}
+                                   onChange={(e) => handleChange("directorData.email", e.target.value)}
+                                   disabled={getFieldDisabled("directorData.email")}
+                                   error={errors["directorData.email"]}
+                                   placeholder="director@institucion.edu.pe"
+                              />
+                         </div>
+                    </FormSection>
+               )}
 
                {/* Contacto */}
                <FormSection title="Contacto" description="Datos de comunicación">

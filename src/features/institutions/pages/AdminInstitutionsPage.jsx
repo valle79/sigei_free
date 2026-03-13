@@ -60,10 +60,11 @@ export default function AdminInstitutionsPage() {
                if (!confirm.isConfirmed) return;
                await updateInstitution(id, data);
           } else {
-               await createInstitution(data);
+               const res = await createInstitution(data);
+               setModalOpen(false);
+               fetchAll();
+               return res;
           }
-          setModalOpen(false);
-          fetchAll();
      }
 
      async function handleToggleStatus(institution) {

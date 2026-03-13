@@ -43,7 +43,7 @@ export default function InstitutionTable({
                key: "director",
                label: "Director",
                render: (row) => (
-                    <span className="text-sm text-gray-600">{row.director || "—"}</span>
+                    <span className="text-sm text-gray-600">{row.directorName || row.director || "—"}</span>
                ),
           },
           {

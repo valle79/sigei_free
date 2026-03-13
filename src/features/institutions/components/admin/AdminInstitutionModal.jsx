@@ -4,6 +4,8 @@ import InstitutionForm from "../shared/InstitutionForm";
 import { ROLES } from "@/core/utils/constants";
 import { createEmptyInstitution, formatInstitutionForApi } from "../../models/institutionModel";
 import { alertApiError } from "@/shared/components/feedback";
+import { userService } from "@/features/users/services/userService";
+import { institutionService } from "../../services/institutionService";
 
 /**
  * AdminInstitutionModal - modal for creating/editing institutions as admin.
@@ -16,19 +18,28 @@ export default function AdminInstitutionModal({
      onSave,
 }) {
      const isEditing = !!institution?.id;
-     const [formData, setFormData] = useState(createEmptyInstitution());
+     const [formData, setFormData] = useState({ ...createEmptyInstitution(), directorAction: "NEW" });
      const [errors, setErrors] = useState({});
      const [saving, setSaving] = useState(false);
+     const [availableDirectors, setAvailableDirectors] = useState([]);
      const formDataRef = useRef(formData);
 
      useEffect(() => {
           if (isOpen) {
                const data = institution
-                    ? { ...createEmptyInstitution(), ...institution }
-                    : createEmptyInstitution();
+                    ? { ...createEmptyInstitution(), ...institution, directorAction: "NEW" }
+                    : { ...createEmptyInstitution(), directorAction: "NEW" };
                setFormData(data);
                formDataRef.current = data;
                setErrors({});
+               
+               userService.getAll().then((res) => {
+                    const extracted = res?.data || res;
+                    if (Array.isArray(extracted)) {
+                         const filterDirectors = extracted.filter(u => u.role === "DIRECTOR"); // Add condition if user's institutionId exists if needed
+                         setAvailableDirectors(filterDirectors);
+                    }
+               }).catch(err => console.error(err));
           }
      }, [isOpen, institution]);
 
@@ -40,6 +51,12 @@ export default function AdminInstitutionModal({
                     updated = {
                          ...prev,
                          address: { ...prev.address, [addressField]: value },
+                    };
+               } else if (field.startsWith("directorData.")) {
+                    const dirField = field.split(".")[1];
+                    updated = {
+                         ...prev,
+                         directorData: { ...prev.directorData, [dirField]: value },
                     };
                } else if (field === "schedules") {
                     updated = { ...prev, schedules: value };
@@ -66,6 +83,20 @@ export default function AdminInstitutionModal({
                if (!current.level) newErrors.level = "Nivel requerido";
           }
 
+          if (!isEditing || (isEditing && current.isChangingDirector)) {
+               // Only validate directorData if creating new, or editing and want to change
+               if (current.directorAction === "NEW") {
+                    if (!current.directorData?.firstName?.trim()) newErrors["directorData.firstName"] = "Requerido";
+                    if (!current.directorData?.lastName?.trim()) newErrors["directorData.lastName"] = "Requerido";
+                    if (!current.directorData?.motherLastName?.trim()) newErrors["directorData.motherLastName"] = "Requerido";
+                    if (!current.directorData?.documentNumber?.trim()) newErrors["directorData.documentNumber"] = "Requerido";
+                    if (!current.directorData?.phone?.trim()) newErrors["directorData.phone"] = "Requerido";
+                    if (!current.directorData?.email?.trim()) newErrors["directorData.email"] = "Requerido";
+               } else if (current.directorAction === "EXISTING" && !current.director) {
+                    newErrors.director = "Seleccione un director existente";
+               }
+          }
+
           setErrors(newErrors);
           return Object.keys(newErrors).length === 0;
      }
@@ -77,9 +108,62 @@ export default function AdminInstitutionModal({
           try {
                const current = formDataRef.current;
                if (isEditing) {
-                    await onSave(institution.id, { director: current.director });
+                    let newDirectorId = current.director;
+
+                    if (current.isChangingDirector) {
+                         // Modifying director
+                         if (current.directorAction === "NEW") {
+                              const userPayload = {
+                                   userName: current.directorData.documentNumber,
+                                   email: current.directorData.email,
+                                   firstName: current.directorData.firstName,
+                                   lastName: current.directorData.lastName,
+                                   motherLastName: current.directorData.motherLastName,
+                                   documentType: current.directorData.documentType,
+                                   documentNumber: current.directorData.documentNumber,
+                                   phone: current.directorData.phone,
+                                   role: "DIRECTOR",
+                                   institutionId: institution.id
+                              };
+                              const createdUser = await userService.create(userPayload);
+                              newDirectorId = createdUser?.data?.id || createdUser?.id;
+                         }
+
+                         // Only save if director actually changed or created new
+                         await onSave(institution.id, { director: newDirectorId });
+                    }
                } else {
-                    await onSave(null, formatInstitutionForApi(current));
+                    const instPayload = formatInstitutionForApi(current);
+                    instPayload.directorId = current.directorAction === "EXISTING" ? current.director : null;
+
+                    const createdInst = await onSave(null, instPayload);
+                    const newInstId = createdInst?.data?.id || createdInst?.id;
+
+                    if (newInstId && current.directorAction === "NEW") {
+                         const userPayload = {
+                              userName: current.directorData.documentNumber,
+                              email: current.directorData.email,
+                              firstName: current.directorData.firstName,
+                              lastName: current.directorData.lastName,
+                              motherLastName: current.directorData.motherLastName,
+                              documentType: current.directorData.documentType,
+                              documentNumber: current.directorData.documentNumber,
+                              phone: current.directorData.phone,
+                              role: "DIRECTOR",
+                              institutionId: newInstId
+                         };
+                         try {
+                              const createdUser = await userService.create(userPayload);
+
+                              const userId = createdUser?.data?.id || createdUser?.id;
+                              if (userId) {
+                                   await institutionService.update(newInstId, { ...instPayload, directorId: userId });
+                              }
+                         } catch (userErr) {
+                              await institutionService.delete(newInstId);
+                              throw userErr;
+                         }
+                    }
                }
                onClose();
           } catch (err) {
@@ -102,6 +186,7 @@ export default function AdminInstitutionModal({
                          role={ROLES.ADMINISTRADOR}
                          onChange={handleFieldChange}
                          errors={errors}
+                         availableDirectors={availableDirectors}
                     />
 
                     {isEditing && (

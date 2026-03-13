@@ -20,10 +20,37 @@ export function useInstitutions() {
           setLoading(true);
           setError(null);
           try {
-               const response = await institutionService.getAll();
-               const data = isSuccessResponse(response) ? extractData(response) : response;
+               const [instResponse, usersResponse] = await Promise.allSettled([
+                    institutionService.getAll(),
+                    import("@/features/users/services/userService").then(m => m.userService.getAll())
+               ]);
+
+               if (instResponse.status === "rejected") {
+                    throw instResponse.reason;
+               }
+
+               const data = isSuccessResponse(instResponse.value) ? extractData(instResponse.value) : instResponse.value;
                const list = Array.isArray(data) ? data : [];
-               setInstitutions(list.map(parseInstitutionFromApi));
+               
+               let usersData = [];
+               if (usersResponse.status === "fulfilled") {
+                    const uData = isSuccessResponse(usersResponse.value) ? extractData(usersResponse.value) : usersResponse.value;
+                    if (Array.isArray(uData)) usersData = uData;
+               }
+
+               const parsedList = list.map(inst => {
+                    const parsed = parseInstitutionFromApi(inst);
+                    if (parsed.director) {
+                         const directorUser = usersData.find(u => u.id === parsed.director);
+                         if (directorUser) {
+                              parsed.directorName = `${directorUser.firstName} ${directorUser.lastName}`;
+                              parsed.directorData = directorUser;
+                         }
+                    }
+                    return parsed;
+               });
+
+               setInstitutions(parsedList);
           } catch (err) {
                setError(err);
                alertApiError(err);

@@ -68,6 +68,16 @@ export function createEmptyInstitution() {
           ugel: "",
           dre: "",
           director: "",
+          directorData: {
+               firstName: "",
+               lastName: "",
+               motherLastName: "",
+               documentType: "DNI",
+               documentNumber: "",
+               email: "",
+               phone: "",
+               username: "",
+          },
           status: INSTITUTION_STATUS.ACTIVE,
      };
 }
