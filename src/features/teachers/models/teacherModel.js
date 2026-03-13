@@ -112,7 +112,7 @@ export function parseClassroomAssignmentFromApi(apiData = {}) {
           id: apiData.id || "",
           assignmentId: apiData.assignmentId || "",
           classroomId: apiData.classroomId || "",
-          isPrimary: Boolean(apiData.isPrimary),
+          isPrimary: Boolean(apiData.isPrimary ?? apiData.primary),
           createdAt: apiData.createdAt || null,
      };
 }
@@ -136,4 +136,8 @@ export function formatAssignmentType(type) {
 
 export function formatDayOfWeek(day) {
      return DAY_OF_WEEK_OPTIONS.find((item) => item.value === day)?.label || day || "-";
+}
+
+export function formatSessionType(sessionType) {
+     return SESSION_TYPE_OPTIONS.find((item) => item.value === sessionType)?.label || sessionType || "-";
 }

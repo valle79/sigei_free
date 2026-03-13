@@ -76,6 +76,7 @@ export default function AppRouter() {
                     <Route path="institucion" element={<InstitutionsListPage />} />
                     <Route path="personal" element={<TeachersListPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
+                    <Route path="academic" element={<AcademicPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
                </Route>

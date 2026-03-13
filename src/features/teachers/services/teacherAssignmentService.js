@@ -74,4 +74,19 @@ export const teacherAssignmentService = {
           );
           return data;
      },
+
+     updateSchedule: async (assignmentId, scheduleId, payload) => {
+          const { data } = await apiClient.put(
+               ENDPOINTS.ASSIGNMENTS_MANAGEMENT.SCHEDULE_BY_ID(assignmentId, scheduleId),
+               payload
+          );
+          return data;
+     },
+
+     removeSchedule: async (assignmentId, scheduleId) => {
+          const { data } = await apiClient.delete(
+               ENDPOINTS.ASSIGNMENTS_MANAGEMENT.SCHEDULE_BY_ID(assignmentId, scheduleId)
+          );
+          return data;
+     },
 };

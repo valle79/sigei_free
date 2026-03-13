@@ -29,6 +29,8 @@ export const ENDPOINTS = {
           CLASSROOM_BY_ID: (assignmentId, classroomId) =>
                `/api/assignments-management/${assignmentId}/classrooms/${classroomId}`,
           SCHEDULES: (assignmentId) => `/api/assignments-management/${assignmentId}/schedules`,
+          SCHEDULE_BY_ID: (assignmentId, scheduleId) =>
+               `/api/assignments-management/${assignmentId}/schedules/${scheduleId}`,
      },
      INSTITUTIONS: {
           BASE: "/api/institutions",

@@ -338,7 +338,6 @@ export default function StudentModal({
                size="xl"
           >
                <div className="space-y-4">
-                    {/* Indicador de pasos (solo en creación) */}
                     {!isEditing && (
                          <StepIndicator
                               currentStep={step}
@@ -346,7 +345,6 @@ export default function StudentModal({
                          />
                     )}
 
-                    {/* === STEP 1: Datos del Estudiante === */}
                     {(step === 1 || isEditing) && (
                          <StudentForm
                               student={formData}
@@ -356,7 +354,6 @@ export default function StudentModal({
                          />
                     )}
 
-                    {/* === STEP 2: Apoderados (solo creación) === */}
                     {step === 2 && !isEditing && (
                          <div className="space-y-4">
                               <div className="flex items-center justify-between">
@@ -383,7 +380,6 @@ export default function StudentModal({
                                         key={index}
                                         className="relative border border-gray-200 rounded-xl p-4 bg-gray-50/50"
                                    >
-                                        {/* Header del guardian */}
                                         <div className="flex items-center justify-between mb-3">
                                              <div className="flex items-center gap-2">
                                                   <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center">
@@ -421,7 +417,6 @@ export default function StudentModal({
                          </div>
                     )}
 
-                    {/* === Botones de navegación === */}
                     <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                          <div>
                               {step === 2 && !isEditing && (

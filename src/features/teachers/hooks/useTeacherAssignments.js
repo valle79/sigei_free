@@ -193,6 +193,27 @@ export function useTeacherAssignments(institutionId) {
           }
      }, [fetchAssignmentDetails]);
 
+     const updateSchedule = useCallback(async (assignmentId, scheduleId, payload) => {
+          try {
+               await teacherAssignmentService.updateSchedule(assignmentId, scheduleId, payload);
+               alertSuccess("Horario actualizado");
+               await fetchAssignmentDetails(assignmentId);
+          } catch (error) {
+               alertApiError(error);
+               throw error;
+          }
+     }, [fetchAssignmentDetails]);
+
+     const removeSchedule = useCallback(async (assignmentId, scheduleId) => {
+          try {
+               await teacherAssignmentService.removeSchedule(assignmentId, scheduleId);
+               alertSuccess("Horario eliminado");
+               await fetchAssignmentDetails(assignmentId);
+          } catch (error) {
+               alertApiError(error);
+          }
+     }, [fetchAssignmentDetails]);
+
      return {
           teachers,
           assignments,
@@ -212,5 +233,7 @@ export function useTeacherAssignments(institutionId) {
           assignClassroom,
           removeClassroom,
           addSchedule,
+          updateSchedule,
+          removeSchedule,
      };
 }

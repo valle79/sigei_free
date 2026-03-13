@@ -44,7 +44,6 @@ export default function Header({ onMenuToggle }) {
 
      return (
           <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 lg:px-6 z-20 shrink-0">
-               {/* Left */}
                <div className="flex items-center gap-3">
                     <button
                          onClick={onMenuToggle}
@@ -60,7 +59,6 @@ export default function Header({ onMenuToggle }) {
                     </div>
                </div>
 
-               {/* Right — profile dropdown */}
                <div className="relative" ref={dropdownRef}>
                     <button
                          onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -80,7 +78,6 @@ export default function Header({ onMenuToggle }) {
 
                     {dropdownOpen && (
                          <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
-                              {/* User info */}
                               <div className="px-4 py-4 border-b border-gray-100">
                                    <div className="flex items-center gap-3">
                                         <div className="w-11 h-11 rounded-full bg-primary-600 flex items-center justify-center text-white font-bold text-sm shrink-0">
@@ -96,7 +93,6 @@ export default function Header({ onMenuToggle }) {
                                    </div>
                               </div>
 
-                              {/* Actions */}
                               <div className="p-2">
                                    <button
                                         onClick={handleLogout}

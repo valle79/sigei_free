@@ -34,7 +34,7 @@ const direccionMenu = [
      { label: "Mi Institución", path: ROUTES.DIRECCION.INSTITUCION, icon: Building2 },
      { label: "Personal", path: ROUTES.DIRECCION.PERSONAL, icon: UserCog },
      { label: "Estudiantes", path: ROUTES.DIRECCION.ESTUDIANTES, icon: GraduationCap },
-     { label: "Cursos", path: ROUTES.DIRECCION.ESTUDIANTES, icon: BookOpenCheck },
+     { label: "Cursos", path: ROUTES.DIRECCION.ACADEMIC, icon: BookOpenCheck },
      { label: "Reportes", path: ROUTES.DIRECCION.REPORTES, icon: BarChart3 },
      { label: "Comunicados", path: ROUTES.DIRECCION.COMUNICADOS, icon: Bell },
 ];

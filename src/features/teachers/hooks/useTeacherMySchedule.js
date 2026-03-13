@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { teacherAssignmentService } from "../services/teacherAssignmentService";
+import { classroomService } from "@/features/institutions/services/classroomService";
 import { parseAssignmentFromApi, parseScheduleFromApi } from "../models/teacherModel";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { alertApiError } from "@/shared/components/feedback";
@@ -12,9 +13,10 @@ function toArray(response) {
 export function useTeacherMySchedule() {
      const [assignments, setAssignments] = useState([]);
      const [schedulesByAssignment, setSchedulesByAssignment] = useState({});
+     const [classroomsMap, setClassroomsMap] = useState({});
      const [loading, setLoading] = useState(false);
 
-     const fetchMyAssignments = useCallback(async (teacherUserId) => {
+     const fetchMyAssignments = useCallback(async (teacherUserId, institutionId) => {
           if (!teacherUserId) return;
           setLoading(true);
 
@@ -31,6 +33,20 @@ export function useTeacherMySchedule() {
                );
 
                setSchedulesByAssignment(Object.fromEntries(scheduleEntries));
+
+               if (institutionId) {
+                    try {
+                         const classroomsRes = await classroomService.getAll(institutionId);
+                         const classroomsList = toArray(classroomsRes);
+                         const map = {};
+                         classroomsList.forEach((c) => {
+                              map[c.id] = c;
+                         });
+                         setClassroomsMap(map);
+                    } catch {
+                         // classrooms not available, UUIDs will show as fallback
+                    }
+               }
           } catch (error) {
                alertApiError(error);
           } finally {
@@ -41,7 +57,9 @@ export function useTeacherMySchedule() {
      return {
           assignments,
           schedulesByAssignment,
+          classroomsMap,
           loading,
           fetchMyAssignments,
      };
 }
+

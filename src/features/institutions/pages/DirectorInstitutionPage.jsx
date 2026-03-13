@@ -105,7 +105,6 @@ export default function DirectorInstitutionPage() {
 
      return (
           <div className="space-y-6">
-               {/* Tab navigation */}
                <div className="border-b border-gray-200">
                     <nav className="flex gap-6">
                          {tabs.map((tab) => (
@@ -124,7 +123,6 @@ export default function DirectorInstitutionPage() {
                     </nav>
                </div>
 
-               {/* Tab content */}
                {activeTab === "profile" && (
                     <InstitutionProfile
                          institution={institution}
@@ -136,7 +134,6 @@ export default function DirectorInstitutionPage() {
 
                {activeTab === "classrooms" && (
                     <div className="space-y-6">
-                         {/* Classrooms header */}
                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                               <div className="flex items-center gap-3">
                                    <div className="p-2.5 bg-indigo-100 rounded-xl">
@@ -171,7 +168,6 @@ export default function DirectorInstitutionPage() {
                               </div>
                          </div>
 
-                         {/* Search */}
                          <Card padding="p-4">
                               <SearchInput
                                    value={classroomSearch}
@@ -180,14 +176,12 @@ export default function DirectorInstitutionPage() {
                               />
                          </Card>
 
-                         {/* Table */}
                          <ClassroomTable
                               classrooms={filteredClassrooms}
                               onEdit={handleEditClassroom}
                               onToggleStatus={handleToggleClassroomStatus}
                          />
 
-                         {/* Modal */}
                          <ClassroomModal
                               isOpen={classroomModalOpen}
                               onClose={() => setClassroomModalOpen(false)}

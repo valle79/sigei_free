@@ -20,7 +20,6 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                     collapsed ? "lg:w-18" : "lg:w-65",
                ].join(" ")}
           >
-               {/* Brand */}
                <div className="flex items-center gap-3 h-16 px-4 shrink-0 border-b border-white/6">
                     <div className="w-8 h-8 shrink-0 rounded-lg overflow-hidden bg-white/10 flex items-center justify-center">
                          <img src="/SigeiLogo.png" alt="SIGEI" className="w-6 h-6 object-contain" />
@@ -43,7 +42,6 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                     </button>
                </div>
 
-               {/* Nav */}
                <nav className="flex-1 py-4 px-3 space-y-0.5 overflow-y-auto overflow-x-hidden scrollbar-none">
                     {menuItems.map((item) => (
                          <NavLink
@@ -82,7 +80,6 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                     ))}
                </nav>
 
-               {/* Footer toggle — desktop only */}
                <div className="hidden lg:block border-t border-white/6 shrink-0">
                     <button
                          onClick={onToggle}
