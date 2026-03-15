@@ -16,6 +16,10 @@ import { Plus, Trash2 } from "lucide-react";
 
 const levelOptions = INSTITUTION_LEVELS.map((l) => ({ value: l, label: l }));
 
+function getColorPickerValue(color) {
+     return /^#([0-9A-Fa-f]{6})$/.test(color || "") ? color : "#2563eb";
+}
+
 /**
  * InstitutionForm - role-aware form for editing/creating institutions.
  *
@@ -226,6 +230,27 @@ export default function InstitutionForm({
                               error={errors.logoUrl}
                               placeholder="https://ejemplo.com/logo.png"
                          />
+                         <div className="space-y-1.5">
+                              <label className="block text-sm font-medium text-gray-700">Color Institucional</label>
+                              <div className="flex items-center gap-3">
+                                   <input
+                                        type="color"
+                                        value={getColorPickerValue(form.colorInstitution)}
+                                        onChange={(e) => handleChange("colorInstitution", e.target.value.toUpperCase())}
+                                        disabled={getFieldDisabled("colorInstitution")}
+                                        className="h-12 w-16 cursor-pointer rounded-xl border border-gray-200 bg-gray-50 p-1 disabled:cursor-not-allowed disabled:opacity-60"
+                                   />
+                                   <input
+                                        type="text"
+                                        value={form.colorInstitution || ""}
+                                        onChange={(e) => handleChange("colorInstitution", e.target.value)}
+                                        disabled={getFieldDisabled("colorInstitution")}
+                                        placeholder="Ej: #2563EB"
+                                        className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm transition-all duration-200 hover:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent ${errors.colorInstitution ? "border-red-300 focus:ring-red-500" : "border-gray-200"}`}
+                                   />
+                              </div>
+                              {errors.colorInstitution && <p className="text-xs text-red-500">{errors.colorInstitution}</p>}
+                         </div>
                     </div>
                </FormSection>
 

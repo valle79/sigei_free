@@ -32,7 +32,13 @@ export default function InstitutionTable({
                label: "Institución",
                render: (row) => (
                     <div>
-                         <p className="font-medium text-gray-800">{row.name}</p>
+                         <div className="flex items-center gap-2">
+                              <span
+                                   className="h-3 w-3 rounded-full border border-gray-200"
+                                   style={{ backgroundColor: row.colorInstitution || "#e5e7eb" }}
+                              />
+                              <p className="font-medium text-gray-800">{row.name}</p>
+                         </div>
                          <p className="text-xs text-gray-400">
                               {[row.institutionType, row.level].filter(Boolean).join(" · ")}
                          </p>

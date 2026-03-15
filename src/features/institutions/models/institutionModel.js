@@ -46,6 +46,7 @@ export function createEmptyInstitution() {
      return {
           id: null,
           codeInstitution: "",
+          colorInstitution: "",
           modularCode: "",
           name: "",
           institutionType: "",
@@ -97,6 +98,7 @@ export function formatInstitutionForApi(institution) {
 
      return {
           codeInstitution: institution.codeInstitution || undefined,
+          colorInstitution: institution.colorInstitution || undefined,
           modularCode: institution.modularCode,
           name: institution.name,
           institutionType: institution.institutionType || undefined,
@@ -131,6 +133,7 @@ export function parseInstitutionFromApi(apiData) {
      return {
           id: apiData.id,
           codeInstitution: apiData.codeInstitution || "",
+          colorInstitution: apiData.colorInstitution || "",
           modularCode: apiData.modularCode || "",
           name: apiData.name || "",
           institutionType: apiData.institutionType || "",

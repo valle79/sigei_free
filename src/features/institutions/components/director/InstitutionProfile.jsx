@@ -67,7 +67,10 @@ export default function InstitutionProfile({
                <Card>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                          <div className="flex items-center gap-4">
-                              <div className="p-3 bg-primary-100 rounded-xl">
+                              <div
+                                   className="p-3 rounded-xl"
+                                   style={{ backgroundColor: institution.colorInstitution || "#dbeafe" }}
+                              >
                                    <Building2 className="w-8 h-8 text-primary-600" />
                               </div>
                               <div>
@@ -75,6 +78,15 @@ export default function InstitutionProfile({
                                         <h2 className="text-lg font-bold text-gray-900">
                                              {institution.name}
                                         </h2>
+                                        {institution.colorInstitution && (
+                                             <span className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-600">
+                                                  <span
+                                                       className="h-2.5 w-2.5 rounded-full border border-gray-200"
+                                                       style={{ backgroundColor: institution.colorInstitution }}
+                                                  />
+                                                  {institution.colorInstitution}
+                                             </span>
+                                        )}
                                         <Badge
                                              variant={institution.status === INSTITUTION_STATUS.ACTIVE ? "success" : "gray"}
                                              size="sm"
