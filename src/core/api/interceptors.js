@@ -1,4 +1,5 @@
 import axios from "axios";
+import { isTokenExpired } from "@/core/utils/token";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://lab.vallegrande.edu.pe/sigei/gateway";
 
@@ -8,12 +9,28 @@ function isAuthEndpoint(url) {
      return AUTH_ENDPOINTS.some((endpoint) => url?.includes(endpoint));
 }
 
+function clearSession() {
+     localStorage.removeItem("access_token");
+     localStorage.removeItem("refresh_token");
+     localStorage.removeItem("user_profile");
+}
+
 export function setupInterceptors(client) {
      client.interceptors.request.use((config) => {
           const token = localStorage.getItem("access_token");
-          if (token) {
+
+          if (token && isTokenExpired(token)) {
+               clearSession();
+               if (!isAuthEndpoint(config?.url)) {
+                    window.location.href = "/login";
+                    return Promise.reject(new Error("Sesion expirada"));
+               }
+          }
+
+          if (token && !isTokenExpired(token)) {
                config.headers.Authorization = `Bearer ${token}`;
           }
+
           return config;
      });
 
@@ -42,14 +59,16 @@ export function setupInterceptors(client) {
                                    originalRequest.headers.Authorization = `Bearer ${data.data.access_token}`;
                                    return client(originalRequest);
                               }
+
+                              clearSession();
+                              window.location.href = "/login";
+                              return Promise.reject(error);
                          } catch {
-                              localStorage.removeItem("access_token");
-                              localStorage.removeItem("refresh_token");
+                              clearSession();
                               window.location.href = "/login";
                          }
                     } else {
-                         localStorage.removeItem("access_token");
-                         localStorage.removeItem("refresh_token");
+                         clearSession();
                          window.location.href = "/login";
                     }
                }

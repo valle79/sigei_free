@@ -1,171 +1,153 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/core/auth/AuthContext";
 import { courseService } from "../services/academicService";
 import { AGE_LEVELS, AGE_LEVEL_LABELS } from "../models/academicModel";
-import { Eye, BookOpen, GraduationCap, ChevronRight } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
 export default function AcademicPage() {
-     const navigate = useNavigate();
-     const [selectedAge, setSelectedAge] = useState(null);
-     const [courses, setCourses] = useState([]);
-     const [loading, setLoading] = useState(false);
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [courseCounts, setCourseCounts] = useState({})
+  const [loading, setLoading] = useState(false)
 
-     useEffect(() => {
-          if (selectedAge) {
-               loadCourses();
-          }
-     }, [selectedAge]);
+  useEffect(() => {
+    if (user?.institutionId) {
+      loadCourseCounts()
+    }
+  }, [user])
 
-     const loadCourses = async () => {
-          try {
-               setLoading(true);
-               const data = await courseService.getAll();
-               const filtered = data.filter(course => course.ageLevel === selectedAge);
-               setCourses(filtered);
-          } catch (error) {
-               console.error("Error al cargar cursos:", error);
-          } finally {
-               setLoading(false);
-          }
-     };
+  const loadCourseCounts = async () => {
+    try {
+      setLoading(true)
+      const data = await courseService.getActiveByInstitution(user.institutionId)
+      const list = Array.isArray(data) ? data : data?.data || []
 
-     const handleViewCourse = (courseId) => {
-          navigate(`/docente/cursos/${courseId}`);
-     };
+      const counts = {}
+      Object.values(AGE_LEVELS).forEach(level => {
+        counts[level] = list.filter(c => c.ageLevel === level && c.status === "ACTIVE").length
+      })
+      setCourseCounts(counts)
+    } catch (error) {
+      console.error("Error al cargar cursos:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
 
-     return (
-          <div className="p-6">
-               <div className="mb-6">
-                    <h1 className="text-2xl font-bold text-gray-800 mb-2">Cursos</h1>
-                    <p className="text-gray-600">
-                         Selecciona una edad para ver los cursos disponibles
-                    </p>
-               </div>
+  // Solo mostrar 4 años
+  const availableLevels = Object.entries(AGE_LEVELS).filter(([key, value]) => value === "4 años")
 
-               {/* Botones de selección de edad */}
-               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                    {Object.entries(AGE_LEVELS).map(([key, value]) => (
-                         <button
-                              key={key}
-                              onClick={() => setSelectedAge(value)}
-                              className={`group relative p-8 rounded-2xl border-2 transition-all duration-300 ${
-                                   selectedAge === value
-                                        ? "border-blue-500 bg-gradient-to-br from-blue-50 to-indigo-50 shadow-xl scale-105"
-                                        : "border-gray-200 bg-white hover:border-blue-300 hover:shadow-lg hover:scale-102"
-                              }`}
-                         >
-                              <div className="text-center">
-                                   <div className="text-6xl mb-4 transform group-hover:scale-110 transition-transform">
-                                        {value === AGE_LEVELS.TRES_ANOS && "👶"}
-                                        {value === AGE_LEVELS.CUATRO_ANOS && "🧒"}
-                                        {value === AGE_LEVELS.CINCO_ANOS && "👦"}
-                                   </div>
-                                   <h3 className="text-2xl font-bold text-gray-800 mb-2">
-                                        {AGE_LEVEL_LABELS[value]}
-                                   </h3>
-                                   <p className="text-sm text-gray-500">Nivel Inicial</p>
-                                   {selectedAge === value && (
-                                        <div className="mt-3 text-blue-600 font-medium">
-                                             ✓ Seleccionado
-                                        </div>
-                                   )}
-                              </div>
-                         </button>
-                    ))}
-               </div>
+  const ageRouteMapping = {
+    [AGE_LEVELS.TRES_ANOS]: "3-anos",
+    [AGE_LEVELS.CUATRO_ANOS]: "4-anos",
+    [AGE_LEVELS.CINCO_ANOS]: "5-anos",
+  }
 
-               {/* Grid de cursos */}
-               {selectedAge && (
-                    <div>
-                         <div className="mb-4 flex items-center justify-between">
-                              <h2 className="text-xl font-bold text-gray-800">
-                                   Cursos para {AGE_LEVEL_LABELS[selectedAge]}
-                              </h2>
-                              <span className="text-sm text-gray-500">
-                                   {courses.length} {courses.length === 1 ? 'curso' : 'cursos'}
-                              </span>
-                         </div>
+  const ageEmojis = {
+    [AGE_LEVELS.TRES_ANOS]: "👶",
+    [AGE_LEVELS.CUATRO_ANOS]: "🧒",
+    [AGE_LEVELS.CINCO_ANOS]: "👦",
+  }
 
-                         {loading ? (
-                              <div className="text-center py-16">
-                                   <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-500 border-t-transparent mx-auto mb-4"></div>
-                                   <p className="text-gray-500">Cargando cursos...</p>
-                              </div>
-                         ) : courses.length === 0 ? (
-                              <div className="text-center py-16 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-300">
-                                   <BookOpen className="w-20 h-20 text-gray-300 mx-auto mb-4" />
-                                   <p className="text-gray-600 text-lg font-medium">No hay cursos disponibles</p>
-                                   <p className="text-gray-400 text-sm mt-2">para {AGE_LEVEL_LABELS[selectedAge]}</p>
-                              </div>
-                         ) : (
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                   {courses.map((course) => (
-                                        <div
-                                             key={course.id}
-                                             onClick={() => handleViewCourse(course.id)}
-                                             className="group bg-white rounded-xl border-2 border-gray-200 hover:border-blue-400 hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden"
-                                        >
-                                             {/* Header con gradiente */}
-                                             <div className="bg-gradient-to-r from-blue-500 to-indigo-600 p-6 text-white">
-                                                  <div className="flex items-start justify-between mb-3">
-                                                       <div className="bg-white/20 backdrop-blur-sm rounded-lg px-3 py-1">
-                                                            <span className="text-sm font-bold">{course.code}</span>
-                                                       </div>
-                                                       <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                                                            course.status === "ACTIVE"
-                                                                 ? "bg-green-400 text-green-900"
-                                                                 : "bg-red-400 text-red-900"
-                                                       }`}>
-                                                            {course.status === "ACTIVE" ? "Activo" : "Inactivo"}
-                                                       </span>
-                                                  </div>
-                                                  <h3 className="text-xl font-bold mb-2 line-clamp-2">
-                                                       {course.name}
-                                                  </h3>
-                                             </div>
-
-                                             {/* Contenido */}
-                                             <div className="p-6">
-                                                  <div className="flex items-center gap-2 text-gray-600 mb-4">
-                                                       <GraduationCap className="w-5 h-5 text-blue-500" />
-                                                       <span className="text-sm font-medium">{course.areaCurricular}</span>
-                                                  </div>
-
-                                                  {course.description && (
-                                                       <p className="text-sm text-gray-600 mb-4 line-clamp-3">
-                                                            {course.description}
-                                                       </p>
-                                                  )}
-
-                                                  {/* Footer con botón */}
-                                                  <div className="pt-4 border-t border-gray-100">
-                                                       <div className="flex items-center justify-between text-blue-600 group-hover:text-blue-700">
-                                                            <span className="font-medium flex items-center gap-2">
-                                                                 <Eye className="w-4 h-4" />
-                                                                 Ver competencias
-                                                            </span>
-                                                            <ChevronRight className="w-5 h-5 transform group-hover:translate-x-1 transition-transform" />
-                                                       </div>
-                                                  </div>
-                                             </div>
-                                        </div>
-                                   ))}
-                              </div>
-                         )}
-                    </div>
-               )}
-
-               {!selectedAge && (
-                    <div className="text-center py-20 bg-gradient-to-br from-gray-50 to-blue-50 rounded-2xl border-2 border-dashed border-gray-300">
-                         <div className="text-7xl mb-6">📚</div>
-                         <p className="text-gray-600 text-xl font-medium mb-2">
-                              Selecciona una edad para comenzar
-                         </p>
-                         <p className="text-gray-400">
-                              Elige uno de los botones de arriba
-                         </p>
-                    </div>
-               )}
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-10">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-3 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl shadow-lg">
+              <BookOpen className="text-white" size={32} />
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-gray-900">Gestión Académica</h1>
+              <p className="text-gray-600 mt-1">
+                Administra cursos, competencias y desempeños por nivel de edad
+              </p>
+            </div>
           </div>
-     );
+        </div>
+
+        {/* Cards de niveles */}
+        {loading ? (
+          <div className="flex justify-center items-center py-20">
+            <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-indigo-600" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-1 max-w-2xl mx-auto gap-8 mb-10">
+            {availableLevels.map(([key, value]) => (
+            <button
+              key={key}
+              onClick={() => navigate(`/docente/cursos/${ageRouteMapping[value]}`)}
+              className="group relative overflow-hidden rounded-3xl bg-white shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2"
+            >
+              {/* Gradiente superior */}
+              <div className="h-3 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
+              
+              <div className="p-8 text-center">
+                {/* Emoji con animación */}
+                <div className="text-7xl mb-6 transform group-hover:scale-125 group-hover:rotate-12 transition-all duration-300">
+                  {ageEmojis[value]}
+                </div>
+                
+                {/* Título */}
+                <h3 className="text-3xl font-bold text-gray-900 mb-2 group-hover:text-indigo-600 transition-colors">
+                  {AGE_LEVEL_LABELS[value]}
+                </h3>
+                
+                <p className="text-gray-500 text-sm font-medium mb-4">Educación Inicial</p>
+                
+                {/* Badge de cursos */}
+                {!loading && (
+                  <div className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-100 to-purple-100 text-indigo-700 px-5 py-2 rounded-full font-bold text-lg shadow-md">
+                    <BookOpen size={20} />
+                    <span>{courseCounts[value] || 0} cursos</span>
+                  </div>
+                )}
+                
+                {loading && (
+                  <div className="inline-block">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
+                  </div>
+                )}
+              </div>
+
+              {/* Efecto hover */}
+              <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/0 to-purple-600/0 group-hover:from-indigo-600/5 group-hover:to-purple-600/5 transition-all duration-300" />
+            </button>
+          ))}
+          </div>
+        )}
+
+        {/* Info card */}
+        <div className="bg-white rounded-3xl shadow-xl p-10 text-center border-2 border-gray-100">
+          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-full mb-6">
+            <span className="text-4xl">📚</span>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-3">
+            Gestión Curricular Completa
+          </h2>
+          <p className="text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            Selecciona un nivel de edad para gestionar cursos, competencias, capacidades y desempeños. 
+            Organiza el contenido académico de forma estructurada y eficiente.
+          </p>
+          
+          {/* Features */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-8">
+            {[
+              { icon: "📖", label: "Cursos" },
+              { icon: "🎯", label: "Competencias" },
+              { icon: "💡", label: "Capacidades" },
+              { icon: "⭐", label: "Desempeños" }
+            ].map((item, idx) => (
+              <div key={idx} className="p-4 bg-gradient-to-br from-gray-50 to-indigo-50 rounded-xl">
+                <div className="text-3xl mb-2">{item.icon}</div>
+                <p className="text-sm font-semibold text-gray-700">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }

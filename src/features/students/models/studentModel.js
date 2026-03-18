@@ -55,12 +55,12 @@ export function formatStudentForApi(student) {
           gender: student.gender,
           dateOfBirth: student.dateOfBirth,
           institutionId: student.institutionId,
+          classroomId: student.classroomId || null,
      };
 
      if (student.motherLastName) payload.motherLastName = student.motherLastName;
      if (student.address) payload.address = student.address;
      if (student.photoUrl) payload.photoUrl = student.photoUrl;
-     if (student.classroomId) payload.classroomId = student.classroomId;
      if (student.motorDevelopment) payload.motorDevelopment = student.motorDevelopment;
      if (student.languageDevelopment) payload.languageDevelopment = student.languageDevelopment;
      if (student.socialDevelopment) payload.socialDevelopment = student.socialDevelopment;

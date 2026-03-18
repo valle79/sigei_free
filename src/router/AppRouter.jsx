@@ -15,15 +15,29 @@ import {
      PsicologoDashboard,
      FamiliaDashboard,
 } from "@/features/dashboard";
+import {
+     EnrollmentsListPage,
+     EnrollmentCreatePage,
+     EnrollmentEditPage,
+     EnrollmentDetailPage,
+     AcademicPeriodsPage,
+} from "@/features/enrollments";
 import { InstitutionsListPage } from "@/features/institutions";
 import { StudentsListPage } from "@/features/students";
 import FamiliaMyChildrenPage from "@/features/students/components/familia/FamiliaMyChildrenPage";
 import { IncidentsPage } from "@/features/discipline";
 import { EventsPage } from "@/features/events";
 import AcademicPage from "@/features/academic/pages/AcademicPage";
+import AcademicByAgePage from "@/features/academic/pages/AcademicByAgePage";
 import CourseDetailPage from "@/features/academic/pages/CourseDetailPage";
 import { TeachersListPage, TeacherSchedulePage } from "@/features/teachers";
 import { getRouteByRole } from "@/core/utils/constants";
+
+// Importar componentes de Evaluaciones Diarias
+import DailyEvaluationFlow from "@/features/grades/pages/DailyEvaluationFlow";
+import DailyEvaluationList from "@/features/grades/pages/DailyEvaluationList";
+import DailyEvaluationDetail from "@/features/grades/pages/DailyEvaluationDetail";
+import DailyEvaluationEdit from "@/features/grades/pages/DailyEvaluationEdit";
 
 function RootRedirect() {
      const { isAuthenticated, role, loading } = useAuth();
@@ -90,7 +104,11 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<SecretariaDashboard />} />
-                    <Route path="matriculas" element={<EnDesarrollo titulo="Matrículas" />} />
+                    <Route path="matriculas" element={<EnrollmentsListPage />} />
+                    <Route path="matriculas/create" element={<EnrollmentCreatePage />} />
+                    <Route path="matriculas/:id" element={<EnrollmentDetailPage />} />
+                    <Route path="matriculas/:id/edit" element={<EnrollmentEditPage />} />
+                    <Route path="periodos-academicos" element={<AcademicPeriodsPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="documentos" element={<EnDesarrollo titulo="Documentos" />} />
                     <Route path="horarios" element={<EnDesarrollo titulo="Horarios" />} />
@@ -106,11 +124,19 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<DocenteDashboard />} />
-                    <Route path="cursos" element={<AcademicPage />} />
-                    <Route path="cursos/:courseId" element={<CourseDetailPage />} />
+                    <Route path="cursos" element={<Navigate to="/docente/cursos/4-anos" replace />} />
+                    <Route path="cursos/:age" element={<AcademicByAgePage />} />
+                    <Route path="cursos/:age/:courseId" element={<CourseDetailPage />} />
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="calificaciones" element={<GradesPage />} />
                     {notesRoutes}
+                    
+                    {/* Rutas de Evaluaciones Diarias */}
+                    <Route path="evaluaciones-diarias" element={<DailyEvaluationList />} />
+                    <Route path="evaluaciones-diarias/nueva" element={<DailyEvaluationFlow />} />
+                    <Route path="evaluaciones-diarias/:id/editar" element={<DailyEvaluationEdit />} />
+                    <Route path="evaluaciones-diarias/:id" element={<DailyEvaluationDetail />} />
+                    
                     <Route path="horario" element={<TeacherSchedulePage />} />
                </Route>
 

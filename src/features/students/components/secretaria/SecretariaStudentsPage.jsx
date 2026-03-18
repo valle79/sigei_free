@@ -14,6 +14,13 @@ import GuardianModal from "./GuardianModal";
 import { parseStudentFromApi } from "../../models/studentModel";
 import { formatGuardianForApi } from "../../models/guardianModel";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
+import { classroomService } from "../../services/classroomService";
+
+function getClassroomLabel(classroom) {
+     const name = classroom?.classroomName || classroom?.name || "Aula";
+     const age = classroom?.classroomAge || classroom?.age || "";
+     return age ? `${name} (${age})` : name;
+}
 
 export default function SecretariaStudentsPage() {
      const { user } = useAuth();
@@ -45,6 +52,8 @@ export default function SecretariaStudentsPage() {
      const [detailStudent, setDetailStudent] = useState(null);
      const [guardianModalOpen, setGuardianModalOpen] = useState(false);
      const [selectedGuardian, setSelectedGuardian] = useState(null);
+     const [detailClassroomOptions, setDetailClassroomOptions] = useState([]);
+     const [loadingDetailClassrooms, setLoadingDetailClassrooms] = useState(false);
 
      useEffect(() => {
           if (institutionId) {
@@ -59,6 +68,49 @@ export default function SecretariaStudentsPage() {
                fetchByStudent(detailStudent.id);
           }
      }, [detailStudent, fetchByStudent]);
+
+     useEffect(() => {
+          if (!detailStudent?.institutionId) {
+               setDetailClassroomOptions([]);
+               return;
+          }
+
+          let cancelled = false;
+
+          const fetchDetailClassrooms = async () => {
+               setLoadingDetailClassrooms(true);
+               try {
+                    const response = await classroomService.getByInstitution(detailStudent.institutionId);
+                    const payload = isSuccessResponse(response) ? extractData(response) : response;
+                    const classrooms = Array.isArray(payload) ? payload : [];
+                    const options = classrooms
+                         .filter((classroom) => !classroom?.status || classroom.status === "ACTIVE" || classroom.status === "A")
+                         .map((classroom) => ({
+                              value: classroom.id,
+                              label: getClassroomLabel(classroom),
+                         }))
+                         .sort((a, b) => a.label.localeCompare(b.label));
+
+                    if (!cancelled) {
+                         setDetailClassroomOptions(options);
+                    }
+               } catch {
+                    if (!cancelled) {
+                         setDetailClassroomOptions([]);
+                    }
+               } finally {
+                    if (!cancelled) {
+                         setLoadingDetailClassrooms(false);
+                    }
+               }
+          };
+
+          fetchDetailClassrooms();
+
+          return () => {
+               cancelled = true;
+          };
+     }, [detailStudent?.institutionId]);
 
      const filteredStudents = students.filter((s) => {
           if (!search) return true;
@@ -190,7 +242,12 @@ export default function SecretariaStudentsPage() {
                     </div>
 
                     <Card padding="p-6">
-                         <StudentForm student={detailStudent} readOnly />
+                         <StudentForm
+                              student={detailStudent}
+                              readOnly
+                              classroomOptions={detailClassroomOptions}
+                              loadingClassrooms={loadingDetailClassrooms}
+                         />
                     </Card>
 
                     <div className="space-y-4">

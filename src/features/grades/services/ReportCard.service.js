@@ -1,76 +1,65 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9086/api/v1'
+import apiClient from "@/core/api/apiClient"
+import { ENDPOINTS } from "@/core/api/endpoints"
 
 export const reportCardsService = {
 
   async getAll() {
-    const response = await fetch(`${API_URL}/reportcards`)
-    if (!response.ok) throw new Error('Error al obtener libretas de notas')
-    return await response.json()
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BASE)
+    return Array.isArray(data) ? data : (data?.data || [])
   },
 
   async getById(id) {
-    const response = await fetch(`${API_URL}/reportcards/${id}`)
-    if (!response.ok) throw new Error('Error al obtener la libreta de notas')
-    return await response.json()
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BY_ID(id))
+    return data
   },
 
   async getByStudentId(studentId) {
-    const response = await fetch(`${API_URL}/reportcards/student/${studentId}`)
-    if (!response.ok) throw new Error('Error al obtener libretas del estudiante')
-    return await response.json()
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BY_STUDENT(studentId))
+    return Array.isArray(data) ? data : (data?.data || [])
   },
 
   async getByClassroomId(classroomId) {
-    const response = await fetch(`${API_URL}/reportcards/classroom/${classroomId}`)
-    if (!response.ok) throw new Error('Error al obtener libretas del aula')
-    return await response.json()
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BY_CLASSROOM(classroomId))
+    return Array.isArray(data) ? data : (data?.data || [])
   },
 
   async getByInstitutionId(institutionId) {
-    const response = await fetch(`${API_URL}/reportcards/institution/${institutionId}`)
-    if (!response.ok) throw new Error('Error al obtener libretas de la institución')
-    return await response.json()
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BY_INSTITUTION(institutionId))
+    return Array.isArray(data) ? data : (data?.data || [])
+  },
+
+  // ✅ Usar classroom del profesor en vez de my-reportcards
+  async getMyReportCards(classroomId) {
+    if (!classroomId) {
+      const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BASE)
+      return Array.isArray(data) ? data : (data?.data || [])
+    }
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BY_CLASSROOM(classroomId))
+    return Array.isArray(data) ? data : (data?.data || [])
   },
 
   async getByStatus(status) {
-    const response = await fetch(`${API_URL}/reportcards/status/${status}`)
-    if (!response.ok) throw new Error('Error al obtener libretas por estado')
-    return await response.json()
+    const { data } = await apiClient.get(ENDPOINTS.REPORT_CARDS.BY_STATUS(status))
+    return Array.isArray(data) ? data : (data?.data || [])
   },
 
-  async create(data) {
-    const response = await fetch(`${API_URL}/reportcards`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
-    if (!response.ok) throw new Error('Error al crear la libreta de notas')
-    return await response.json()
+  async create(payload) {
+    const { data } = await apiClient.post(ENDPOINTS.REPORT_CARDS.BASE, payload)
+    return data
   },
 
-  async update(id, data) {
-    const response = await fetch(`${API_URL}/reportcards/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
-    if (!response.ok) throw new Error('Error al actualizar la libreta de notas')
-    return await response.json()
+  async update(id, payload) {
+    const { data } = await apiClient.put(ENDPOINTS.REPORT_CARDS.BY_ID(id), payload)
+    return data
   },
 
   async delete(id) {
-    const response = await fetch(`${API_URL}/reportcards/${id}`, {
-      method: 'DELETE'
-    })
-    if (!response.ok) throw new Error('Error al eliminar la libreta de notas')
-    return await response.json()
+    const { data } = await apiClient.delete(ENDPOINTS.REPORT_CARDS.BY_ID(id))
+    return data
   },
 
   async restore(id) {
-    const response = await fetch(`${API_URL}/reportcards/${id}/restore`, {
-      method: 'PATCH'
-    })
-    if (!response.ok) throw new Error('Error al restaurar la libreta de notas')
-    return await response.json()
-  }
+    const { data } = await apiClient.patch(ENDPOINTS.REPORT_CARDS.RESTORE(id))
+    return data
+  },
 }

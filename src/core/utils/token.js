@@ -1,7 +1,16 @@
+const KEYCLOAK_CLIENT_ID = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || "sigei-gateway";
+
+function decodeBase64Url(value) {
+     const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+     const padding = (4 - (base64.length % 4)) % 4;
+     return atob(base64 + "=".repeat(padding));
+}
+
 export function decodeToken(token) {
      try {
-          const payload = token.split(".")[1];
-          const decoded = JSON.parse(atob(payload));
+          const payload = token?.split(".")?.[1];
+          if (!payload) return null;
+          const decoded = JSON.parse(decodeBase64Url(payload));
           return decoded;
      } catch {
           return null;
@@ -12,7 +21,11 @@ export function getTokenRole(token) {
      const decoded = decodeToken(token);
      if (!decoded) return null;
 
-     const roles = decoded.resource_access?.["sigei-gateway"]?.roles || [];
+     const clientRoles = decoded.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles;
+     const realmRoles = decoded.realm_access?.roles;
+     const roles = (Array.isArray(clientRoles) && clientRoles.length > 0 ? clientRoles : realmRoles || []).map(
+          (role) => String(role).toUpperCase()
+     );
 
      const roleHierarchy = [
           "ADMINISTRADOR",

@@ -23,6 +23,10 @@ export const ROUTES = {
      SECRETARIA: {
           ROOT: "/secretaria",
           MATRICULAS: "/secretaria/matriculas",
+          MATRICULAS_CREATE: "/secretaria/matriculas/create",
+          MATRICULAS_EDIT: "/secretaria/matriculas/:id/edit",
+          MATRICULAS_DETAIL: "/secretaria/matriculas/:id",
+          PERIODOS_ACADEMICOS: "/secretaria/periodos-academicos",
           ESTUDIANTES: "/secretaria/estudiantes",
           DOCUMENTOS: "/secretaria/documentos",
           HORARIOS: "/secretaria/horarios",

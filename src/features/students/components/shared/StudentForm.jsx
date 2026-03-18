@@ -24,9 +24,23 @@ export default function StudentForm({
      errors = {},
      readOnly = false,
      onFieldBlur,
+     classroomOptions = [],
+     loadingClassrooms = false,
 }) {
      const [form, setForm] = useState(createEmptyStudent());
      const birthRange = getBirthDateRange();
+     const baseClassroomOptions = Array.isArray(classroomOptions) ? classroomOptions : [];
+     const fallbackClassroomLabel = form.classroomName || form.classroomLabel || "Aula asignada";
+     const classroomOptionsWithSelected =
+          form.classroomId && !baseClassroomOptions.some((option) => option.value === form.classroomId)
+               ? [{ value: form.classroomId, label: fallbackClassroomLabel }, ...baseClassroomOptions]
+               : baseClassroomOptions;
+     const selectedClassroomOption = classroomOptionsWithSelected.find(
+          (option) => option.value === form.classroomId
+     );
+     const readOnlyClassroomValue = selectedClassroomOption?.label
+          ? selectedClassroomOption.label
+          : form.classroomName || "Sin aula asignada";
 
      useEffect(() => {
           if (student) {
@@ -151,6 +165,39 @@ export default function StudentForm({
                          error={errors.address}
                          placeholder="Dirección del estudiante"
                     />
+               </FormSection>
+
+               <FormSection title="Ubicación Escolar" description="Aula asignada en la institución">
+                    {readOnly ? (
+                         <Input
+                              label="Aula"
+                              value={readOnlyClassroomValue}
+                              disabled
+                         />
+                    ) : (
+                         <div className="space-y-2">
+                              <Select
+                                   label="Aula"
+                                   value={form.classroomId}
+                                   onChange={(e) => handleChange("classroomId", e.target.value)}
+                                   disabled={readOnly || loadingClassrooms || classroomOptionsWithSelected.length === 0}
+                                   options={classroomOptionsWithSelected}
+                                   placeholder={
+                                        loadingClassrooms
+                                             ? "Cargando aulas activas..."
+                                             : classroomOptionsWithSelected.length > 0
+                                                  ? "Seleccione aula activa"
+                                                  : "No hay aulas activas disponibles"
+                                   }
+                                   error={errors.classroomId}
+                              />
+                              {!loadingClassrooms && classroomOptionsWithSelected.length === 0 && (
+                                   <p className="text-xs text-amber-600">
+                                        No hay aulas activas para la institución actual.
+                                   </p>
+                              )}
+                         </div>
+                    )}
                </FormSection>
 
                <FormSection title="Información Médica" description="Datos de salud relevantes">

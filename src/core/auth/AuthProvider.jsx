@@ -14,6 +14,7 @@ function normalizeProfile(profile) {
           email: profile.email,
           role: profile.role,
           documentNumber: profile.documentNumber || profile.document_number || null,
+          ageLevel: profile.ageLevel || profile.age_level || null,
      };
 }
 

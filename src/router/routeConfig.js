@@ -42,6 +42,7 @@ const direccionMenu = [
 const secretariaMenu = [
      { label: "Dashboard", path: ROUTES.SECRETARIA.ROOT, icon: LayoutDashboard },
      { label: "Matrículas", path: ROUTES.SECRETARIA.MATRICULAS, icon: ClipboardList },
+     { label: "Períodos Académicos", path: ROUTES.SECRETARIA.PERIODOS_ACADEMICOS, icon: CalendarDays },
      { label: "Estudiantes", path: ROUTES.SECRETARIA.ESTUDIANTES, icon: GraduationCap },
      { label: "Documentos", path: ROUTES.SECRETARIA.DOCUMENTOS, icon: FileText },
      { label: "Horarios", path: ROUTES.SECRETARIA.HORARIOS, icon: CalendarDays },

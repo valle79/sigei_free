@@ -5,9 +5,11 @@ import GuardianForm from "../shared/GuardianForm";
 import { createEmptyStudent, formatStudentForApi, formatStudentUpdateForApi } from "../../models/studentModel";
 import { createEmptyGuardian, formatGuardianForApi } from "../../models/guardianModel";
 import { alertApiError } from "@/shared/components/feedback";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { validateStudentForm, validateGuardianForm, isValidCUI, isValidDocumentNumber, isValidPhone, isValidEmail } from "@/core/utils/validators";
 import { studentService } from "../../services/studentService";
 import { guardianService } from "../../services/guardianService";
+import { classroomService } from "../../services/classroomService";
 import { ChevronRight, ChevronLeft, Plus, Trash2, UserPlus, Check } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -15,6 +17,12 @@ const STEPS = [
      { number: 1, label: "Estudiante" },
      { number: 2, label: "Apoderados" },
 ];
+
+function getClassroomLabel(classroom) {
+     const name = classroom?.classroomName || classroom?.name || "Aula";
+     const age = classroom?.classroomAge || classroom?.age || "";
+     return age ? `${name} (${age})` : name;
+}
 
 function StepIndicator({ currentStep, completedSteps }) {
      return (
@@ -66,6 +74,8 @@ export default function StudentModal({
      const [asyncErrors, setAsyncErrors] = useState({});
      const [asyncGuardianErrors, setAsyncGuardianErrors] = useState([{}]);
      const [saving, setSaving] = useState(false);
+     const [classroomOptions, setClassroomOptions] = useState([]);
+     const [loadingClassrooms, setLoadingClassrooms] = useState(false);
 
      const formDataRef = useRef(formData);
      const guardiansRef = useRef(guardians);
@@ -97,7 +107,53 @@ export default function StudentModal({
           }
      }, [isOpen, student, institutionId]);
 
-     /** Inicia el flujo de hermanos: resetea student, mantiene guardians */
+     useEffect(() => {
+          if (!isOpen) return;
+
+          const currentInstitutionId = student?.institutionId || institutionId;
+          if (!currentInstitutionId) {
+               setClassroomOptions([]);
+               return;
+          }
+
+          let cancelled = false;
+
+          const fetchClassrooms = async () => {
+               setLoadingClassrooms(true);
+               try {
+                    const response = await classroomService.getByInstitution(currentInstitutionId);
+                    const payload = isSuccessResponse(response) ? extractData(response) : response;
+                    const classrooms = Array.isArray(payload) ? payload : [];
+
+                    const activeClassrooms = classrooms
+                         .filter((classroom) => !classroom?.status || classroom.status === "ACTIVE" || classroom.status === "A")
+                         .map((classroom) => ({
+                              value: classroom.id,
+                              label: getClassroomLabel(classroom),
+                         }))
+                         .sort((a, b) => a.label.localeCompare(b.label));
+
+                    if (!cancelled) {
+                         setClassroomOptions(activeClassrooms);
+                    }
+               } catch {
+                    if (!cancelled) {
+                         setClassroomOptions([]);
+                    }
+               } finally {
+                    if (!cancelled) {
+                         setLoadingClassrooms(false);
+                    }
+               }
+          };
+
+          fetchClassrooms();
+
+          return () => {
+               cancelled = true;
+          };
+     }, [isOpen, student?.institutionId, institutionId]);
+
      const startSiblingFlow = useCallback((prevGuardians) => {
           const newStudent = { ...createEmptyStudent(), institutionId: institutionId || "" };
           setFormData(newStudent);
@@ -351,6 +407,8 @@ export default function StudentModal({
                               onChange={handleFieldChange}
                               errors={{ ...errors, ...asyncErrors }}
                               onFieldBlur={handleStudentFieldBlur}
+                              classroomOptions={classroomOptions}
+                              loadingClassrooms={loadingClassrooms}
                          />
                     )}
 

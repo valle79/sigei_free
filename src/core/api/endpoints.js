@@ -66,8 +66,23 @@ export const ENDPOINTS = {
           EXISTS_WHATSAPP: (whatsapp) => `/api/guardians/exists/whatsapp/${whatsapp}`,
      },
      ENROLLMENTS: {
-          BASE: "/api/enrollments",
-          BY_ID: (id) => `/api/enrollments/${id}`,
+          BASE: "/api/v1/enrollments",
+          BY_ID: (id) => `/api/v1/enrollments/${id}`,
+          BY_STUDENT: (studentId) => `/api/v1/enrollments/student/${studentId}`,
+          BY_PERIOD: (periodId) => `/api/v1/enrollments/period/${periodId}`,
+          BY_INSTITUTION: (institutionId) => `/api/v1/enrollments/institution/${institutionId}`,
+          RESTORE: (id) => `/api/v1/enrollments/${id}/restore`,
+          ACTIVATE: (id) => `/api/v1/enrollments/${id}/activate`,
+          SET_PENDING: (id) => `/api/v1/enrollments/${id}/set-pending`,
+     },
+     ACADEMIC_PERIODS: {
+          BASE: "/api/v1/academic-periods",
+          BY_ID: (id) => `/api/v1/academic-periods/${id}`,
+          BY_INSTITUTION: (institutionId) => `/api/v1/academic-periods/institution/${institutionId}`,
+          BY_STATUS: (status) => `/api/v1/academic-periods/status/${status}`,
+          ACTIVE: "/api/v1/academic-periods/active",
+          ACTIVATE: (id) => `/api/v1/academic-periods/${id}/activate`,
+          CLOSE: (id) => `/api/v1/academic-periods/${id}/close`,
      },
      ACADEMIC: {
           COURSES: {
@@ -103,6 +118,17 @@ export const ENDPOINTS = {
           BASE: "/api/grades",
           BY_STUDENT: (studentId) => `/api/grades/student/${studentId}`,
      },
+     REPORT_CARDS: {
+          BASE: "/api/v1/reportcards",
+          BY_ID: (id) => `/api/v1/reportcards/${id}`,
+          BY_STUDENT: (studentId) => `/api/v1/reportcards/student/${studentId}`,
+          BY_CLASSROOM: (classroomId) => `/api/v1/reportcards/classroom/${classroomId}`,
+          BY_INSTITUTION: (institutionId) => `/api/v1/reportcards/institution/${institutionId}`,
+          BY_STATUS: (status) => `/api/v1/reportcards/status/${status}`,
+          MY_REPORTCARDS: "/api/v1/reportcards/my-reportcards",
+          MY_INSTITUTION: "/api/v1/reportcards/my-institution",
+          RESTORE: (id) => `/api/v1/reportcards/${id}/restore`,
+     },
      ATTENDANCE: {
           BASE: "/api/attendance",
           BY_DATE: (date) => `/api/attendance/date/${date}`,
@@ -117,8 +143,17 @@ export const ENDPOINTS = {
                CHANGE_STATUS: (id) => `/api/v1/incidents/${id}/status`,
           },
      },
+     EVALUATIONS: {
+          BASE: "/api/evaluations",
+          BY_ID: (id) => `/api/evaluations/${id}`,
+          DETAILS: (id) => `/api/evaluations/${id}/details`,
+          BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/evaluations/teacher/${teacherId}/classroom/${classroomId}`,
+          COURSES_BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/evaluations/teacher/${teacherId}/classroom/${classroomId}/courses`,
+          COMPETENCIES_BY_TEACHER_COURSE: (teacherId, courseId) => `/api/evaluations/teacher/${teacherId}/course/${courseId}/competencies`,
+          UPDATE_DETAIL: "/api/evaluations/detail",
+          FINALIZE: (id) => `/api/evaluations/${id}/finalize`,
+     },
      PSYCHOLOGY: {
-          EVALUATIONS: "/api/evaluations",
           SESSIONS: "/api/sessions",
      },
      EVENTS: {

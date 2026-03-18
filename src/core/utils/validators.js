@@ -182,6 +182,10 @@ export function validateStudentForm(data) {
           if (ageError) errors.dateOfBirth = ageError;
      }
 
+     if (!isRequired(data.classroomId)) {
+          errors.classroomId = "Aula es requerida";
+     }
+
      return errors;
 }
 
