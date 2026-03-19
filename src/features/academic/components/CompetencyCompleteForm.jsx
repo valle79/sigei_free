@@ -1,5 +1,5 @@
 ﻿import { useState } from "react";
-import { Plus, Trash2, Layers, Target, Award } from "lucide-react";
+import { Plus, Trash2, Layers, Target, Award, X } from "lucide-react";
 
 export default function CompetencyCompleteForm({ course, institutionId, onSave, onCancel, saving }) {
      const [competency, setCompetency] = useState({
@@ -17,340 +17,191 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                description: "",
                orderIndex: 1,
                performances: [
-                    {
-                         tempId: Date.now() + 1,
-                         code: "",
-                         description: "",
-                         orderIndex: 1,
-                    }
+                    { tempId: Date.now() + 1, code: "", description: "", orderIndex: 1 }
                ]
           }
      ]);
 
      const handleCompetencyChange = (field, value) => {
-          setCompetency(prev => ({
-               ...prev,
-               [field]: field === "orderIndex" ? parseInt(value) || 1 : value
-          }));
+          setCompetency(prev => ({ ...prev, [field]: field === "orderIndex" ? parseInt(value) || 1 : value }));
      };
 
      const handleCapacityChange = (capIndex, field, value) => {
-          const newCapacities = [...capacities];
-          newCapacities[capIndex][field] = field === "orderIndex" ? parseInt(value) || 1 : value;
-          setCapacities(newCapacities);
+          const n = [...capacities];
+          n[capIndex][field] = field === "orderIndex" ? parseInt(value) || 1 : value;
+          setCapacities(n);
      };
 
      const handlePerformanceChange = (capIndex, perfIndex, field, value) => {
-          const newCapacities = [...capacities];
-          newCapacities[capIndex].performances[perfIndex][field] = 
-               field === "orderIndex" ? parseInt(value) || 1 : value;
-          setCapacities(newCapacities);
+          const n = [...capacities];
+          n[capIndex].performances[perfIndex][field] = field === "orderIndex" ? parseInt(value) || 1 : value;
+          setCapacities(n);
      };
 
-     const addCapacity = () => {
-          setCapacities([...capacities, {
-               tempId: Date.now(),
-               code: "",
-               name: "",
-               description: "",
-               orderIndex: capacities.length + 1,
-               performances: [
-                    {
-                         tempId: Date.now() + 1,
-                         code: "",
-                         description: "",
-                         orderIndex: 1,
-                    }
-               ]
-          }]);
-     };
+     const addCapacity = () => setCapacities([...capacities, {
+          tempId: Date.now(), code: "", name: "", description: "",
+          orderIndex: capacities.length + 1,
+          performances: [{ tempId: Date.now() + 1, code: "", description: "", orderIndex: 1 }]
+     }]);
 
-     const removeCapacity = (index) => {
-          if (capacities.length > 1) {
-               setCapacities(capacities.filter((_, i) => i !== index));
-          }
-     };
+     const removeCapacity = (i) => { if (capacities.length > 1) setCapacities(capacities.filter((_, idx) => idx !== i)); };
 
      const addPerformance = (capIndex) => {
-          const newCapacities = [...capacities];
-          newCapacities[capIndex].performances.push({
-               tempId: Date.now(),
-               code: "",
-               description: "",
-               orderIndex: newCapacities[capIndex].performances.length + 1,
-          });
-          setCapacities(newCapacities);
+          const n = [...capacities];
+          n[capIndex].performances.push({ tempId: Date.now(), code: "", description: "", orderIndex: n[capIndex].performances.length + 1 });
+          setCapacities(n);
      };
 
      const removePerformance = (capIndex, perfIndex) => {
-          const newCapacities = [...capacities];
-          if (newCapacities[capIndex].performances.length > 1) {
-               newCapacities[capIndex].performances = newCapacities[capIndex].performances.filter((_, i) => i !== perfIndex);
-               setCapacities(newCapacities);
+          const n = [...capacities];
+          if (n[capIndex].performances.length > 1) {
+               n[capIndex].performances = n[capIndex].performances.filter((_, i) => i !== perfIndex);
+               setCapacities(n);
           }
      };
 
      const handleSubmit = (e) => {
           e.preventDefault();
-          
-          const timestamp = Date.now();
-          const compId = `COMP-${timestamp}`;
-          
-          const data = {
-               competency: {
-                    id: compId,
-                    ...competency,
-                    courseId: course.id,
-                    institutionId,
-                    status: "ACTIVE",
-               },
-               capacities: capacities.map((cap, capIndex) => ({
-                    id: `CAP-${timestamp}-${capIndex}`,
-                    code: cap.code,
-                    name: cap.name,
-                    description: cap.description,
-                    orderIndex: cap.orderIndex,
-                    institutionId,
-                    status: "ACTIVE",
-                    performances: cap.performances.map((perf, perfIndex) => ({
-                         id: `PERF-${timestamp}-${capIndex}-${perfIndex}`,
-                         code: perf.code,
-                         description: perf.description,
-                         ageLevel: course.ageLevel,
-                         orderIndex: perf.orderIndex,
-                         institutionId,
-                         status: "ACTIVE",
+          const ts = Date.now();
+          onSave({
+               competency: { id: `COMP-${ts}`, ...competency, courseId: course.id, institutionId, status: "ACTIVE" },
+               capacities: capacities.map((cap, ci) => ({
+                    id: `CAP-${ts}-${ci}`, code: cap.code, name: cap.name,
+                    description: cap.description, orderIndex: cap.orderIndex, institutionId, status: "ACTIVE",
+                    performances: cap.performances.map((perf, pi) => ({
+                         id: `PERF-${ts}-${ci}-${pi}`, code: perf.code, description: perf.description,
+                         ageLevel: course.ageLevel, orderIndex: perf.orderIndex, institutionId, status: "ACTIVE",
                     }))
                }))
-          };
-
-          onSave(data);
+          });
      };
 
+     // ── Campo reutilizable ─────────────────────────────────────────────────
+     const Field = ({ label, required, children }) => (
+          <div>
+               <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
+                    {label}{required && <span className="text-red-400 ml-1">*</span>}
+               </label>
+               {children}
+          </div>
+     );
+
+     const inputCls = (ring = "blue") =>
+          `w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-${ring}-400 focus:border-transparent transition-all`;
+
      return (
-          <form onSubmit={handleSubmit} className="space-y-6">
-               <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-xl font-bold text-gray-800">Nueva Competencia Completa</h3>
-                    <span className="text-sm text-gray-500">Curso: {course.name}</span>
-               </div>
-               {/* BLOQUE 1: COMPETENCIA */}
-               <div className="bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-300 rounded-xl p-6 shadow-sm">
-                    <div className="flex items-center gap-2 mb-4">
-                         <Layers className="w-6 h-6 text-blue-600" />
-                         <h4 className="text-lg font-bold text-blue-900">Competencia</h4>
+          <form onSubmit={handleSubmit} className="space-y-5">
+
+               {/* Header */}
+               <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+                    <div>
+                         <h3 className="text-lg font-bold text-gray-900">Nueva Competencia Completa</h3>
+                         <p className="text-xs text-gray-400 mt-0.5">Curso: <span className="font-medium text-gray-600">{course.name}</span></p>
                     </div>
+                    <button type="button" onClick={onCancel} className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 transition-colors">
+                         <X className="w-4 h-4" />
+                    </button>
+               </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                         <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">
-                                   Código *
-                              </label>
-                              <input
-                                   type="text"
-                                   value={competency.code}
-                                   onChange={(e) => handleCompetencyChange("code", e.target.value)}
-                                   required
-                                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                   placeholder="Ej: COMP-001"
-                              />
+               {/* ── Bloque competencia ── */}
+               <div className="bg-white border border-violet-200 rounded-2xl overflow-hidden">
+                    <div className="bg-violet-50 px-4 py-3 flex items-center gap-2 border-b border-violet-100">
+                         <div className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center">
+                              <Layers className="w-4 h-4 text-violet-600" />
                          </div>
-
-                         <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">
-                                   Orden
-                              </label>
-                              <input
-                                   type="number"
-                                   value={competency.orderIndex}
-                                   onChange={(e) => handleCompetencyChange("orderIndex", e.target.value)}
-                                   min="1"
-                                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                              />
-                         </div>
-
+                         <span className="text-sm font-bold text-violet-800">Competencia</span>
+                    </div>
+                    <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <Field label="Código" required>
+                              <input type="text" value={competency.code} onChange={(e) => handleCompetencyChange("code", e.target.value)} required className={inputCls("violet")} placeholder="Ej: COMP-001" />
+                         </Field>
+                         <Field label="Orden">
+                              <input type="number" value={competency.orderIndex} onChange={(e) => handleCompetencyChange("orderIndex", e.target.value)} min="1" className={inputCls("violet")} />
+                         </Field>
                          <div className="md:col-span-2">
-                              <label className="block text-sm font-medium text-gray-700 mb-1">
-                                   Nombre *
-                              </label>
-                              <input
-                                   type="text"
-                                   value={competency.name}
-                                   onChange={(e) => handleCompetencyChange("name", e.target.value)}
-                                   required
-                                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                   placeholder="Nombre de la competencia"
-                              />
+                              <Field label="Nombre" required>
+                                   <input type="text" value={competency.name} onChange={(e) => handleCompetencyChange("name", e.target.value)} required className={inputCls("violet")} placeholder="Nombre de la competencia" />
+                              </Field>
                          </div>
-
                          <div className="md:col-span-2">
-                              <label className="block text-sm font-medium text-gray-700 mb-1">
-                                   Descripción *
-                              </label>
-                              <textarea
-                                   value={competency.description}
-                                   onChange={(e) => handleCompetencyChange("description", e.target.value)}
-                                   required
-                                   rows="3"
-                                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                   placeholder="Descripción de la competencia"
-                              />
+                              <Field label="Descripción" required>
+                                   <textarea value={competency.description} onChange={(e) => handleCompetencyChange("description", e.target.value)} required rows={2} className={`${inputCls("violet")} resize-none`} placeholder="Descripción de la competencia" />
+                              </Field>
                          </div>
                     </div>
                </div>
 
-               {/* BLOQUE 2: CAPACIDADES Y DESEMPEÑOS */}
-               <div className="space-y-4">
-                    {capacities.map((capacity, capIndex) => (
-                         <div key={capacity.tempId} className="bg-gradient-to-br from-green-50 to-green-100 border-2 border-green-300 rounded-xl p-6 shadow-sm">
-                              <div className="flex items-center justify-between mb-4">
+               {/* ── Bloques capacidades ── */}
+               <div className="space-y-3">
+                    {capacities.map((cap, ci) => (
+                         <div key={cap.tempId} className="bg-white border border-emerald-200 rounded-2xl overflow-hidden">
+                              {/* Capacidad header */}
+                              <div className="bg-emerald-50 px-4 py-3 flex items-center justify-between border-b border-emerald-100">
                                    <div className="flex items-center gap-2">
-                                        <Target className="w-6 h-6 text-green-600" />
-                                        <h4 className="text-lg font-bold text-green-900">
-                                             Capacidad {capIndex + 1}
-                                        </h4>
+                                        <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
+                                             <Target className="w-4 h-4 text-emerald-600" />
+                                        </div>
+                                        <span className="text-sm font-bold text-emerald-800">Capacidad {ci + 1}</span>
                                    </div>
                                    {capacities.length > 1 && (
-                                        <button
-                                             type="button"
-                                             onClick={() => removeCapacity(capIndex)}
-                                             className="text-red-600 hover:text-red-800 p-2 hover:bg-red-50 rounded-lg transition-colors"
-                                        >
-                                             <Trash2 className="w-5 h-5" />
+                                        <button type="button" onClick={() => removeCapacity(ci)} className="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 transition-colors">
+                                             <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                    )}
                               </div>
 
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                   <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Código *
-                                        </label>
-                                        <input
-                                             type="text"
-                                             value={capacity.code}
-                                             onChange={(e) => handleCapacityChange(capIndex, "code", e.target.value)}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                             placeholder="Ej: CAP-001"
-                                        />
-                                   </div>
-
-                                   <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Orden
-                                        </label>
-                                        <input
-                                             type="number"
-                                             value={capacity.orderIndex}
-                                             onChange={(e) => handleCapacityChange(capIndex, "orderIndex", e.target.value)}
-                                             min="1"
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                        />
-                                   </div>
-
+                              <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                   <Field label="Código" required>
+                                        <input type="text" value={cap.code} onChange={(e) => handleCapacityChange(ci, "code", e.target.value)} required className={inputCls("emerald")} placeholder="Ej: CAP-001" />
+                                   </Field>
+                                   <Field label="Orden">
+                                        <input type="number" value={cap.orderIndex} onChange={(e) => handleCapacityChange(ci, "orderIndex", e.target.value)} min="1" className={inputCls("emerald")} />
+                                   </Field>
                                    <div className="md:col-span-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Nombre *
-                                        </label>
-                                        <input
-                                             type="text"
-                                             value={capacity.name}
-                                             onChange={(e) => handleCapacityChange(capIndex, "name", e.target.value)}
-                                             required
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                             placeholder="Nombre de la capacidad"
-                                        />
+                                        <Field label="Nombre" required>
+                                             <input type="text" value={cap.name} onChange={(e) => handleCapacityChange(ci, "name", e.target.value)} required className={inputCls("emerald")} placeholder="Nombre de la capacidad" />
+                                        </Field>
                                    </div>
-
                                    <div className="md:col-span-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                             Descripción *
-                                        </label>
-                                        <textarea
-                                             value={capacity.description}
-                                             onChange={(e) => handleCapacityChange(capIndex, "description", e.target.value)}
-                                             required
-                                             rows="2"
-                                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                             placeholder="Descripción de la capacidad"
-                                        />
+                                        <Field label="Descripción" required>
+                                             <textarea value={cap.description} onChange={(e) => handleCapacityChange(ci, "description", e.target.value)} required rows={2} className={`${inputCls("emerald")} resize-none`} placeholder="Descripción de la capacidad" />
+                                        </Field>
                                    </div>
                               </div>
 
-                              {/* DESEMPEÑOS */}
-                              <div className="space-y-3 mt-4 pl-4 border-l-4 border-purple-300">
+                              {/* Desempeños */}
+                              <div className="px-4 pb-4 space-y-2">
                                    <div className="flex items-center justify-between mb-2">
                                         <div className="flex items-center gap-2">
-                                             <Award className="w-5 h-5 text-purple-600" />
-                                             <span className="text-sm font-bold text-purple-900">Desempeños</span>
+                                             <Award className="w-4 h-4 text-purple-500" />
+                                             <span className="text-xs font-bold text-purple-700 uppercase tracking-wide">Desempeños</span>
                                         </div>
-                                        <button
-                                             type="button"
-                                             onClick={() => addPerformance(capIndex)}
-                                             className="text-purple-600 hover:text-purple-800 text-sm flex items-center gap-1 px-3 py-1 hover:bg-purple-50 rounded-lg transition-colors"
-                                        >
-                                             <Plus className="w-4 h-4" />
-                                             Agregar desempeño
+                                        <button type="button" onClick={() => addPerformance(ci)} className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-2.5 py-1 rounded-lg transition-colors">
+                                             <Plus className="w-3.5 h-3.5" /> Agregar
                                         </button>
                                    </div>
 
-                                   {capacity.performances.map((performance, perfIndex) => (
-                                        <div key={performance.tempId} className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                                             <div className="flex items-center justify-between mb-3">
-                                                  <span className="text-sm font-semibold text-purple-900">
-                                                       Desempeño {perfIndex + 1}
-                                                  </span>
-                                                  {capacity.performances.length > 1 && (
-                                                       <button
-                                                            type="button"
-                                                            onClick={() => removePerformance(capIndex, perfIndex)}
-                                                            className="text-red-600 hover:text-red-800 p-1 hover:bg-red-50 rounded transition-colors"
-                                                       >
-                                                            <Trash2 className="w-4 h-4" />
+                                   {cap.performances.map((perf, pi) => (
+                                        <div key={perf.tempId} className="bg-purple-50 border border-purple-100 rounded-xl p-3">
+                                             <div className="flex items-center justify-between mb-2.5">
+                                                  <span className="text-xs font-semibold text-purple-700">Desempeño {pi + 1}</span>
+                                                  {cap.performances.length > 1 && (
+                                                       <button type="button" onClick={() => removePerformance(ci, pi)} className="w-6 h-6 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 transition-colors">
+                                                            <Trash2 className="w-3 h-3" />
                                                        </button>
                                                   )}
                                              </div>
-
                                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                  <div>
-                                                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                            Código *
-                                                       </label>
-                                                       <input
-                                                            type="text"
-                                                            value={performance.code}
-                                                            onChange={(e) => handlePerformanceChange(capIndex, perfIndex, "code", e.target.value)}
-                                                            required
-                                                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                                            placeholder="Ej: DES-001"
-                                                       />
-                                                  </div>
-
-                                                  <div>
-                                                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                            Orden
-                                                       </label>
-                                                       <input
-                                                            type="number"
-                                                            value={performance.orderIndex}
-                                                            onChange={(e) => handlePerformanceChange(capIndex, perfIndex, "orderIndex", e.target.value)}
-                                                            min="1"
-                                                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                                       />
-                                                  </div>
-
+                                                  <Field label="Código" required>
+                                                       <input type="text" value={perf.code} onChange={(e) => handlePerformanceChange(ci, pi, "code", e.target.value)} required className={inputCls("purple")} placeholder="Ej: DES-001" />
+                                                  </Field>
+                                                  <Field label="Orden">
+                                                       <input type="number" value={perf.orderIndex} onChange={(e) => handlePerformanceChange(ci, pi, "orderIndex", e.target.value)} min="1" className={inputCls("purple")} />
+                                                  </Field>
                                                   <div className="md:col-span-2">
-                                                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                            Descripción *
-                                                       </label>
-                                                       <textarea
-                                                            value={performance.description}
-                                                            onChange={(e) => handlePerformanceChange(capIndex, perfIndex, "description", e.target.value)}
-                                                            required
-                                                            rows="2"
-                                                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                                            placeholder="Descripción del desempeño"
-                                                       />
+                                                       <Field label="Descripción" required>
+                                                            <textarea value={perf.description} onChange={(e) => handlePerformanceChange(ci, pi, "description", e.target.value)} required rows={2} className={`${inputCls("purple")} resize-none`} placeholder="Descripción del desempeño" />
+                                                       </Field>
                                                   </div>
                                              </div>
                                         </div>
@@ -359,32 +210,35 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                          </div>
                     ))}
 
+                    {/* Agregar capacidad */}
                     <button
                          type="button"
                          onClick={addCapacity}
-                         className="w-full py-3 border-2 border-dashed border-green-300 rounded-xl text-green-600 hover:bg-green-50 hover:border-green-400 transition-colors flex items-center justify-center gap-2 font-medium"
+                         className="w-full py-3 border border-dashed border-emerald-300 rounded-xl text-emerald-600 hover:bg-emerald-50 hover:border-emerald-400 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
                     >
-                         <Plus className="w-5 h-5" />
-                         Agregar otra capacidad
+                         <Plus className="w-4 h-4" /> Agregar otra capacidad
                     </button>
                </div>
 
-               {/* Botones de acción */}
-               <div className="flex gap-3 pt-4 border-t">
-                    <button
-                         type="submit"
-                         disabled={saving}
-                         className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium shadow-lg"
-                    >
-                         {saving ? "Guardando..." : "Guardar Todo"}
-                    </button>
+               {/* Footer */}
+               <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
                     <button
                          type="button"
                          onClick={onCancel}
                          disabled={saving}
-                         className="px-6 py-3 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 disabled:opacity-50 font-medium"
+                         className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
                     >
                          Cancelar
+                    </button>
+                    <button
+                         type="submit"
+                         disabled={saving}
+                         className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700 active:scale-95 transition-all text-sm font-medium shadow-sm disabled:opacity-60"
+                    >
+                         {saving ? (
+                              <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                         ) : null}
+                         {saving ? "Guardando..." : "Guardar Todo"}
                     </button>
                </div>
           </form>

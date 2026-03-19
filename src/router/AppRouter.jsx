@@ -90,9 +90,13 @@ export default function AppRouter() {
                     <Route path="institucion" element={<InstitutionsListPage />} />
                     <Route path="personal" element={<TeachersListPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
-                    <Route path="academic" element={<AcademicPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
+
+                    {/* ✅ Rutas académicas completas para Director/Subdirector */}
+                    <Route path="academic" element={<AcademicPage />} />
+                    <Route path="academic/:age" element={<AcademicByAgePage />} />
+                    <Route path="academic/:age/:courseId" element={<CourseDetailPage />} />
                </Route>
 
                <Route

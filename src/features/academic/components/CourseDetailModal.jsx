@@ -3,35 +3,34 @@ import CompetencyTreeView from "./CompetencyTreeView";
 
 export default function CourseDetailModal({ course, onClose }) {
      return (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-               <div className="bg-white rounded-xl shadow-2xl w-full max-w-7xl max-h-[90vh] overflow-hidden flex flex-col">
+          <div className="fixed inset-0 bg-gray-900/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+               <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col border border-gray-200">
+
                     {/* Header */}
-                    <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6">
-                         <div className="flex items-start justify-between">
-                              <div className="flex-1">
-                                   <div className="flex items-center gap-3 mb-2">
-                                        <BookOpen className="w-8 h-8" />
-                                        <div>
-                                             <h2 className="text-2xl font-bold">
-                                                  {course.name}
-                                             </h2>
-                                             <p className="text-blue-100 text-sm mt-1">
-                                                  Código: {course.code} • Área: {course.areaCurricular} • Edad: {course.ageLevel}
-                                             </p>
-                                        </div>
+                    <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-5">
+                         <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                   <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                                        <BookOpen className="w-5 h-5 text-white" />
+                                   </div>
+                                   <div>
+                                        <h2 className="text-lg font-bold leading-tight">{course.name}</h2>
+                                        <p className="text-blue-100 text-xs mt-0.5">
+                                             {course.code} · {course.areaCurricular} · {course.ageLevel}
+                                        </p>
                                    </div>
                               </div>
                               <button
                                    onClick={onClose}
-                                   className="text-white hover:bg-white/20 rounded-lg p-2 transition-colors"
+                                   className="text-white hover:bg-white/20 rounded-lg p-1.5 transition-colors flex-shrink-0"
                               >
-                                   <X className="w-6 h-6" />
+                                   <X className="w-5 h-5" />
                               </button>
                          </div>
                     </div>
 
                     {/* Content */}
-                    <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
+                    <div className="flex-1 overflow-y-auto p-5 bg-gray-50">
                          <CompetencyTreeView course={course} />
                     </div>
                </div>

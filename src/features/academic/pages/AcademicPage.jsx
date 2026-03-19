@@ -3,151 +3,284 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/core/auth/AuthContext";
 import { courseService } from "../services/academicService";
 import { AGE_LEVELS, AGE_LEVEL_LABELS } from "../models/academicModel";
-import { BookOpen } from "lucide-react";
+import CourseFormModal from "../components/CourseFormModal";
+import apiClient from "@/core/api/apiClient";
+import { Plus, ArrowRight, Lock } from "lucide-react";
+
+const BASE_ROUTE_BY_ROLE = {
+  DOCENTE:     "/docente/cursos",
+  DIRECTOR:    "/direccion/academic",
+  SUBDIRECTOR: "/direccion/academic",
+};
+
+const MANAGE_ROLES = ["DIRECTOR", "SUBDIRECTOR"];
+
+const AGE_CONFIG = {
+  "3 años": {
+    emoji: "👶",
+    accent: "#7C3AED",
+    accentLight: "#F5F3FF",
+    accentMid: "#DDD6FE",
+    label: "3 Años",
+    sub: "Nivel Inicial",
+  },
+  "4 años": {
+    emoji: "🧒",
+    accent: "#0891B2",
+    accentLight: "#ECFEFF",
+    accentMid: "#A5F3FC",
+    label: "4 Años",
+    sub: "Nivel Inicial",
+  },
+  "5 años": {
+    emoji: "👦",
+    accent: "#059669",
+    accentLight: "#ECFDF5",
+    accentMid: "#A7F3D0",
+    label: "5 Años",
+    sub: "Nivel Inicial",
+  },
+};
 
 export default function AcademicPage() {
-  const navigate = useNavigate()
-  const { user } = useAuth()
-  const [courseCounts, setCourseCounts] = useState({})
-  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate();
+  const { user, role } = useAuth();
+
+  const [courseCounts, setCourseCounts]         = useState({});
+  const [loading, setLoading]                   = useState(false);
+  const [showFormModal, setShowFormModal]        = useState(false);
+  const [docenteAgeLevels, setDocenteAgeLevels] = useState([]);
+
+  const canManage = MANAGE_ROLES.includes(role);
+  const basePath  = BASE_ROUTE_BY_ROLE[role] ?? "/docente/cursos";
 
   useEffect(() => {
-    if (user?.institutionId) {
-      loadCourseCounts()
+    if (!user?.institutionId) return;
+    if (role === "DOCENTE") {
+      loadDocenteClassrooms();
+    } else {
+      loadCourseCounts([]);
     }
-  }, [user])
+  }, [user, role]);
 
-  const loadCourseCounts = async () => {
+  const loadDocenteClassrooms = async () => {
     try {
-      setLoading(true)
-      const data = await courseService.getActiveByInstitution(user.institutionId)
-      const list = Array.isArray(data) ? data : data?.data || []
-
-      const counts = {}
-      Object.values(AGE_LEVELS).forEach(level => {
-        counts[level] = list.filter(c => c.ageLevel === level && c.status === "ACTIVE").length
-      })
-      setCourseCounts(counts)
-    } catch (error) {
-      console.error("Error al cargar cursos:", error)
-    } finally {
-      setLoading(false)
+      setLoading(true);
+      const { data } = await apiClient.get(
+        `/api/classrooms?institutionId=${user.institutionId}`
+      );
+      const classrooms = data?.data || data || [];
+      const active = classrooms.filter((c) => c.status === "ACTIVE");
+      const firstAula = active[0];
+      const levels = firstAula?.classroomAge ? [firstAula.classroomAge] : [];
+      setDocenteAgeLevels(levels);
+      loadCourseCounts(levels);
+    } catch (err) {
+      console.error("[AcademicPage] Error al cargar aulas:", err);
+      loadCourseCounts([]);
     }
-  }
+  };
 
-  // Solo mostrar 4 años
-  const availableLevels = Object.entries(AGE_LEVELS).filter(([key, value]) => value === "4 años")
+  const loadCourseCounts = async (ageLevelsFilter = []) => {
+    try {
+      setLoading(true);
+      const data = canManage
+        ? await courseService.getAllByInstitution(user.institutionId)
+        : await courseService.getActiveByInstitution(user.institutionId);
+      const list = Array.isArray(data) ? data : data?.data || [];
+      const counts = {};
+      Object.values(AGE_LEVELS).forEach((level) => {
+        const byLevel = list.filter((c) => c.ageLevel === level);
+        counts[level] = {
+          active:    byLevel.filter((c) => c.status === "ACTIVE").length,
+          inactive:  byLevel.filter((c) => c.status === "INACTIVE").length,
+          hasAccess: canManage
+            || ageLevelsFilter.length === 0
+            || ageLevelsFilter.includes(level),
+        };
+      });
+      setCourseCounts(counts);
+    } catch (error) {
+      console.error("[AcademicPage] Error al cargar cursos:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const ageRouteMapping = {
-    [AGE_LEVELS.TRES_ANOS]: "3-anos",
+    [AGE_LEVELS.TRES_ANOS]:   "3-anos",
     [AGE_LEVELS.CUATRO_ANOS]: "4-anos",
-    [AGE_LEVELS.CINCO_ANOS]: "5-anos",
-  }
+    [AGE_LEVELS.CINCO_ANOS]:  "5-anos",
+  };
 
-  const ageEmojis = {
-    [AGE_LEVELS.TRES_ANOS]: "👶",
-    [AGE_LEVELS.CUATRO_ANOS]: "🧒",
-    [AGE_LEVELS.CINCO_ANOS]: "👦",
-  }
+  const handleAgeClick = (ageValue) => {
+    const counts = courseCounts[ageValue];
+    if (!canManage && counts && !counts.hasAccess) return;
+    navigate(`${basePath}/${ageRouteMapping[ageValue]}`);
+  };
+
+  // ✅ Director navega filtrado por INACTIVE para restaurar
+  const handleInactiveClick = (e, ageValue) => {
+    e.stopPropagation();
+    navigate(`${basePath}/${ageRouteMapping[ageValue]}?filter=INACTIVE`);
+  };
+
+  const handleFormClose = (saved) => {
+    setShowFormModal(false);
+    if (saved) loadCourseCounts(docenteAgeLevels);
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-10">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="p-3 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl shadow-lg">
-              <BookOpen className="text-white" size={32} />
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-gray-900">Gestión Académica</h1>
-              <p className="text-gray-600 mt-1">
-                Administra cursos, competencias y desempeños por nivel de edad
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="p-6 min-h-screen bg-gray-50">
 
-        {/* Cards de niveles */}
-        {loading ? (
-          <div className="flex justify-center items-center py-20">
-            <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-indigo-600" />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-1 max-w-2xl mx-auto gap-8 mb-10">
-            {availableLevels.map(([key, value]) => (
-            <button
-              key={key}
-              onClick={() => navigate(`/docente/cursos/${ageRouteMapping[value]}`)}
-              className="group relative overflow-hidden rounded-3xl bg-white shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2"
-            >
-              {/* Gradiente superior */}
-              <div className="h-3 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-              
-              <div className="p-8 text-center">
-                {/* Emoji con animación */}
-                <div className="text-7xl mb-6 transform group-hover:scale-125 group-hover:rotate-12 transition-all duration-300">
-                  {ageEmojis[value]}
-                </div>
-                
-                {/* Título */}
-                <h3 className="text-3xl font-bold text-gray-900 mb-2 group-hover:text-indigo-600 transition-colors">
-                  {AGE_LEVEL_LABELS[value]}
-                </h3>
-                
-                <p className="text-gray-500 text-sm font-medium mb-4">Educación Inicial</p>
-                
-                {/* Badge de cursos */}
-                {!loading && (
-                  <div className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-100 to-purple-100 text-indigo-700 px-5 py-2 rounded-full font-bold text-lg shadow-md">
-                    <BookOpen size={20} />
-                    <span>{courseCounts[value] || 0} cursos</span>
-                  </div>
-                )}
-                
-                {loading && (
-                  <div className="inline-block">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
-                  </div>
-                )}
-              </div>
-
-              {/* Efecto hover */}
-              <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/0 to-purple-600/0 group-hover:from-indigo-600/5 group-hover:to-purple-600/5 transition-all duration-300" />
-            </button>
-          ))}
-          </div>
-        )}
-
-        {/* Info card */}
-        <div className="bg-white rounded-3xl shadow-xl p-10 text-center border-2 border-gray-100">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-full mb-6">
-            <span className="text-4xl">📚</span>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-3">
-            Gestión Curricular Completa
-          </h2>
-          <p className="text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Selecciona un nivel de edad para gestionar cursos, competencias, capacidades y desempeños. 
-            Organiza el contenido académico de forma estructurada y eficiente.
+      {/* ── Header ── */}
+      <div className="flex items-start justify-between mb-10 flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">Cursos</h1>
+          <p className="text-sm text-gray-400">
+            Selecciona un nivel de edad para gestionar los cursos de tu institución
           </p>
-          
-          {/* Features */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-8">
-            {[
-              { icon: "📖", label: "Cursos" },
-              { icon: "🎯", label: "Competencias" },
-              { icon: "💡", label: "Capacidades" },
-              { icon: "⭐", label: "Desempeños" }
-            ].map((item, idx) => (
-              <div key={idx} className="p-4 bg-gradient-to-br from-gray-50 to-indigo-50 rounded-xl">
-                <div className="text-3xl mb-2">{item.icon}</div>
-                <p className="text-sm font-semibold text-gray-700">{item.label}</p>
-              </div>
-            ))}
-          </div>
         </div>
+
+        {canManage && (
+          <button
+            onClick={() => setShowFormModal(true)}
+            className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-700 active:scale-95 transition-all font-medium text-sm shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            Nuevo curso
+          </button>
+        )}
       </div>
+
+      {/* ── Tarjetas de edad ── */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        {Object.values(AGE_LEVELS).map((value, i) => {
+          const counts = courseCounts[value] ?? { active: 0, inactive: 0, hasAccess: true };
+          const locked = !canManage && !counts.hasAccess;
+          const cfg    = AGE_CONFIG[value] ?? {
+            emoji: "🧒", accent: "#2563EB", accentLight: "#EFF6FF",
+            accentMid: "#BFDBFE", label: value, sub: "Nivel Inicial",
+          };
+
+          return (
+            <button
+              key={value}
+              onClick={() => handleAgeClick(value)}
+              disabled={locked}
+              style={{ animationDelay: `${i * 80}ms` }}
+              className={`group relative bg-white rounded-2xl border overflow-hidden text-left
+                transition-all duration-300
+                animate-[fadeSlideUp_0.4s_ease_forwards] opacity-0
+                ${locked
+                  ? "border-gray-100 opacity-40 cursor-not-allowed"
+                  : "border-gray-200 hover:border-transparent hover:shadow-xl cursor-pointer"}
+              `}
+            >
+              {/* Top accent bar */}
+              {!locked && (
+                <div
+                  className="absolute top-0 left-0 right-0 h-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  style={{ background: `linear-gradient(90deg, ${cfg.accent}, ${cfg.accentMid})` }}
+                />
+              )}
+
+              {/* Hover glow */}
+              {!locked && (
+                <div
+                  className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  style={{ background: `radial-gradient(ellipse at top left, ${cfg.accentLight} 0%, transparent 65%)` }}
+                />
+              )}
+
+              <div className="relative p-6">
+                {/* Top row: emoji + arrow */}
+                <div className="flex items-start justify-between mb-4">
+                  <div
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl transition-transform duration-300 group-hover:scale-110"
+                    style={{ background: locked ? "#F3F4F6" : cfg.accentLight }}
+                  >
+                    {locked ? <Lock size={20} className="text-gray-300" /> : cfg.emoji}
+                  </div>
+
+                  {!locked && (
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 -translate-x-2 group-hover:translate-x-0"
+                      style={{ background: cfg.accentLight }}
+                    >
+                      <ArrowRight size={14} style={{ color: cfg.accent }} />
+                    </div>
+                  )}
+                </div>
+
+                {/* Title */}
+                <h3 className={`text-xl font-bold mb-0.5 ${locked ? "text-gray-300" : "text-gray-900"}`}>
+                  {cfg.label}
+                </h3>
+                <p className="text-xs text-gray-400 mb-4">{cfg.sub}</p>
+
+                {/* Badges */}
+                {loading ? (
+                  <div className="w-5 h-5 border-2 border-blue-300 border-t-transparent rounded-full animate-spin" />
+                ) : locked ? (
+                  <span className="inline-block bg-gray-100 text-gray-300 text-xs px-3 py-1 rounded-full font-medium">
+                    No asignado
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-full"
+                      style={{ background: cfg.accentLight, color: cfg.accent }}
+                    >
+                      {counts.active} activos
+                    </span>
+
+                    {/* ✅ Badge inactivos clickeable — va filtrado a INACTIVE */}
+                    {canManage && counts.inactive > 0 && (
+                      <span
+                        onClick={(e) => handleInactiveClick(e, value)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-colors cursor-pointer"
+                        title="Ver inactivos para restaurar"
+                      >
+                        {counts.inactive} inactivos
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Placeholder — solo visible para Docente ── */}
+      {!canManage && (
+        <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 border-dashed">
+          <div className="text-4xl mb-3">📚</div>
+          <p className="text-gray-600 font-medium text-sm mb-1">
+            Selecciona un nivel de edad para comenzar
+          </p>
+          <p className="text-gray-400 text-xs">
+            Gestiona cursos, competencias, capacidades y desempeños
+          </p>
+        </div>
+      )}
+
+      {/* ── Modal crear curso (Director) ── */}
+      {showFormModal && (
+        <CourseFormModal
+          course={null}
+          ageLevel={null}
+          onClose={handleFormClose}
+        />
+      )}
+
+      <style>{`
+        @keyframes fadeSlideUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </div>
-  )
+  );
 }

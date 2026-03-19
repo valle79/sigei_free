@@ -18,6 +18,13 @@ export const courseService = {
           return data;
      },
 
+     // ✅ Trae TODOS (activos + inactivos) — para el Director
+     getAllByInstitution: async (institutionId) => {
+          const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.COURSES.BY_INSTITUTION(institutionId));
+          return data;
+     },
+
+     // Solo activos — para el Docente
      getActiveByInstitution: async (institutionId) => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.COURSES.ACTIVE_BY_INSTITUTION(institutionId));
           return data;
@@ -38,7 +45,19 @@ export const courseService = {
           return data;
      },
 
+     // ✅ Eliminar lógico — usado en CoursesByAge
+     deactivate: async (id) => {
+          const { data } = await apiClient.delete(ENDPOINTS.ACADEMIC.COURSES.BY_ID(id));
+          return data;
+     },
+
      restore: async (id) => {
+          const { data } = await apiClient.patch(ENDPOINTS.ACADEMIC.COURSES.RESTORE(id));
+          return data;
+     },
+
+     // ✅ Restaurar — usado en CoursesByAge
+     activate: async (id) => {
           const { data } = await apiClient.patch(ENDPOINTS.ACADEMIC.COURSES.RESTORE(id));
           return data;
      },
