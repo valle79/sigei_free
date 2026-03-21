@@ -154,7 +154,25 @@ export const ENDPOINTS = {
           FINALIZE: (id) => `/api/evaluations/${id}/finalize`,
      },
      PSYCHOLOGY: {
-          SESSIONS: "/api/sessions",
+          EVALUATIONS: {
+               BASE: "/api/psychological-evaluations",
+               BY_ID: (id) => `/api/psychological-evaluations/${id}`,
+               BY_STUDENT: (studentId) => `/api/psychological-evaluations/student/${studentId}`,
+               BY_INSTITUTION: (institutionId) => `/api/psychological-evaluations/institution/${institutionId}`,
+               BY_CLASSROOM: (classroomId) => `/api/psychological-evaluations/classroom/${classroomId}`,
+               RESTORE: (id) => `/api/psychological-evaluations/${id}/restore`,
+          },
+          REFERENCE: {
+               STUDENTS: "/api/reference/students",
+               STUDENT_BY_ID: (id) => `/api/reference/students/${id}`,
+               USERS: "/api/reference/users",
+               USER_BY_ID: (id) => `/api/reference/users/${id}`,
+               INSTITUTIONS: "/api/reference/institutions",
+               INSTITUTION_BY_ID: (id) => `/api/reference/institutions/${id}`,
+               CLASSROOMS: "/api/reference/classrooms",
+               CLASSROOM_BY_ID: (id) => `/api/reference/classrooms/${id}`,
+               CLASSROOMS_BY_INSTITUTION: (institutionId) => `/api/reference/classrooms/institution/${institutionId}`,
+          },
      },
      EVENTS: {
           BASE: "/api/v1/events",
