@@ -3,6 +3,14 @@ import { psychologyService } from "../services/psychologyService";
 import { parseEvaluationFromApi } from "../models/psychologyModel";
 import Swal from "sweetalert2";
 
+// Nombres que indican que el evaluador no fue resuelto correctamente
+const INVALID_EVALUATOR_NAMES = ["evaluator not found", "sin evaluador", ""];
+
+function isValidEvaluatorName(name) {
+     if (!name) return false;
+     return !INVALID_EVALUATOR_NAMES.includes(name.toLowerCase().trim());
+}
+
 const alertSuccess = (message, title = "¡Éxito!") => {
      return Swal.fire({
           icon: "success",
@@ -30,34 +38,49 @@ export function usePsychology(currentUser = null) {
      const [students, setStudents] = useState([]);
      const [institutions, setInstitutions] = useState([]);
      const [classrooms, setClassrooms] = useState([]);
+     const [users, setUsers] = useState([]);
      const [loading, setLoading] = useState(false);
 
      const fetchAll = useCallback(async () => {
           setLoading(true);
           try {
-               const [evalResponse, studentsResponse, institutionsResponse, classroomsResponse] = await Promise.all([
+               const [evalResponse, studentsResponse, institutionsResponse, classroomsResponse, usersResponse] = await Promise.all([
                     psychologyService.getAll(),
                     psychologyService.getAllStudents().catch(() => ({ data: [] })),
                     psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
                     psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
+                    psychologyService.getAllUsers().catch(() => ({ data: [] })),
                ]);
 
                setStudents(studentsResponse.data || []);
                setInstitutions(institutionsResponse.data || []);
                setClassrooms(classroomsResponse.data || []);
 
+               const users = usersResponse.data || [];
+               setUsers(users);
+
                if (evalResponse && evalResponse.success && Array.isArray(evalResponse.data)) {
                     const parsedList = evalResponse.data.map(evaluation => {
                          const parsed = parseEvaluationFromApi(evaluation);
-                         const student = (studentsResponse.data || []).find(s => s.id === evaluation.studentId);
-                         const classroom = (classroomsResponse.data || []).find(c => c.id === evaluation.classroomId);
-                         const institution = (institutionsResponse.data || []).find(i => i.id === evaluation.institutionId);
+                         const student = (studentsResponse.data || []).find(s => String(s.id) === String(evaluation.studentId));
+                         const classroom = (classroomsResponse.data || []).find(c => String(c.id) === String(evaluation.classroomId));
+                         const institution = (institutionsResponse.data || []).find(i => String(i.id) === String(evaluation.institutionId));
+
+                         // Resolver nombre del evaluador: usar el guardado o buscar por evaluatedBy
+                         let evaluatorName = evaluation.evaluatorName;
+                         if (!isValidEvaluatorName(evaluatorName) && evaluation.evaluatedBy) {
+                              const evaluator = users.find(u => String(u.id) === String(evaluation.evaluatedBy));
+                              if (evaluator) {
+                                   evaluatorName = `${evaluator.firstName || ""} ${evaluator.lastName || ""}`.trim();
+                              }
+                         }
+
                          return {
                               ...parsed,
                               studentName: student ? `${student.firstName} ${student.lastName}` : "Student not found",
                               classroomName: classroom ? classroom.classroomName : "Classroom not found",
                               institutionName: institution ? institution.name : "Institution not found",
-                              evaluatorName: evaluation.evaluatorName || "Evaluator not found",
+                              evaluatorName: isValidEvaluatorName(evaluatorName) ? evaluatorName : "Sin evaluador",
                               createdAt: evaluation.createdAt,
                          };
                     });
@@ -117,8 +140,16 @@ export function usePsychology(currentUser = null) {
           }
      }, []);
 
-     const fetchClassroomsByInstitution = useCallback(async (institutionId) => {
+     const fetchUsers = useCallback(async () => {
           try {
+               const response = await psychologyService.getAllUsers();
+               setUsers(response.data || []);
+          } catch (err) {
+               console.error("Error fetching users:", err);
+          }
+     }, []);
+
+     const fetchClassroomsByInstitution = useCallback(async (institutionId) => {          try {
                const response = await psychologyService.getClassroomsByInstitution(institutionId);
                setClassrooms(response.data || []);
           } catch (err) {
@@ -137,15 +168,17 @@ export function usePsychology(currentUser = null) {
                          psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
                          psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
                     ]);
-                    const student = (studentsRes.data || []).find(s => s.id === response.data.studentId);
-                    const classroom = (classroomsRes.data || []).find(c => c.id === response.data.classroomId);
-                    const institution = (institutionsRes.data || []).find(i => i.id === response.data.institutionId);
+                    const student = (studentsRes.data || []).find(s => String(s.id) === String(response.data.studentId));
+                    const classroom = (classroomsRes.data || []).find(c => String(c.id) === String(response.data.classroomId));
+                    const institution = (institutionsRes.data || []).find(i => String(i.id) === String(response.data.institutionId));
                     return {
                          ...parsed,
                          studentName: student ? `${student.firstName} ${student.lastName}` : "Student not found",
                          classroomName: classroom ? classroom.classroomName : "Classroom not found",
                          institutionName: institution ? institution.name : "Institution not found",
                          evaluatorName: response.data.evaluatorName || "Evaluator not found",
+                         createdAt: response.data.createdAt || response.data.evaluatedAt || null,
+                         updatedAt: response.data.updatedAt || response.data.evaluatedAt || null,
                     };
                }
                return null;
@@ -177,6 +210,13 @@ export function usePsychology(currentUser = null) {
           alertSuccess("Evaluación psicológica desactivada exitosamente", "¡Desactivado!");
      }, []);
 
+     const hardDeleteEvaluation = useCallback(async (id) => {
+          const confirm = await alertConfirm("Esta acción es irreversible, se eliminará permanentemente", "¿Eliminar evaluación permanentemente?");
+          if (!confirm.isConfirmed) return null;
+          await psychologyService.hardDelete(id);
+          alertSuccess("Evaluación psicológica eliminada permanentemente", "¡Eliminado!");
+     }, []);
+
      const restoreEvaluation = useCallback(async (id) => {
           await psychologyService.restore(id);
           alertSuccess("Evaluación psicológica restaurada exitosamente", "¡Restaurado!");
@@ -187,6 +227,7 @@ export function usePsychology(currentUser = null) {
           students,
           institutions,
           classrooms,
+          users,
           loading,
           fetchAll,
           fetchById,
@@ -194,9 +235,11 @@ export function usePsychology(currentUser = null) {
           fetchInstitutions,
           fetchClassrooms,
           fetchClassroomsByInstitution,
+          fetchUsers,
           createEvaluation,
           updateEvaluation,
           deleteEvaluation,
+          hardDeleteEvaluation,
           restoreEvaluation,
      };
 }

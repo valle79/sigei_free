@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar, Building2 } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { formatEvaluationForApi, EVALUATION_TYPES } from "../models/psychologyModel";
 import { alertWarning, alertError } from "../../../shared/components/feedback/SweetAlertService";
 import Swal from "sweetalert2";
+import { getEvaluatorName, getEvaluatorId } from "../utils/evaluatorHelper";
 
 function StepIndicator({ currentStep, steps }) {
      return (
@@ -65,7 +66,8 @@ function StepIndicator({ currentStep, steps }) {
 export default function EditEvaluationPage() {
      const { id } = useParams();
      const { user } = useAuth();
-     const { students, institutions, classrooms, updateEvaluation, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms } = usePsychology();
+     const navigate = useNavigate();
+     const { students, institutions, classrooms, users, updateEvaluation, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms, fetchUsers } = usePsychology();
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
      const [formData, setFormData] = useState(null);
@@ -116,6 +118,15 @@ export default function EditEvaluationPage() {
                try {
                     const data = await fetchById(id);
                     if (data) {
+                         // Si evaluatorName es null/vacío/placeholder, autocompletar con el usuario actual
+                         const invalidNames = ["evaluator not found", "sin evaluador", ""];
+                         const nameIsInvalid = !data.evaluatorName || invalidNames.includes(data.evaluatorName.toLowerCase().trim());
+                         if (nameIsInvalid && user) {
+                              data.evaluatorName = getEvaluatorName(user);
+                         }
+                         if (!data.evaluatedBy && user) {
+                              data.evaluatedBy = getEvaluatorId(user);
+                         }
                          setFormData(data);
                          // Set selectedReasonType based on loaded data
                          const matchingReason = commonReasons.find(r => r === data.evaluationReason);
@@ -126,12 +137,12 @@ export default function EditEvaluationPage() {
                          }
                     } else {
                          alertError("No se pudo cargar la evaluación", "Error");
-                         window.location.href = "/psicologo/evaluaciones";
+                         navigate("/psicologo/evaluaciones");
                     }
                } catch (error) {
                     console.error("Error loading evaluation:", error);
                     alertError("Error al cargar la evaluación", "Error");
-                    window.location.href = "/psicologo/evaluaciones";
+                    navigate("/psicologo/evaluaciones");
                } finally {
                     setLoading(false);
                }
@@ -146,7 +157,8 @@ export default function EditEvaluationPage() {
           fetchStudents();
           fetchInstitutions();
           fetchClassrooms();
-     }, [fetchStudents, fetchInstitutions, fetchClassrooms]);
+          fetchUsers();
+     }, [fetchStudents, fetchInstitutions, fetchClassrooms, fetchUsers]);
 
      function handleChange(field, value) {
           // For text fields, prevent leading spaces
@@ -238,8 +250,22 @@ export default function EditEvaluationPage() {
      async function handleSubmit() {
           setSaving(true);
           try {
-               const payload = formatEvaluationForApi(formData);
-               console.log("Payload a enviar:", payload);
+               // Garantizar evaluatorName antes de enviar
+               const resolvedData = { ...formData };
+               const invalidNames = ["evaluator not found", "sin evaluador", ""];
+               const nameIsInvalid = !resolvedData.evaluatorName || invalidNames.includes(resolvedData.evaluatorName.toLowerCase().trim());
+               if (nameIsInvalid) {
+                    if (resolvedData.evaluatedBy) {
+                         const evaluator = users.find(u => String(u.id) === String(resolvedData.evaluatedBy));
+                         if (evaluator) {
+                              resolvedData.evaluatorName = `${evaluator.firstName || ""} ${evaluator.lastName || ""}`.trim();
+                         }
+                    }
+                    if (!resolvedData.evaluatorName || invalidNames.includes(resolvedData.evaluatorName.toLowerCase().trim())) {
+                         resolvedData.evaluatorName = getEvaluatorName(user);
+                    }
+               }
+               const payload = formatEvaluationForApi(resolvedData);
                await updateEvaluation(id, payload);
                await Swal.fire({
                     icon: "success",
@@ -247,7 +273,7 @@ export default function EditEvaluationPage() {
                     text: "Evaluación psicológica actualizada exitosamente",
                     confirmButtonColor: "#3b82f6",
                });
-               window.location.href = "/psicologo/evaluaciones";
+               navigate("/psicologo/evaluaciones");
           } catch (error) {
                console.error("Error:", error);
                console.error("Error response:", error.response?.data);
@@ -278,7 +304,7 @@ export default function EditEvaluationPage() {
                     <div className="mb-6">
                          <div className="flex items-center gap-3 mb-3">
                               <button
-                                   onClick={() => window.location.href = "/psicologo/evaluaciones"}
+                                   onClick={() => navigate("/psicologo/evaluaciones")}
                                    className="flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-white rounded-lg transition-all duration-200 font-medium text-sm"
                               >
                                    <ArrowLeft className="w-4 h-4" />

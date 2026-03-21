@@ -16,6 +16,12 @@ import {
      FamiliaDashboard,
 } from "@/features/dashboard";
 import {
+     PsychologyPage,
+     NewEvaluationPage,
+     EditEvaluationPage,
+     ViewEvaluationPage,
+} from "@/features/psychology";
+import {
      EnrollmentsListPage,
      EnrollmentCreatePage,
      EnrollmentEditPage,
@@ -168,7 +174,10 @@ export default function AppRouter() {
                >
                     <Route index element={<PsicologoDashboard />} />
                     <Route path="atenciones" element={<EnDesarrollo titulo="Atenciones" />} />
-                    <Route path="evaluaciones" element={<EnDesarrollo titulo="Evaluaciones" />} />
+                    <Route path="evaluaciones" element={<PsychologyPage />} />
+                    <Route path="evaluaciones/new" element={<NewEvaluationPage />} />
+                    <Route path="evaluaciones/edit/:id" element={<EditEvaluationPage />} />
+                    <Route path="evaluaciones/view/:id" element={<ViewEvaluationPage />} />
                     <Route path="informes" element={<EnDesarrollo titulo="Informes" />} />
                </Route>
 

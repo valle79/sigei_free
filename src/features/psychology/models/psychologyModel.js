@@ -1,6 +1,6 @@
 export const EVALUATION_STATUS = {
-     ACTIVE: "A",
-     INACTIVE: "I",
+     ACTIVE: "ACTIVE",
+     INACTIVE: "INACTIVE",
 };
 
 export const EVALUATION_STATUS_LABELS = {
@@ -90,7 +90,7 @@ export function parseEvaluationFromApi(apiData) {
           evaluatorName: apiData.evaluatorName || "",
           createdAt: apiData.createdAt || apiData.evaluatedAt || null,
           evaluatedAt: apiData.evaluatedAt || null,
-          updatedAt: apiData.updatedAt || null,
-          status: apiData.status || EVALUATION_STATUS.ACTIVE,
+          updatedAt: apiData.updatedAt || apiData.evaluatedAt || null,
+          status: apiData.status === "A" ? "ACTIVE" : apiData.status === "I" ? "INACTIVE" : (apiData.status || EVALUATION_STATUS.ACTIVE),
      };
 }

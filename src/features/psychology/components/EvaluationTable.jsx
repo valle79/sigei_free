@@ -246,9 +246,6 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                         Seguimiento
                                    </th>
                                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
-                                        Frecuencia
-                                   </th>
-                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Estado
                                    </th>
                                    <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider">
@@ -269,7 +266,7 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                                        className="bg-blue-50 border-l-4 border-blue-600 cursor-pointer hover:bg-blue-100 transition-all duration-200"
                                                        onClick={() => toggleStudent(studentId)}
                                                   >
-                                                       <td colSpan="11" className="px-4 py-2.5">
+                                                       <td colSpan="10" className="px-4 py-2.5">
                                                             <div className="flex items-center justify-between">
                                                                  <div className="flex items-center gap-3">
                                                                       <div className="flex items-center justify-center w-6 h-6 flex-shrink-0">
@@ -358,11 +355,12 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                                                  <Badge variant="success">No</Badge>
                                                             )}
                                                        </td>
-                                                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                                                            {evaluation.followUpFrequency || '-'}
-                                                       </td>
                                                        <td className="px-4 py-3 whitespace-nowrap">
-                                                            <Badge variant="success">Activa</Badge>
+                                                            {evaluation.status === "INACTIVE" ? (
+                                                                 <Badge variant="info">Inactiva</Badge>
+                                                            ) : (
+                                                                 <Badge variant="success">Activa</Badge>
+                                                            )}
                                                        </td>
                                                        <td className="px-4 py-3 whitespace-nowrap text-center">
                                                             <div className="flex items-center justify-center gap-2">

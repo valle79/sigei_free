@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar, Building2 } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { createEmptyEvaluation, formatEvaluationForApi, EVALUATION_TYPES } from "../models/psychologyModel";
 import { alertWarning, alertError, alertCreated } from "../../../shared/components/feedback/SweetAlertService";
+import { getEvaluatorName, getEvaluatorId } from "../utils/evaluatorHelper";
 
 function StepIndicator({ currentStep, steps }) {
      return (
@@ -62,7 +64,8 @@ function StepIndicator({ currentStep, steps }) {
 
 export default function NewEvaluationPage() {
      const { user } = useAuth();
-     const { students, institutions, classrooms, createEvaluation, fetchStudents, fetchInstitutions, fetchClassrooms } = usePsychology();
+     const navigate = useNavigate();
+     const { students, institutions, classrooms, users, createEvaluation, fetchStudents, fetchInstitutions, fetchClassrooms, fetchUsers } = usePsychology();
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
      
@@ -99,28 +102,26 @@ export default function NewEvaluationPage() {
      
      const [formData, setFormData] = useState(() => {
           const initial = createEmptyEvaluation();
-          // Set evaluatedBy with userId from user context
-          if (user?.userId) {
-               initial.evaluatedBy = user.userId;
-               initial.evaluatorName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+          if (user) {
+               initial.evaluatedBy = getEvaluatorId(user);
+               initial.evaluatorName = getEvaluatorName(user);
           }
           initial.evaluationDate = getDateString(today);
           initial.academicYear = today.getFullYear();
-          initial.evaluationType = "INICIAL"; // Default value
+          initial.evaluationType = "INICIAL";
           return initial;
      });
-     
-     // Update evaluatedBy when user changes
+
+     // Actualiza evaluatedBy/evaluatorName cuando el user carga después del mount
      useEffect(() => {
-          if (user?.userId && !formData.evaluatedBy) {
-               const evaluatorName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
-               setFormData(prev => ({ 
-                    ...prev, 
-                    evaluatedBy: user.userId,
-                    evaluatorName: evaluatorName
+          if (user && !formData.evaluatedBy) {
+               setFormData(prev => ({
+                    ...prev,
+                    evaluatedBy: getEvaluatorId(user),
+                    evaluatorName: getEvaluatorName(user),
                }));
           }
-     }, [user, formData.evaluatedBy]);
+     }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
      const [loading, setLoading] = useState(false);
 
      const steps = [
@@ -133,23 +134,8 @@ export default function NewEvaluationPage() {
           fetchStudents();
           fetchInstitutions();
           fetchClassrooms();
-     }, [fetchStudents, fetchInstitutions, fetchClassrooms]);
-     
-     // Set evaluatedBy when user is loaded
-     useEffect(() => {
-          console.log("User object:", user);
-          console.log("User.userId:", user?.userId);
-          console.log("User.user_id:", user?.user_id);
-          console.log("FormData.evaluatedBy:", formData.evaluatedBy);
-          
-          if (user?.userId && !formData.evaluatedBy) {
-               console.log("Setting evaluatedBy:", user.userId);
-               setFormData(prev => ({ ...prev, evaluatedBy: user.userId }));
-          } else if (user?.user_id && !formData.evaluatedBy) {
-               console.log("Setting evaluatedBy from user_id:", user.user_id);
-               setFormData(prev => ({ ...prev, evaluatedBy: user.user_id }));
-          }
-     }, [user?.userId, user?.user_id]); // eslint-disable-line react-hooks/exhaustive-deps
+          fetchUsers();
+     }, [fetchStudents, fetchInstitutions, fetchClassrooms, fetchUsers]);
 
      function handleChange(field, value) {
           // For text fields, prevent leading spaces
@@ -241,11 +227,31 @@ export default function NewEvaluationPage() {
      async function handleSubmit() {
           setLoading(true);
           try {
-               const payload = formatEvaluationForApi(formData);
-               console.log("Payload a enviar:", payload);
+               const resolvedData = { ...formData };
+               const invalidNames = ["evaluator not found", "sin evaluador", ""];
+
+               // Garantizar evaluatedBy (ID del evaluador)
+               if (!resolvedData.evaluatedBy) {
+                    resolvedData.evaluatedBy = getEvaluatorId(user);
+               }
+
+               // Garantizar evaluatorName
+               const nameIsInvalid = !resolvedData.evaluatorName || invalidNames.includes(resolvedData.evaluatorName.toLowerCase().trim());
+               if (nameIsInvalid) {
+                    if (resolvedData.evaluatedBy) {
+                         const evaluator = users.find(u => String(u.id) === String(resolvedData.evaluatedBy));
+                         if (evaluator) {
+                              resolvedData.evaluatorName = `${evaluator.firstName || ""} ${evaluator.lastName || ""}`.trim();
+                         }
+                    }
+                    if (!resolvedData.evaluatorName || invalidNames.includes(resolvedData.evaluatorName.toLowerCase().trim())) {
+                         resolvedData.evaluatorName = getEvaluatorName(user);
+                    }
+               }
+               const payload = formatEvaluationForApi(resolvedData);
                await createEvaluation(payload);
                await alertCreated("Evaluación psicológica");
-               window.location.href = "/psicologo/evaluaciones";
+               navigate("/psicologo/evaluaciones");
           } catch (error) {
                console.error("Error:", error);
                console.error("Error response:", error.response?.data);
@@ -265,7 +271,7 @@ export default function NewEvaluationPage() {
                     <div className="mb-6">
                          <div className="flex items-center gap-3 mb-3">
                               <button
-                                   onClick={() => window.location.href = "/psicologo/evaluaciones"}
+                                   onClick={() => navigate("/psicologo/evaluaciones")}
                                    className="flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-white rounded-lg transition-all duration-200 font-medium text-sm"
                               >
                                    <ArrowLeft className="w-4 h-4" />

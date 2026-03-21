@@ -1,127 +1,137 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { FileText, ArrowLeft, Edit, Trash2, Calendar, User, Building, School } from "lucide-react";
+import {
+     ArrowLeft, Brain, Heart, Users, Lightbulb, Zap,
+     Calendar, User, Building2, School, BookOpen, Clock,
+     AlertTriangle, CheckCircle2, Edit3, Activity,
+     MessageSquare, TrendingUp, ChevronRight, Repeat2
+} from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { formatDateToSpanish } from "../utils/dateFormatter";
 
-function Card({ children, className = "" }) {
-     return (
-          <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${className}`}>
-               {children}
-          </div>
-     );
+/* ── constants ─────────────────────────────────────────────────────────────── */
+
+const TYPE_CFG = {
+     INICIAL:     { label: "Inicial",      dot: "bg-blue-500",   badge: "bg-blue-50 text-blue-700 ring-blue-200" },
+     SEGUIMIENTO: { label: "Seguimiento",  dot: "bg-cyan-500",   badge: "bg-cyan-50 text-cyan-700 ring-cyan-200" },
+     ESPECIAL:    { label: "Especial",     dot: "bg-violet-500", badge: "bg-violet-50 text-violet-700 ring-violet-200" },
+     DERIVACION:  { label: "Derivación",   dot: "bg-orange-500", badge: "bg-orange-50 text-orange-700 ring-orange-200" },
+};
+
+const FREQ_LABELS = {
+     SEMANAL: "Semanal", QUINCENAL: "Quincenal",
+     MENSUAL: "Mensual", BIMESTRAL: "Bimestral",
+};
+
+function initials(name = "") {
+     return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || "").join("") || "?";
 }
 
-function Badge({ variant = "info", children, className = "" }) {
-     const variants = {
-          info: "bg-blue-100 text-blue-800",
-          warning: "bg-yellow-100 text-yellow-800",
-          success: "bg-green-100 text-green-800",
-          purple: "bg-purple-100 text-purple-800",
-          orange: "bg-orange-100 text-orange-800",
-          cyan: "bg-cyan-100 text-cyan-800",
-     };
+function capitalize(str = "") {
+     if (!str) return "";
+     return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase().replace(/_/g, " ");
+}
 
+/* ── tiny primitives ───────────────────────────────────────────────────────── */
+
+function Tag({ children, className = "" }) {
      return (
-          <span className={`px-3 py-1 text-sm font-medium rounded-full ${variants[variant]} ${className}`}>
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ring-1 ${className}`}>
                {children}
           </span>
      );
 }
 
-function getEvaluationTypeVariant(type) {
-     const variants = {
-          "INICIAL": "info",
-          "SEGUIMIENTO": "cyan",
-          "ESPECIAL": "purple",
-          "DERIVACION": "orange",
-     };
-     return variants[type] || "info";
+function Divider() {
+     return <div className="border-t border-gray-100 my-1" />;
 }
 
-function InfoSection({ title, children }) {
+/* ── layout blocks ─────────────────────────────────────────────────────────── */
+
+function Section({ title, icon: Icon, children, action }) {
      return (
-          <div className="mb-6">
-               <h3 className="text-sm font-semibold text-gray-700 mb-3 uppercase tracking-wide">
-                    {title}
-               </h3>
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 bg-gray-50/60">
+                    <div className="flex items-center gap-2">
+                         <Icon className="w-4 h-4 text-gray-400" />
+                         <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{title}</span>
+                    </div>
+                    {action}
+               </div>
                {children}
           </div>
      );
 }
 
-function InfoField({ label, value, icon: Icon }) {
+function Field({ label, value, placeholder = "—" }) {
      return (
-          <div className="mb-4">
-               <div className="flex items-center gap-2 mb-1">
-                    {Icon && <Icon className="w-4 h-4 text-gray-400" />}
-                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                         {label}
-                    </label>
-               </div>
-               <div className="text-sm text-gray-900">
-                    {value || <span className="text-gray-400 italic">No especificado</span>}
-               </div>
+          <div>
+               <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-0.5">{label}</p>
+               <p className="text-sm text-gray-800 font-medium leading-snug">
+                    {value || <span className="text-gray-300 font-normal">{placeholder}</span>}
+               </p>
           </div>
      );
 }
 
-function DevelopmentCard({ title, description, status }) {
-     const statusColors = {
-          "En Proceso": "warning",
-          "Adecuado": "success",
-          "Requiere Atención": "orange",
-     };
-
+function DevCard({ icon: Icon, label, value, colors }) {
+     const text = value ? capitalize(value) : null;
      return (
-          <Card className="p-4">
-               <div className="flex items-start justify-between mb-2">
-                    <h4 className="font-semibold text-gray-900">{title}</h4>
-                    {status && (
-                         <Badge variant={statusColors[status] || "info"} className="text-xs">
-                              {status}
-                         </Badge>
-                    )}
+          <div className={`rounded-lg border p-4 ${colors.bg} ${colors.border}`}>
+               <div className="flex items-center gap-2 mb-2.5">
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${colors.icon}`}>
+                         <Icon className="w-3.5 h-3.5" />
+                    </div>
+                    <span className={`text-xs font-bold uppercase tracking-wide ${colors.label}`}>{label}</span>
                </div>
-               <p className="text-sm text-gray-600 leading-relaxed">
-                    {description || <span className="text-gray-400 italic">Sin información registrada</span>}
-               </p>
-          </Card>
+               {text
+                    ? <p className="text-sm text-gray-700 leading-relaxed">{text}</p>
+                    : <p className="text-xs text-gray-400 italic">Sin información</p>
+               }
+          </div>
      );
 }
+
+const DEV_AREAS = [
+     {
+          key: "emotionalDevelopment", label: "Emocional", icon: Heart,
+          colors: { bg: "bg-rose-50", border: "border-rose-100", icon: "bg-rose-100 text-rose-500", label: "text-rose-600" },
+     },
+     {
+          key: "socialDevelopment", label: "Social", icon: Users,
+          colors: { bg: "bg-emerald-50", border: "border-emerald-100", icon: "bg-emerald-100 text-emerald-500", label: "text-emerald-600" },
+     },
+     {
+          key: "cognitiveDevelopment", label: "Cognitivo", icon: Lightbulb,
+          colors: { bg: "bg-violet-50", border: "border-violet-100", icon: "bg-violet-100 text-violet-500", label: "text-violet-600" },
+     },
+     {
+          key: "motorDevelopment", label: "Motor", icon: Zap,
+          colors: { bg: "bg-amber-50", border: "border-amber-100", icon: "bg-amber-100 text-amber-500", label: "text-amber-600" },
+     },
+];
+
+/* ── main ──────────────────────────────────────────────────────────────────── */
 
 export default function ViewEvaluationPage() {
      const { id } = useParams();
      const navigate = useNavigate();
      const { user } = useAuth();
      const { fetchById, deleteEvaluation } = usePsychology(user);
-     const [evaluation, setEvaluation] = useState(null);
+     const [ev, setEv] = useState(null);
      const [loading, setLoading] = useState(true);
 
-     useEffect(() => {
-          loadEvaluation();
-     }, [id]);
+     useEffect(() => { load(); }, [id]);
 
-     async function loadEvaluation() {
+     async function load() {
           setLoading(true);
           try {
                const data = await fetchById(id);
-               if (data) {
-                    setEvaluation(data);
-               } else {
-                    navigate("/psicologo/evaluaciones");
-               }
-          } catch (error) {
-               console.error("Error loading evaluation:", error);
-               navigate("/psicologo/evaluaciones");
-          } finally {
-               setLoading(false);
-          }
-     }
-
-     function handleEdit() {
-          navigate(`/psicologo/evaluaciones/edit/${id}`);
+               if (data) setEv(data);
+               else navigate("/psicologo/evaluaciones");
+          } catch { navigate("/psicologo/evaluaciones"); }
+          finally { setLoading(false); }
      }
 
      async function handleDelete() {
@@ -129,235 +139,237 @@ export default function ViewEvaluationPage() {
           navigate("/psicologo/evaluaciones");
      }
 
-     function handleBack() {
-          navigate("/psicologo/evaluaciones");
-     }
-
      if (loading) {
           return (
-               <div className="flex items-center justify-center min-h-screen">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+               <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                    <div className="flex flex-col items-center gap-3">
+                         <div className="w-10 h-10 rounded-xl bg-primary-600 flex items-center justify-center animate-pulse">
+                              <Brain className="w-5 h-5 text-white" />
+                         </div>
+                         <p className="text-sm text-gray-400">Cargando evaluación...</p>
+                    </div>
                </div>
           );
      }
 
-     if (!evaluation) {
-          return null;
-     }
+     if (!ev) return null;
+
+     const typeCfg = TYPE_CFG[ev.evaluationType] || { label: ev.evaluationType, dot: "bg-gray-400", badge: "bg-gray-50 text-gray-600 ring-gray-200" };
+     const isActive = ev.status !== "INACTIVE";
 
      return (
-          <div className="min-h-screen bg-gray-50 p-6">
-               <div className="max-w-7xl mx-auto">
-                    {/* Breadcrumb */}
-                    <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-                         <button onClick={handleBack} className="hover:text-primary-600">
-                              Evaluaciones
-                         </button>
-                         <span>/</span>
-                         <span className="text-gray-900 font-medium">Detalle</span>
-                    </div>
+          <div className="min-h-screen bg-gray-50/80">
 
-                    {/* Header */}
-                    <Card className="p-6 mb-6">
-                         <div className="flex items-start justify-between">
-                              <div className="flex items-start gap-4">
-                                   <div className="p-3 bg-blue-100 rounded-xl">
-                                        <FileText className="w-8 h-8 text-blue-600" />
+               {/* ── TOP NAV ──────────────────────────────────────────────── */}
+               <div className="bg-white border-b border-gray-200 px-6 py-0">
+                    <div className="max-w-screen-xl mx-auto flex items-center justify-between h-12">
+                         <button
+                              onClick={() => navigate("/psicologo/evaluaciones")}
+                              className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors font-medium"
+                         >
+                              <ArrowLeft className="w-4 h-4" />
+                              Volver
+                         </button>
+                         <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                              <span className="hover:text-gray-600 cursor-pointer" onClick={() => navigate("/psicologo/evaluaciones")}>Evaluaciones</span>
+                              <ChevronRight className="w-3 h-3" />
+                              <span className="text-gray-700 font-medium">{ev.studentName}</span>
+                         </div>
+                         <div className="w-16" />
+                    </div>
+               </div>
+
+               <div className="max-w-screen-xl mx-auto px-6 py-6 space-y-5">
+
+                    {/* ── IDENTITY CARD ────────────────────────────────────── */}
+                    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5">
+                              <div className="flex items-center gap-4">
+                                   {/* avatar */}
+                                   <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center flex-shrink-0 shadow-md">
+                                        <span className="text-white text-lg font-bold tracking-tight">{initials(ev.studentName)}</span>
                                    </div>
                                    <div>
-                                        <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                                             Evaluación Psicológica
-                                        </h1>
-                                        <p className="text-gray-600 mb-3">
-                                             {evaluation.studentName || "Estudiante no encontrado"}
-                                        </p>
-                                        <div className="flex items-center gap-3">
-                                             <Badge variant={getEvaluationTypeVariant(evaluation.evaluationType)}>
-                                                  {evaluation.evaluationType}
-                                             </Badge>
-                                             <Badge variant="success">Activa</Badge>
-                                             {evaluation.sessionNumber && (
-                                                  <span className="text-sm text-gray-500">
-                                                       Sesión #{evaluation.sessionNumber}
-                                                  </span>
+                                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                                             <h1 className="text-xl font-bold text-gray-900 leading-none">{ev.studentName}</h1>
+                                             <Tag className={typeCfg.badge}>
+                                                  <span className={`w-1.5 h-1.5 rounded-full ${typeCfg.dot}`} />
+                                                  {typeCfg.label}
+                                             </Tag>
+                                             <Tag className={isActive ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-600 ring-red-200"}>
+                                                  <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-red-400"}`} />
+                                                  {isActive ? "Activa" : "Inactiva"}
+                                             </Tag>
+                                             {ev.sessionNumber && (
+                                                  <Tag className="bg-gray-50 text-gray-600 ring-gray-200">
+                                                       Sesión #{ev.sessionNumber}
+                                                  </Tag>
                                              )}
                                         </div>
+                                        <p className="text-sm text-gray-500">
+                                             {ev.institutionName} · {ev.classroomName} · Año {ev.academicYear}
+                                        </p>
                                    </div>
                               </div>
-                              <div className="flex items-center gap-2">
+                              {/* actions */}
+                              <div className="flex items-center gap-2 flex-shrink-0">
                                    <button
-                                        onClick={handleEdit}
-                                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                        onClick={() => navigate(`/psicologo/evaluaciones/edit/${id}`)}
+                                        className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm"
                                    >
-                                        <Edit className="w-4 h-4" />
+                                        <Edit3 className="w-3.5 h-3.5" />
                                         Editar
                                    </button>
                                    <button
                                         onClick={handleDelete}
-                                        className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                                        className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-red-600 border border-gray-200 hover:border-red-200 text-sm font-semibold rounded-lg transition-colors"
                                    >
-                                        <Trash2 className="w-4 h-4" />
-                                        Desactivar
-                                   </button>
-                                   <button
-                                        onClick={handleBack}
-                                        className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
-                                   >
-                                        <ArrowLeft className="w-4 h-4" />
-                                        Volver
+                                        <AlertTriangle className="w-3.5 h-3.5" />
+                                        {isActive ? "Desactivar" : "Reactivar"}
                                    </button>
                               </div>
                          </div>
-                    </Card>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                         {/* Columna Principal */}
-                         <div className="lg:col-span-2 space-y-6">
-                              {/* Información del Estudiante */}
-                              <Card className="p-6">
-                                   <InfoSection title="Información del Estudiante">
-                                        <div className="grid grid-cols-2 gap-4">
-                                             <InfoField
-                                                  label="Estudiante"
-                                                  value={evaluation.studentName}
-                                                  icon={User}
-                                             />
-                                             <InfoField
-                                                  label="Aula"
-                                                  value={evaluation.classroomName}
-                                                  icon={School}
-                                             />
-                                             <InfoField
-                                                  label="Institución"
-                                                  value={evaluation.institutionName}
-                                                  icon={Building}
-                                             />
-                                             <InfoField
-                                                  label="Año Académico"
-                                                  value={evaluation.academicYear}
-                                             />
-                                        </div>
-                                   </InfoSection>
-                              </Card>
+                         {/* meta strip */}
+                         <div className="border-t border-gray-100 bg-gray-50/50 px-6 py-3 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                              <div className="flex items-center gap-2">
+                                   <Calendar className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                                   <div>
+                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Fecha</p>
+                                        <p className="text-xs text-gray-700 font-semibold">{formatDateToSpanish(ev.evaluationDate) || "—"}</p>
+                                   </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                   <User className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                                   <div>
+                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Evaluador</p>
+                                        <p className="text-xs text-gray-700 font-semibold">{ev.evaluatorName || "—"}</p>
+                                   </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                   <BookOpen className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                                   <div>
+                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Motivo</p>
+                                        <p className="text-xs text-gray-700 font-semibold truncate max-w-[160px]">{ev.evaluationReason || "—"}</p>
+                                   </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                   <Repeat2 className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                                   <div>
+                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Seguimiento</p>
+                                        <p className="text-xs text-gray-700 font-semibold">
+                                             {ev.requiresFollowUp
+                                                  ? `Sí · ${FREQ_LABELS[ev.followUpFrequency] || ev.followUpFrequency || "Sin frecuencia"}`
+                                                  : "No requerido"}
+                                        </p>
+                                   </div>
+                              </div>
+                         </div>
+                    </div>
 
-                              {/* Áreas de Desarrollo */}
-                              <Card className="p-6">
-                                   <InfoSection title="Áreas de Desarrollo">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                             <DevelopmentCard
-                                                  title="Desarrollo Emocional"
-                                                  description={evaluation.emotionalDevelopment}
-                                                  status="En Proceso"
-                                             />
-                                             <DevelopmentCard
-                                                  title="Desarrollo Social"
-                                                  description={evaluation.socialDevelopment}
-                                                  status="En Proceso"
-                                             />
-                                             <DevelopmentCard
-                                                  title="Desarrollo Cognitivo"
-                                                  description={evaluation.cognitiveDevelopment}
-                                                  status="En Proceso"
-                                             />
-                                             <DevelopmentCard
-                                                  title="Desarrollo Motor"
-                                                  description={evaluation.motorDevelopment}
-                                                  status="En Proceso"
-                                             />
-                                        </div>
-                                   </InfoSection>
-                              </Card>
+                    {/* ── MAIN GRID ────────────────────────────────────────── */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
-                              {/* Observaciones */}
-                              <Card className="p-6">
-                                   <InfoSection title="Observaciones">
-                                        <div className="bg-gray-50 rounded-lg p-4">
-                                             <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-                                                  {evaluation.observations || (
-                                                       <span className="text-gray-400 italic">
-                                                            No hay observaciones registradas
-                                                       </span>
-                                                  )}
-                                             </p>
-                                        </div>
-                                   </InfoSection>
-                              </Card>
+                         {/* left 2 cols */}
+                         <div className="lg:col-span-2 space-y-5">
 
-                              {/* Recomendaciones */}
-                              <Card className="p-6">
-                                   <InfoSection title="Recomendaciones">
-                                        <div className="bg-blue-50 rounded-lg p-4 border-l-4 border-blue-600">
-                                             <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-                                                  {evaluation.recommendations || (
-                                                       <span className="text-gray-400 italic">
-                                                            No hay recomendaciones registradas
-                                                       </span>
-                                                  )}
-                                             </p>
-                                        </div>
-                                   </InfoSection>
-                              </Card>
+                              {/* development areas */}
+                              <Section title="Áreas de Desarrollo" icon={Activity}>
+                                   <div className="p-5 grid grid-cols-2 gap-3">
+                                        {DEV_AREAS.map(area => (
+                                             <DevCard key={area.key} icon={area.icon} label={area.label} value={ev[area.key]} colors={area.colors} />
+                                        ))}
+                                   </div>
+                              </Section>
+
+                              {/* observations */}
+                              <Section title="Observaciones" icon={MessageSquare}>
+                                   <div className="p-5">
+                                        {ev.observations && ev.observations.trim()
+                                             ? <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{ev.observations}</p>
+                                             : (
+                                                  <div className="flex items-center gap-3 py-4 text-gray-400">
+                                                       <MessageSquare className="w-5 h-5 flex-shrink-0" />
+                                                       <p className="text-sm italic">Sin observaciones registradas para esta evaluación.</p>
+                                                  </div>
+                                             )
+                                        }
+                                   </div>
+                              </Section>
+
+                              {/* recommendations */}
+                              <Section title="Recomendaciones" icon={TrendingUp}>
+                                   <div className="p-5">
+                                        {ev.recommendations && ev.recommendations.trim()
+                                             ? <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{ev.recommendations}</p>
+                                             : (
+                                                  <div className="flex items-center gap-3 py-4 text-gray-400">
+                                                       <TrendingUp className="w-5 h-5 flex-shrink-0" />
+                                                       <p className="text-sm italic">Sin recomendaciones registradas.</p>
+                                                  </div>
+                                             )
+                                        }
+                                   </div>
+                              </Section>
                          </div>
 
-                         {/* Columna Lateral */}
-                         <div className="space-y-6">
-                              {/* Detalles de Evaluación */}
-                              <Card className="p-6">
-                                   <InfoSection title="Detalles de Evaluación">
-                                        <InfoField
-                                             label="Fecha de Evaluación"
-                                             value={formatDateToSpanish(evaluation.evaluationDate)}
-                                             icon={Calendar}
-                                        />
-                                        <InfoField
-                                             label="Evaluador"
-                                             value={evaluation.evaluatorName}
-                                             icon={User}
-                                        />
-                                        <InfoField
-                                             label="Motivo"
-                                             value={evaluation.evaluationReason}
-                                        />
-                                   </InfoSection>
-                              </Card>
+                         {/* right 1 col */}
+                         <div className="space-y-5">
 
-                              {/* Seguimiento */}
-                              <Card className="p-6">
-                                   <InfoSection title="Seguimiento">
-                                        <div className="mb-4">
-                                             <label className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2 block">
-                                                  Requiere Seguimiento
-                                             </label>
-                                             <Badge variant={evaluation.requiresFollowUp ? "warning" : "success"}>
-                                                  {evaluation.requiresFollowUp ? "Sí" : "No"}
-                                             </Badge>
-                                        </div>
-                                        {evaluation.requiresFollowUp && (
-                                             <InfoField
-                                                  label="Frecuencia"
-                                                  value={evaluation.followUpFrequency}
-                                             />
-                                        )}
-                                   </InfoSection>
-                              </Card>
+                              {/* student details */}
+                              <Section title="Estudiante" icon={User}>
+                                   <div className="p-5 space-y-4">
+                                        <Field label="Nombre completo" value={ev.studentName} />
+                                        <Divider />
+                                        <Field label="Institución" value={ev.institutionName} />
+                                        <Divider />
+                                        <Field label="Aula" value={ev.classroomName} />
+                                        <Divider />
+                                        <Field label="Año académico" value={ev.academicYear} />
+                                   </div>
+                              </Section>
 
-                              {/* Información de Registro */}
-                              <Card className="p-6">
-                                   <InfoSection title="Información de Registro">
-                                        {evaluation.createdAt && (
-                                             <InfoField
-                                                  label="Fecha de Creación"
-                                                  value={formatDateToSpanish(evaluation.createdAt)}
-                                             />
+                              {/* follow-up */}
+                              <Section title="Seguimiento" icon={Clock}>
+                                   <div className="p-5">
+                                        {ev.requiresFollowUp ? (
+                                             <div className="space-y-3">
+                                                  <div className="flex items-center gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                                                       <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                                                       <div>
+                                                            <p className="text-xs font-bold text-amber-700 uppercase tracking-wide">Requiere seguimiento</p>
+                                                            <p className="text-sm font-semibold text-amber-900 mt-0.5">
+                                                                 {FREQ_LABELS[ev.followUpFrequency] || ev.followUpFrequency || "Frecuencia no definida"}
+                                                            </p>
+                                                       </div>
+                                                  </div>
+                                             </div>
+                                        ) : (
+                                             <div className="flex items-center gap-2.5 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+                                                  <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                                                  <p className="text-sm font-semibold text-emerald-800">No requiere seguimiento</p>
+                                             </div>
                                         )}
-                                        {evaluation.updatedAt && (
-                                             <InfoField
-                                                  label="Última Actualización"
-                                                  value={formatDateToSpanish(evaluation.updatedAt)}
-                                             />
-                                        )}
-                                   </InfoSection>
-                              </Card>
+                                   </div>
+                              </Section>
+
+                              {/* audit */}
+                              <Section title="Registro" icon={Calendar}>
+                                   <div className="p-5 space-y-4">
+                                        <Field
+                                             label="Creado el"
+                                             value={ev.createdAt ? formatDateToSpanish(ev.createdAt) : null}
+                                             placeholder="Sin fecha de creación"
+                                        />
+                                        <Divider />
+                                        <Field
+                                             label="Última actualización"
+                                             value={ev.updatedAt ? formatDateToSpanish(ev.updatedAt) : null}
+                                             placeholder="Sin actualizaciones"
+                                        />
+                                   </div>
+                              </Section>
+
                          </div>
                     </div>
                </div>

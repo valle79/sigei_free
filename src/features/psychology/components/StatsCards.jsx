@@ -6,8 +6,8 @@ function Card({ children, padding = "p-4" }) {
 
 export default function StatsCards({ evaluations }) {
      const total = evaluations.length;
-     const active = evaluations.filter(e => e.status === "A").length;
-     const inactive = evaluations.filter(e => e.status === "I").length;
+     const active = evaluations.filter(e => e.status === "ACTIVE").length;
+     const inactive = evaluations.filter(e => e.status === "INACTIVE").length;
      const followUp = evaluations.filter(e => e.requiresFollowUp).length;
 
      const stats = [

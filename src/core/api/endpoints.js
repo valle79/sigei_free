@@ -161,6 +161,7 @@ export const ENDPOINTS = {
                BY_INSTITUTION: (institutionId) => `/api/psychological-evaluations/institution/${institutionId}`,
                BY_CLASSROOM: (classroomId) => `/api/psychological-evaluations/classroom/${classroomId}`,
                RESTORE: (id) => `/api/psychological-evaluations/${id}/restore`,
+               HARD_DELETE: (id) => `/api/psychological-evaluations/${id}/hard`,
           },
           REFERENCE: {
                STUDENTS: "/api/reference/students",

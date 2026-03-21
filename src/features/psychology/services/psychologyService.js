@@ -43,6 +43,11 @@ export const psychologyService = {
           return data;
      },
 
+     hardDelete: async (id) => {
+          const { data } = await apiClient.delete(ENDPOINTS.PSYCHOLOGY.EVALUATIONS.HARD_DELETE(id));
+          return data;
+     },
+
      restore: async (id) => {
           const { data } = await apiClient.patch(ENDPOINTS.PSYCHOLOGY.EVALUATIONS.RESTORE(id));
           return data;
