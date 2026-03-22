@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
      Plus, Calendar, RefreshCw, Trash2, Edit, RotateCcw, Eye, 
-     List, CalendarDays, LayoutGrid, ArrowLeft, CalendarRange 
+     List, CalendarDays, LayoutGrid, ArrowLeft, CalendarRange, FileDown
 } from "lucide-react";
 import { eventService } from "../services/eventService";
 import { calendarService } from "../services/calendarService";
+import { eventReportService } from "../services/eventReportService";
 import { 
      createEmptyEvent, 
      formatEventForCreate, 
@@ -59,6 +60,7 @@ export default function EventsPage() {
      const [selectedEvent, setSelectedEvent] = useState(null);
      const [formData, setFormData] = useState(createEmptyEvent());
      const [saving, setSaving] = useState(false);
+     const [reporting, setReporting] = useState(false);
      const [viewMode, setViewMode] = useState("list"); // "list", "calendar", o "year-cards"
 
      // ============================================
@@ -349,6 +351,46 @@ export default function EventsPage() {
           }
      };
 
+     const handleGenerateReport = async (format) => {
+          if (!selectedCalendar) {
+               alertError("Debes seleccionar un calendario para generar reporte");
+               return;
+          }
+
+          if (!filteredEvents.length) {
+               alertError("No hay eventos para generar reporte con los filtros actuales");
+               return;
+          }
+
+          try {
+               setReporting(true);
+
+               const reportPayload = {
+                    events: filteredEvents,
+                    calendar: selectedCalendar,
+                    filters: {
+                         statusFilter,
+                         typeFilter,
+                         searchTerm,
+                    },
+                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
+               };
+
+               if (format === "pdf") {
+                    eventReportService.generatePdfReport(reportPayload);
+                    alertSuccess("Reporte PDF generado correctamente");
+                    return;
+               }
+
+               eventReportService.generateCsvReport(reportPayload);
+               alertSuccess("Reporte CSV generado correctamente");
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setReporting(false);
+          }
+     };
+
      const getTypeBadgeColor = (type) => {
           const colors = {
                CIVICO: "blue",
@@ -628,6 +670,28 @@ export default function EventsPage() {
                          
                          {/* Controles de vista */}
                          <div className="flex gap-2 justify-end">
+                              <Button
+                                   onClick={() => handleGenerateReport("csv")}
+                                   variant="outline"
+                                   size="sm"
+                                   icon={FileDown}
+                                   loading={reporting}
+                                   disabled={reporting || !filteredEvents.length}
+                              >
+                                   <span className="hidden md:inline">Reporte CSV</span>
+                                   <span className="md:hidden">CSV</span>
+                              </Button>
+                              <Button
+                                   onClick={() => handleGenerateReport("pdf")}
+                                   variant="outline"
+                                   size="sm"
+                                   icon={FileDown}
+                                   loading={reporting}
+                                   disabled={reporting || !filteredEvents.length}
+                              >
+                                   <span className="hidden md:inline">Reporte PDF</span>
+                                   <span className="md:hidden">PDF</span>
+                              </Button>
                               <Button
                                    onClick={() => setViewMode("list")}
                                    variant={viewMode === "list" ? "primary" : "outline"}
