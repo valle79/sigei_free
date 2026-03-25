@@ -1,9 +1,3 @@
-// Bloques lectivos oficiales MINEDU 2026:
-// Bloque 1: 16 marzo - 15 mayo
-// Bloque 2: 25 mayo - 24 julio
-// Bloque 3: 10 agosto - 9 octubre
-// Bloque 4: 19 octubre - 18 diciembre
-
 const BIMESTRE_RANGES = {
   1: { startMonth: 3, startDay: 16, endMonth: 5,  endDay: 15,  label: '16 Mar - 15 May' },
   2: { startMonth: 5, startDay: 25, endMonth: 7,  endDay: 24,  label: '25 May - 24 Jul' },

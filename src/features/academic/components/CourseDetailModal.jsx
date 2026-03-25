@@ -6,7 +6,7 @@ export default function CourseDetailModal({ course, onClose }) {
           <div className="fixed inset-0 bg-gray-900/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col border border-gray-200">
 
-                    {/* Header */}
+                    {}
                     <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-5">
                          <div className="flex items-center justify-between">
                               <div className="flex items-center gap-3">
@@ -29,7 +29,7 @@ export default function CourseDetailModal({ course, onClose }) {
                          </div>
                     </div>
 
-                    {/* Content */}
+                    {}
                     <div className="flex-1 overflow-y-auto p-5 bg-gray-50">
                          <CompetencyTreeView course={course} />
                     </div>

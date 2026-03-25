@@ -23,7 +23,7 @@ export default function PerformanceForm({ performance, ageLevel, onSave, onCance
      return (
           <form onSubmit={handleSubmit} className="space-y-5">
 
-               {/* Header */}
+               {}
                <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
                     <div className="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center">
                          <Award className="w-5 h-5 text-purple-600" />
@@ -36,7 +36,7 @@ export default function PerformanceForm({ performance, ageLevel, onSave, onCance
                     </div>
                </div>
 
-               {/* Campos */}
+               {}
                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                          <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
@@ -95,7 +95,7 @@ export default function PerformanceForm({ performance, ageLevel, onSave, onCance
                     </div>
                </div>
 
-               {/* Footer */}
+               {}
                <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
                     <button
                          type="button"

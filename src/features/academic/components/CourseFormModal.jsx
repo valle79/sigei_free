@@ -94,11 +94,10 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
   };
 
   return (
-    // ✅ Mismo efecto blur que CourseDetailModal
     <div className="fixed inset-0 bg-gray-900/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg flex flex-col border border-gray-200">
 
-        {/* Header */}
+        {}
         <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-5 rounded-t-2xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -118,10 +117,10 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
           </div>
         </div>
 
-        {/* Body */}
+        {}
         <div className="p-5 space-y-4 bg-white overflow-y-auto">
 
-          {/* Nombre */}
+          {}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Nombre <span className="text-red-500">*</span>
@@ -141,7 +140,7 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
             {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
           </div>
 
-          {/* Área curricular — solo lectura */}
+          {}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Área curricular
@@ -155,7 +154,7 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
             />
           </div>
 
-          {/* Nivel de edad */}
+          {}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Nivel de edad <span className="text-red-500">*</span>
@@ -175,7 +174,7 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
             {errors.ageLevel && <p className="text-red-500 text-xs mt-1">{errors.ageLevel}</p>}
           </div>
 
-          {/* Código */}
+          {}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Código
@@ -190,7 +189,7 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
             />
           </div>
 
-          {/* Descripción */}
+          {}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Descripción
@@ -206,7 +205,7 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
           </div>
         </div>
 
-        {/* Footer */}
+        {}
         <div className="px-5 pb-5 flex items-center justify-end gap-3 bg-white rounded-b-2xl">
           <button
             onClick={() => onClose(false)}

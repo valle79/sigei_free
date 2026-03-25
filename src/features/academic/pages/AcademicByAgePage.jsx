@@ -37,7 +37,6 @@ export default function AcademicByAgePage() {
   const canManage = MANAGE_ROLES.includes(role);
   const backRoute = BACK_ROUTE_BY_ROLE[role] ?? "/docente/cursos";
 
-  // ✅ Lee el filtro inicial desde la URL (?filter=INACTIVE)
   const initialFilter = searchParams.get("filter") ?? "ACTIVE";
 
   const [courses, setCourses]             = useState([]);
@@ -89,7 +88,7 @@ export default function AcademicByAgePage() {
   return (
     <div className="p-6 min-h-screen bg-gray-50">
 
-      {/* ── Header ── */}
+      {}
       <div className="flex items-start justify-between mb-6 flex-wrap gap-4">
         <div>
           <button
@@ -120,7 +119,7 @@ export default function AcademicByAgePage() {
         )}
       </div>
 
-      {/* ── Toolbar: buscador + filtros ── */}
+      {}
       <div className="flex items-center gap-3 mb-6 flex-wrap">
         <div className="relative flex-1 min-w-[260px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -153,7 +152,7 @@ export default function AcademicByAgePage() {
         )}
       </div>
 
-      {/* ── Lista de cursos ── */}
+      {}
       <CoursesByAge
         ageLevel={ageLevel}
         courses={filteredCourses}

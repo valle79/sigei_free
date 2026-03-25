@@ -1,7 +1,6 @@
 import apiClient from "@/core/api/apiClient";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-// ========== COURSES ==========
 export const courseService = {
      getAll: async () => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.COURSES.BASE);
@@ -18,13 +17,11 @@ export const courseService = {
           return data;
      },
 
-     // ✅ Trae TODOS (activos + inactivos) — para el Director
      getAllByInstitution: async (institutionId) => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.COURSES.BY_INSTITUTION(institutionId));
           return data;
      },
 
-     // Solo activos — para el Docente
      getActiveByInstitution: async (institutionId) => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.COURSES.ACTIVE_BY_INSTITUTION(institutionId));
           return data;
@@ -45,7 +42,6 @@ export const courseService = {
           return data;
      },
 
-     // ✅ Eliminar lógico — usado en CoursesByAge
      deactivate: async (id) => {
           const { data } = await apiClient.delete(ENDPOINTS.ACADEMIC.COURSES.BY_ID(id));
           return data;
@@ -56,14 +52,12 @@ export const courseService = {
           return data;
      },
 
-     // ✅ Restaurar — usado en CoursesByAge
      activate: async (id) => {
           const { data } = await apiClient.patch(ENDPOINTS.ACADEMIC.COURSES.RESTORE(id));
           return data;
      },
 };
 
-// ========== COMPETENCIES ==========
 export const competencyService = {
      getAll: async () => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.COMPETENCIES.BASE);
@@ -106,7 +100,6 @@ export const competencyService = {
      },
 };
 
-// ========== CAPACITIES ==========
 export const capacityService = {
      getAll: async () => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.CAPACITIES.BASE);
@@ -149,7 +142,6 @@ export const capacityService = {
      },
 };
 
-// ========== PERFORMANCES ==========
 export const performanceService = {
      getAll: async () => {
           const { data } = await apiClient.get(ENDPOINTS.ACADEMIC.PERFORMANCES.BASE);

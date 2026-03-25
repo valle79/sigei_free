@@ -13,14 +13,10 @@ export default function CompetencyTreeView({ course }) {
      const [expandedCapacities, setExpandedCapacities] = useState(new Set());
      const [showInactive, setShowInactive] = useState(false);
      const [loading, setLoading] = useState(false);
-
-     // ✅ Override local de status para mostrar restaurar sin refrescar
-     const [localStatus, setLocalStatus] = useState({}); // { [id]: "ACTIVE"|"INACTIVE" }
+     const [localStatus, setLocalStatus] = useState({});
 
      const getStatus = (id, original) => localStatus[id] ?? original;
      const isInactive = (id, original) => String(getStatus(id, original)).toUpperCase() === "INACTIVE";
-
-     // Formularios
      const [showCompetencyForm, setShowCompetencyForm]   = useState(false);
      const [editingCompetency, setEditingCompetency]     = useState(null);
      const [showCapacityForm, setShowCapacityForm]       = useState(false);
@@ -37,7 +33,7 @@ export default function CompetencyTreeView({ course }) {
      const loadData = async () => {
           try {
                setLoading(true);
-               setLocalStatus({}); // limpia overrides al recargar
+               setLocalStatus({}); 
                const comps = showInactive
                     ? await competencyService.getByCourse(course.id)
                     : await competencyService.getActiveByCourse(course.id);
@@ -73,7 +69,6 @@ export default function CompetencyTreeView({ course }) {
      const clearLocal = (id) =>
           setLocalStatus((prev) => { const n = { ...prev }; delete n[id]; return n; });
 
-     // ── Toggles ───────────────────────────────────────────────────────────
      const toggleCompetency = (id) => {
           const s = new Set(expandedCompetencies);
           s.has(id) ? s.delete(id) : s.add(id);
@@ -85,7 +80,6 @@ export default function CompetencyTreeView({ course }) {
           setExpandedCapacities(s);
      };
 
-     // ── Añadir ────────────────────────────────────────────────────────────
      const handleAddCompetency = () => {
           setEditingCompetency({ id: "", courseId: course.id, institutionId: user.institutionId, code: "", name: "", description: "", orderIndex: 1, status: "ACTIVE" });
           setShowCompetencyForm(true);
@@ -101,7 +95,6 @@ export default function CompetencyTreeView({ course }) {
           setShowPerformanceForm(true);
      };
 
-     // ── Guardar ───────────────────────────────────────────────────────────
      const handleSaveCompetency = async (formData) => {
           try {
                formData.id?.trim() ? await competencyService.update(formData.id, formData) : await competencyService.create(formData);
@@ -121,7 +114,6 @@ export default function CompetencyTreeView({ course }) {
           } catch { alert("Error al guardar el desempeño"); }
      };
 
-     // ── Eliminar → marca local como INACTIVE, NO refresca ─────────────────
      const handleDeleteCompetency = async (id) => {
           if (!confirm("¿Eliminar esta competencia?")) return;
           try { await competencyService.delete(id); markLocal(id, "INACTIVE"); }
@@ -138,7 +130,6 @@ export default function CompetencyTreeView({ course }) {
           catch (e) { console.error(e); }
      };
 
-     // ── Restaurar → limpia local y refresca ───────────────────────────────
      const handleRestoreCompetency = async (id) => {
           try { await competencyService.restore(id); clearLocal(id); loadData(); }
           catch (e) { console.error(e); }
@@ -156,7 +147,7 @@ export default function CompetencyTreeView({ course }) {
 
      return (
           <div className="space-y-4">
-               {/* Header */}
+               {}
                <div className="flex justify-between items-center mb-4">
                     <div className="flex items-center gap-4">
                          <h3 className="text-base font-semibold text-gray-800">
@@ -180,7 +171,7 @@ export default function CompetencyTreeView({ course }) {
                     </button>
                </div>
 
-               {/* Formularios */}
+               {}
                {showCompetencyForm && (
                     <div className="fixed inset-0 bg-gray-900/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                          <div className="bg-white rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl">
@@ -203,7 +194,7 @@ export default function CompetencyTreeView({ course }) {
                     </div>
                )}
 
-               {/* Lista */}
+               {}
                {competencies.length === 0 ? (
                     <div className="text-center py-8 bg-gray-50 rounded-lg">
                          <p className="text-gray-500 text-sm">No hay competencias registradas</p>
@@ -214,7 +205,7 @@ export default function CompetencyTreeView({ course }) {
                               const compInactive = isInactive(comp.id, comp.status);
                               return (
                                    <div key={comp.id} className={`border border-gray-200 rounded-lg bg-white ${compInactive ? "opacity-60" : ""}`}>
-                                        {/* Competencia */}
+                                        {}
                                         <div className="p-4 bg-blue-50 rounded-t-lg">
                                              <div className="flex items-start gap-3">
                                                   <button onClick={() => toggleCompetency(comp.id)} className="mt-1 text-blue-600 hover:text-blue-700">
@@ -245,7 +236,7 @@ export default function CompetencyTreeView({ course }) {
                                                                  </button>
                                                             </>
                                                        )}
-                                                       {/* ✅ Restaurar aparece cuando está inactivo */}
+                                                       {}
                                                        {compInactive && (
                                                             <button onClick={() => handleRestoreCompetency(comp.id)} title="Restaurar" className="w-7 h-7 flex items-center justify-center rounded-lg text-emerald-500 hover:bg-emerald-50 transition-colors">
                                                                  <RotateCcw className="w-4 h-4" />
@@ -255,7 +246,7 @@ export default function CompetencyTreeView({ course }) {
                                              </div>
                                         </div>
 
-                                        {/* Capacidades */}
+                                        {}
                                         {expandedCompetencies.has(comp.id) && (
                                              <div className="p-4 pl-12 space-y-2 bg-gray-50">
                                                   {comp.capacities?.length === 0 ? (
@@ -295,7 +286,7 @@ export default function CompetencyTreeView({ course }) {
                                                                                                </button>
                                                                                           </>
                                                                                      )}
-                                                                                     {/* ✅ Restaurar capacidad */}
+                                                                                     {}
                                                                                      {capInactive && (
                                                                                           <button onClick={() => handleRestoreCapacity(cap.id)} title="Restaurar" className="w-6 h-6 flex items-center justify-center rounded-lg text-emerald-500 hover:bg-emerald-50 transition-colors">
                                                                                                <RotateCcw className="w-3.5 h-3.5" />
@@ -305,7 +296,7 @@ export default function CompetencyTreeView({ course }) {
                                                                            </div>
                                                                       </div>
 
-                                                                      {/* Desempeños */}
+                                                                      {}
                                                                       {expandedCapacities.has(cap.id) && (
                                                                            <div className="p-3 pl-10 space-y-2 bg-gray-50">
                                                                                 {cap.performances?.length === 0 ? (
@@ -336,7 +327,7 @@ export default function CompetencyTreeView({ course }) {
                                                                                                                         </button>
                                                                                                                    </>
                                                                                                               )}
-                                                                                                              {/* ✅ Restaurar desempeño */}
+                                                                                                              {}
                                                                                                               {perfInactive && (
                                                                                                                    <button onClick={() => handleRestorePerformance(perf.id)} title="Restaurar" className="w-6 h-6 flex items-center justify-center rounded-lg text-emerald-500 hover:bg-emerald-50 transition-colors">
                                                                                                                         <RotateCcw className="w-3 h-3" />

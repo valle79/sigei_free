@@ -8,7 +8,6 @@ export const ACADEMIC_STATUS_LABELS = {
   [ACADEMIC_STATUS.INACTIVE]: "Inactivo",
 };
 
-// ✅ Corregido para coincidir con la BD
 export const AGE_LEVELS = {
   TRES_ANOS: "3 años",
   CUATRO_ANOS: "4 años",

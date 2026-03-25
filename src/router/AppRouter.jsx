@@ -39,7 +39,7 @@ import CourseDetailPage from "@/features/academic/pages/CourseDetailPage";
 import { TeachersListPage, TeacherSchedulePage } from "@/features/teachers";
 import { getRouteByRole } from "@/core/utils/constants";
 
-// Importar componentes de Evaluaciones Diarias
+
 import DailyEvaluationFlow from "@/features/grades/pages/DailyEvaluationFlow";
 import DailyEvaluationList from "@/features/grades/pages/DailyEvaluationList";
 import DailyEvaluationDetail from "@/features/grades/pages/DailyEvaluationDetail";
@@ -99,7 +99,6 @@ export default function AppRouter() {
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
 
-                    {/* ✅ Rutas académicas completas para Director/Subdirector */}
                     <Route path="academic" element={<AcademicPage />} />
                     <Route path="academic/:age" element={<AcademicByAgePage />} />
                     <Route path="academic/:age/:courseId" element={<CourseDetailPage />} />
@@ -134,14 +133,17 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<DocenteDashboard />} />
+
+                    <Route path="cursos/lista" element={<AcademicPage />} />
+
                     <Route path="cursos" element={<Navigate to="/docente/cursos/4-anos" replace />} />
                     <Route path="cursos/:age" element={<AcademicByAgePage />} />
                     <Route path="cursos/:age/:courseId" element={<CourseDetailPage />} />
+
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="calificaciones" element={<GradesPage />} />
                     {notesRoutes}
                     
-                    {/* Rutas de Evaluaciones Diarias */}
                     <Route path="evaluaciones-diarias" element={<DailyEvaluationList />} />
                     <Route path="evaluaciones-diarias/nueva" element={<DailyEvaluationFlow />} />
                     <Route path="evaluaciones-diarias/:id/editar" element={<DailyEvaluationEdit />} />

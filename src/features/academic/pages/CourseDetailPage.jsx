@@ -6,7 +6,6 @@ import { ArrowLeft, Plus, Trash2, Filter, FilterX, RotateCcw, ChevronDown, Chevr
 import CompetencyCompleteForm from "../components/CompetencyCompleteForm";
 
 export default function CourseDetailPage() {
-     // ✅ Leemos tanto age como courseId
      const { age, courseId } = useParams();
      const navigate = useNavigate();
      const { user } = useAuth();
@@ -198,7 +197,7 @@ export default function CourseDetailPage() {
      return (
           <div className="p-6">
                <div className="mb-6">
-                    {/* ✅ Volver a la lista de cursos por edad correcta */}
+                    {}
                     <button
                          onClick={() => navigate(`/docente/cursos/${age}`)}
                          className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-4 px-4 py-2 rounded-lg hover:bg-gray-100 transition-colors"

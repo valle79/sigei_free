@@ -76,7 +76,6 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
           });
      };
 
-     // ── Campo reutilizable ─────────────────────────────────────────────────
      const Field = ({ label, required, children }) => (
           <div>
                <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
@@ -92,7 +91,7 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
      return (
           <form onSubmit={handleSubmit} className="space-y-5">
 
-               {/* Header */}
+               {}
                <div className="flex items-center justify-between pb-4 border-b border-gray-100">
                     <div>
                          <h3 className="text-lg font-bold text-gray-900">Nueva Competencia Completa</h3>
@@ -103,7 +102,7 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                     </button>
                </div>
 
-               {/* ── Bloque competencia ── */}
+               {}
                <div className="bg-white border border-violet-200 rounded-2xl overflow-hidden">
                     <div className="bg-violet-50 px-4 py-3 flex items-center gap-2 border-b border-violet-100">
                          <div className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center">
@@ -131,11 +130,11 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                     </div>
                </div>
 
-               {/* ── Bloques capacidades ── */}
+               {}
                <div className="space-y-3">
                     {capacities.map((cap, ci) => (
                          <div key={cap.tempId} className="bg-white border border-emerald-200 rounded-2xl overflow-hidden">
-                              {/* Capacidad header */}
+                              {}
                               <div className="bg-emerald-50 px-4 py-3 flex items-center justify-between border-b border-emerald-100">
                                    <div className="flex items-center gap-2">
                                         <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
@@ -169,7 +168,7 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                                    </div>
                               </div>
 
-                              {/* Desempeños */}
+                              {}
                               <div className="px-4 pb-4 space-y-2">
                                    <div className="flex items-center justify-between mb-2">
                                         <div className="flex items-center gap-2">
@@ -210,7 +209,7 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                          </div>
                     ))}
 
-                    {/* Agregar capacidad */}
+                    {}
                     <button
                          type="button"
                          onClick={addCapacity}
@@ -220,7 +219,7 @@ export default function CompetencyCompleteForm({ course, institutionId, onSave, 
                     </button>
                </div>
 
-               {/* Footer */}
+               {}
                <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
                     <button
                          type="button"

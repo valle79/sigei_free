@@ -119,7 +119,6 @@ export default function AcademicPage() {
     navigate(`${basePath}/${ageRouteMapping[ageValue]}`);
   };
 
-  // ✅ Director navega filtrado por INACTIVE para restaurar
   const handleInactiveClick = (e, ageValue) => {
     e.stopPropagation();
     navigate(`${basePath}/${ageRouteMapping[ageValue]}?filter=INACTIVE`);
@@ -133,7 +132,7 @@ export default function AcademicPage() {
   return (
     <div className="p-6 min-h-screen bg-gray-50">
 
-      {/* ── Header ── */}
+      {}
       <div className="flex items-start justify-between mb-10 flex-wrap gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 mb-1">Cursos</h1>
@@ -153,7 +152,7 @@ export default function AcademicPage() {
         )}
       </div>
 
-      {/* ── Tarjetas de edad ── */}
+      {}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         {Object.values(AGE_LEVELS).map((value, i) => {
           const counts = courseCounts[value] ?? { active: 0, inactive: 0, hasAccess: true };
@@ -177,7 +176,7 @@ export default function AcademicPage() {
                   : "border-gray-200 hover:border-transparent hover:shadow-xl cursor-pointer"}
               `}
             >
-              {/* Top accent bar */}
+              {}
               {!locked && (
                 <div
                   className="absolute top-0 left-0 right-0 h-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
@@ -185,7 +184,7 @@ export default function AcademicPage() {
                 />
               )}
 
-              {/* Hover glow */}
+              {}
               {!locked && (
                 <div
                   className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
@@ -194,7 +193,7 @@ export default function AcademicPage() {
               )}
 
               <div className="relative p-6">
-                {/* Top row: emoji + arrow */}
+                {}
                 <div className="flex items-start justify-between mb-4">
                   <div
                     className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl transition-transform duration-300 group-hover:scale-110"
@@ -213,13 +212,13 @@ export default function AcademicPage() {
                   )}
                 </div>
 
-                {/* Title */}
+                {}
                 <h3 className={`text-xl font-bold mb-0.5 ${locked ? "text-gray-300" : "text-gray-900"}`}>
                   {cfg.label}
                 </h3>
                 <p className="text-xs text-gray-400 mb-4">{cfg.sub}</p>
 
-                {/* Badges */}
+                {}
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-blue-300 border-t-transparent rounded-full animate-spin" />
                 ) : locked ? (
@@ -235,7 +234,7 @@ export default function AcademicPage() {
                       {counts.active} activos
                     </span>
 
-                    {/* ✅ Badge inactivos clickeable — va filtrado a INACTIVE */}
+                    {}
                     {canManage && counts.inactive > 0 && (
                       <span
                         onClick={(e) => handleInactiveClick(e, value)}
@@ -253,7 +252,7 @@ export default function AcademicPage() {
         })}
       </div>
 
-      {/* ── Placeholder — solo visible para Docente ── */}
+      {}
       {!canManage && (
         <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 border-dashed">
           <div className="text-4xl mb-3">📚</div>
@@ -266,7 +265,7 @@ export default function AcademicPage() {
         </div>
       )}
 
-      {/* ── Modal crear curso (Director) ── */}
+      {}
       {showFormModal && (
         <CourseFormModal
           course={null}

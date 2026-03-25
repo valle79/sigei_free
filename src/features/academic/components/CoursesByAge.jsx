@@ -12,8 +12,7 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
   const [editingCourse, setEditingCourse]     = useState(null);
   const [actionLoading, setActionLoading]     = useState(null);
 
-  // ✅ Override local de status — para mostrar "Inactivo" sin refrescar la lista
-  const [localStatus, setLocalStatus] = useState({}); // { [id]: "ACTIVE" | "INACTIVE" }
+  const [localStatus, setLocalStatus] = useState({});
 
   const getStatus = (course) => localStatus[course.id] ?? course.status;
   const isInactiveStatus = (course) => String(getStatus(course)).toUpperCase() === "INACTIVE";
@@ -38,14 +37,12 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
     setShowFormModal(true);
   };
 
-  // ✅ Elimina → marca localmente como INACTIVE → muestra ícono restaurar
   const handleDelete = async (e, course) => {
     e.stopPropagation();
     if (!confirm(`¿Desactivar el curso "${course.name}"?`)) return;
     try {
       setActionLoading(course.id);
       await courseService.deactivate(course.id);
-      // ✅ No refrescamos — solo cambiamos el estado local para mostrar "Restaurar"
       setLocalStatus((prev) => ({ ...prev, [course.id]: "INACTIVE" }));
     } catch (err) {
       console.error(err);
@@ -54,7 +51,6 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
     }
   };
 
-  // ✅ Restaura → limpia el override local → refresca la lista
   const handleRestore = async (e, course) => {
     e.stopPropagation();
     try {
@@ -80,7 +76,6 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
     if (saved) onRefresh();
   };
 
-  // ── Loading ───────────────────────────────────────────────────────────────
   if (loading) {
     return (
       <div className="text-center py-16">
@@ -90,7 +85,6 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
     );
   }
 
-  // ── Sin cursos ────────────────────────────────────────────────────────────
   if (courses.length === 0) {
     return (
       <>
@@ -114,17 +108,16 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
     );
   }
 
-  // ── Lista ─────────────────────────────────────────────────────────────────
   return (
     <>
-      {/* Conteo */}
+      {}
       <div className="mb-4">
         <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
           {courses.length} {courses.length === 1 ? "curso" : "cursos"}
         </span>
       </div>
 
-      {/* Grid */}
+      {}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {courses.map((course) => {
           const isInactive  = isInactiveStatus(course);
@@ -192,7 +185,7 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
 
                   {canManage && (
                     <div className="flex items-center gap-1 w-full justify-end">
-                      {/* Editar — solo si está activo */}
+                      {}
                       {!isInactive && (
                         <button
                           onClick={(e) => handleEdit(e, course)}
@@ -204,7 +197,7 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
                         </button>
                       )}
 
-                      {/* ✅ Restaurar — aparece cuando está inactivo */}
+                      {}
                       {isInactive && (
                         <button
                           onClick={(e) => handleRestore(e, course)}
@@ -218,7 +211,7 @@ export default function CoursesByAge({ ageLevel, courses, loading, onRefresh, ca
                         </button>
                       )}
 
-                      {/* Eliminar — solo si está activo */}
+                      {}
                       {!isInactive && (
                         <button
                           onClick={(e) => handleDelete(e, course)}
