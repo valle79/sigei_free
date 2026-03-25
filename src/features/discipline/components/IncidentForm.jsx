@@ -23,7 +23,7 @@ export default function IncidentForm({
      const [showOtherDropdown, setShowOtherDropdown] = useState(false);
      const otherDropdownRef = useRef(null);
 
-     // Close dropdowns when clicking outside
+ 
      useEffect(() => {
           function handleClickOutside(e) {
                if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -37,7 +37,7 @@ export default function IncidentForm({
           return () => document.removeEventListener("mousedown", handleClickOutside);
      }, []);
 
-     // Sync search text when formData.studentId changes (e.g. editing)
+   
      useEffect(() => {
           if (formData.studentId && students.length > 0) {
                const found = students.find((s) => s.id === formData.studentId);
@@ -58,7 +58,7 @@ export default function IncidentForm({
           return fullName.includes(term) || doc.includes(term) || cui.includes(term);
      });
 
-     // Filtered students for "other students involved" (exclude already selected + main student)
+ 
      const selectedOtherIds = formData.otherStudentsInvolved || [];
      const filteredOtherStudents = students.filter((s) => {
           if (s.id === formData.studentId) return false;

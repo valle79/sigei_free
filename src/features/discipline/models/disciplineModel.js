@@ -1,4 +1,4 @@
-// ── Enums matching backend IncidentType.java ──
+
 export const INCIDENT_TYPE = {
      PHYSICAL: "PHYSICAL",
      VERBAL: "VERBAL",
@@ -17,7 +17,7 @@ export const INCIDENT_TYPE_LABELS = {
      [INCIDENT_TYPE.OTHER]: "Otro",
 };
 
-// ── Enums matching backend SeverityLevel.java ──
+
 export const SEVERITY_LEVEL = {
      LOW: "LOW",
      MEDIUM: "MEDIUM",
@@ -32,7 +32,7 @@ export const SEVERITY_LEVEL_LABELS = {
      [SEVERITY_LEVEL.CRITICAL]: "Crítico",
 };
 
-// ── Enums matching backend IncidentStatus.java ──
+
 export const INCIDENT_STATUS = {
      OPEN: "OPEN",
      IN_PROGRESS: "IN_PROGRESS",
@@ -47,7 +47,7 @@ export const INCIDENT_STATUS_LABELS = {
      [INCIDENT_STATUS.CLOSED]: "Cerrado",
 };
 
-// ── Badge variant helpers ──
+
 export const SEVERITY_VARIANT = {
      [SEVERITY_LEVEL.LOW]: "info",
      [SEVERITY_LEVEL.MEDIUM]: "warning",
@@ -62,7 +62,6 @@ export const STATUS_VARIANT = {
      [INCIDENT_STATUS.CLOSED]: "gray",
 };
 
-// ── Factory / formatters ──
 export function createEmptyIncident() {
      return {
           id: null,

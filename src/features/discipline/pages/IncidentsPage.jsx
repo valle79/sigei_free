@@ -79,16 +79,16 @@ export default function IncidentsPage() {
      }
 
      async function handleAssignResponsible(incident) {
-          // Roles permitidos para ser responsable
+          
           const allowedRoles = ["SUBDIRECTOR", "DOCENTE", "AUXILIAR", "PSICOLOGO"];
 
-          // Nombre completo del usuario logueado
+          
           const loggedUserName = user
                ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
                : "";
           const loggedUserRole = ROLE_LABELS[user?.role] || user?.role || "";
 
-          // Obtener usuarios de la institución
+          
           let staffOptions = [];
           try {
                const response = await userService.getByInstitution(user?.institutionId);
@@ -108,10 +108,10 @@ export default function IncidentsPage() {
                          role: ROLE_LABELS[u.role] || u.role,
                     }));
           } catch {
-               /* Si falla, se muestra solo la opción del usuario logueado */
+               
           }
 
-          // Construir las opciones del select
+          
           const selectOptions = {};
           selectOptions[`__self__`] = `👤 ${loggedUserName} (${loggedUserRole}) — Yo mismo`;
           staffOptions.forEach((s) => {

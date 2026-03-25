@@ -21,7 +21,7 @@ export default function IncidentModal({ isOpen, onClose, incident = null, onSave
      const [students, setStudents] = useState([]);
      const [loadingStudents, setLoadingStudents] = useState(false);
 
-     // Fetch students by institution when modal opens
+     
      useEffect(() => {
           if (isOpen && user?.institutionId) {
                setLoadingStudents(true);

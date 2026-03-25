@@ -7,10 +7,7 @@ import { alertApiError } from "@/shared/components/feedback";
 import { userService } from "@/features/users/services/userService";
 import { institutionService } from "../../services/institutionService";
 
-/**
- * AdminInstitutionModal - modal for creating/editing institutions as admin.
- * When editing, only the "director" field is editable.
- */
+
 export default function AdminInstitutionModal({
      isOpen,
      onClose,
@@ -84,7 +81,7 @@ export default function AdminInstitutionModal({
           }
 
           if (!isEditing || (isEditing && current.isChangingDirector)) {
-               // Only validate directorData if creating new, or editing and want to change
+               
                if (current.directorAction === "NEW") {
                     if (!current.directorData?.firstName?.trim()) newErrors["directorData.firstName"] = "Requerido";
                     if (!current.directorData?.lastName?.trim()) newErrors["directorData.lastName"] = "Requerido";
@@ -111,7 +108,7 @@ export default function AdminInstitutionModal({
                     let newDirectorId = current.director;
 
                     if (current.isChangingDirector) {
-                         // Modifying director
+                         
                          if (current.directorAction === "NEW") {
                               const userPayload = {
                                    userName: current.directorData.documentNumber,
@@ -129,7 +126,7 @@ export default function AdminInstitutionModal({
                               newDirectorId = createdUser?.data?.id || createdUser?.id;
                          }
 
-                         // Only save if director actually changed or created new
+                         
                          await onSave(institution.id, { director: newDirectorId });
                     }
                } else {

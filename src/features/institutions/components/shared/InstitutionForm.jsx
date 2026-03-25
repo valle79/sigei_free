@@ -20,16 +20,7 @@ function getColorPickerValue(color) {
      return /^#([0-9A-Fa-f]{6})$/.test(color || "") ? color : "#2563eb";
 }
 
-/**
- * InstitutionForm - role-aware form for editing/creating institutions.
- *
- * @param {Object}   props
- * @param {Object}   props.institution - institution data (null for create)
- * @param {string}   props.role        - current user role
- * @param {Function} props.onChange     - (field, value) callback
- * @param {Object}   props.errors      - field-level validation errors
- * @param {boolean}  props.readOnly    - if true, all fields disabled
- */
+
 export default function InstitutionForm({
      institution,
      role,
