@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { Plus, AlertTriangle, RefreshCw } from "lucide-react";
+import { Plus, AlertTriangle, RefreshCw, FileDown } from "lucide-react";
 import { Button, Card } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
-import { LoadingScreen, alertConfirmUpdate } from "@/shared/components/feedback";
+import { LoadingScreen, alertConfirmUpdate, alertSuccess, alertError, alertApiError } from "@/shared/components/feedback";
 import { useIncidents } from "../hooks/useIncidents";
 import IncidentTable from "../components/IncidentTable";
 import IncidentModal from "../components/IncidentModal";
@@ -10,8 +10,10 @@ import IncidentDetailModal from "../components/IncidentDetailModal";
 import Swal from "sweetalert2";
 import { useAuth } from "@/core/auth/AuthContext";
 import { userService } from "@/features/users/services/userService";
+import { studentService } from "@/features/students/services/studentService";
 import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
 import { ROLE_LABELS } from "@/core/utils/constants";
+import { incidentReportService } from "../services/incidentReportService";
 
 export default function IncidentsPage() {
      const { user } = useAuth();
@@ -31,6 +33,7 @@ export default function IncidentsPage() {
      const [modalOpen, setModalOpen] = useState(false);
      const [detailModalOpen, setDetailModalOpen] = useState(false);
      const [selectedIncident, setSelectedIncident] = useState(null);
+     const [reporting, setReporting] = useState(false);
 
      useEffect(() => {
           fetchAll();
@@ -179,6 +182,58 @@ export default function IncidentsPage() {
           fetchAll();
      }
 
+     async function handleGenerateReport(format) {
+          if (!filteredIncidents.length) {
+               alertError("No hay incidencias para generar reporte con los filtros actuales");
+               return;
+          }
+
+          try {
+               setReporting(true);
+
+               let studentsById = {};
+               if (user?.institutionId) {
+                    const response = await studentService.getByInstitution(user.institutionId);
+                    const data = isSuccessResponse(response) ? extractData(response) : response;
+                    const students = Array.isArray(data) ? data : [];
+
+                    studentsById = students.reduce((acc, student) => {
+                         const fullName = `${student.lastName || ""} ${student.motherLastName || ""} ${student.firstName || ""}`.trim();
+                         if (student?.id) {
+                              acc[student.id] = fullName || student.id;
+                         }
+                         return acc;
+                    }, {});
+               }
+
+               const incidentsWithStudentName = filteredIncidents.map((incident) => ({
+                    ...incident,
+                    studentName: studentsById[incident.studentId] || incident.studentId || "",
+               }));
+
+               const reportPayload = {
+                    incidents: incidentsWithStudentName,
+                    filters: {
+                         search,
+                    },
+                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
+               };
+
+               if (format === "pdf") {
+                    incidentReportService.generatePdfReport(reportPayload);
+                    alertSuccess("Reporte PDF generado correctamente");
+                    return;
+               }
+
+               incidentReportService.generateCsvReport(reportPayload);
+               alertSuccess("Reporte CSV generado correctamente");
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setReporting(false);
+          }
+     }
+
      if (loading && incidents.length === 0) {
           return <LoadingScreen />;
      }
@@ -207,6 +262,26 @@ export default function IncidentsPage() {
                               loading={loading}
                          >
                               Actualizar
+                         </Button>
+                         <Button
+                              variant="outline"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => handleGenerateReport("csv")}
+                              loading={reporting}
+                              disabled={reporting || !filteredIncidents.length}
+                         >
+                              Reporte CSV
+                         </Button>
+                         <Button
+                              variant="outline"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => handleGenerateReport("pdf")}
+                              loading={reporting}
+                              disabled={reporting || !filteredIncidents.length}
+                         >
+                              Reporte PDF
                          </Button>
                          <Button variant="primary" icon={Plus} onClick={handleCreate}>
                               Nueva Incidencia

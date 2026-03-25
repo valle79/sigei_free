@@ -6,6 +6,7 @@ export { default as DirectorInstitutionPage } from "./pages/DirectorInstitutionP
 // Services
 export { institutionService } from "./services/institutionService";
 export { classroomService } from "./services/classroomService";
+export { classroomReportService } from "./services/classroomReportService";
 
 // Hooks
 export { useInstitutions } from "./hooks/useInstitutions";

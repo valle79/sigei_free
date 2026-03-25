@@ -1,14 +1,15 @@
 import { useState, useEffect } from "react";
-import { Plus, GraduationCap, RefreshCw } from "lucide-react";
+import { Plus, GraduationCap, RefreshCw, FileDown } from "lucide-react";
 import { Button, Card } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
-import { LoadingScreen } from "@/shared/components/feedback";
+import { LoadingScreen, alertSuccess, alertError, alertApiError } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
 import { useInstitution } from "../hooks/useInstitution";
 import { useClassrooms } from "../hooks/useClassrooms";
 import InstitutionProfile from "../components/director/InstitutionProfile";
 import ClassroomTable from "../components/director/ClassroomTable";
 import ClassroomModal from "../components/director/ClassroomModal";
+import { classroomReportService } from "../services/classroomReportService";
 
 export default function DirectorInstitutionPage() {
      const { user, role } = useAuth();
@@ -34,6 +35,7 @@ export default function DirectorInstitutionPage() {
      const [classroomSearch, setClassroomSearch] = useState("");
      const [classroomModalOpen, setClassroomModalOpen] = useState(false);
      const [selectedClassroom, setSelectedClassroom] = useState(null);
+     const [reporting, setReporting] = useState(false);
 
      useEffect(() => {
           if (institutionId) {
@@ -79,6 +81,39 @@ export default function DirectorInstitutionPage() {
      async function handleUpdateInstitution(id, data) {
           await updateInstitution(id, data);
           fetchById(institutionId);
+     }
+
+     async function handleGenerateClassroomReport(format) {
+          if (!filteredClassrooms.length) {
+               alertError("No hay aulas para generar reporte con los filtros actuales");
+               return;
+          }
+
+          try {
+               setReporting(true);
+
+               const reportPayload = {
+                    classrooms: filteredClassrooms,
+                    institution,
+                    filters: {
+                         search: classroomSearch,
+                    },
+                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
+               };
+
+               if (format === "pdf") {
+                    classroomReportService.generatePdfReport(reportPayload);
+                    alertSuccess("Reporte PDF de aulas generado correctamente");
+                    return;
+               }
+
+               classroomReportService.generateCsvReport(reportPayload);
+               alertSuccess("Reporte CSV de aulas generado correctamente");
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setReporting(false);
+          }
      }
 
      if (loadingInst && !institution) {
@@ -157,6 +192,26 @@ export default function DirectorInstitutionPage() {
                                         loading={loadingClassrooms}
                                    >
                                         Actualizar
+                                   </Button>
+                                   <Button
+                                        variant="outline"
+                                        size="sm"
+                                        icon={FileDown}
+                                        onClick={() => handleGenerateClassroomReport("csv")}
+                                        loading={reporting}
+                                        disabled={reporting || !filteredClassrooms.length}
+                                   >
+                                        Reporte CSV
+                                   </Button>
+                                   <Button
+                                        variant="outline"
+                                        size="sm"
+                                        icon={FileDown}
+                                        onClick={() => handleGenerateClassroomReport("pdf")}
+                                        loading={reporting}
+                                        disabled={reporting || !filteredClassrooms.length}
+                                   >
+                                        Reporte PDF
                                    </Button>
                                    <Button
                                         variant="primary"

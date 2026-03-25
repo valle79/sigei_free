@@ -1,16 +1,19 @@
 import { useState, useEffect } from "react";
-import { Plus, Building2, RefreshCw } from "lucide-react";
+import { Plus, Building2, RefreshCw, FileDown } from "lucide-react";
 import { Button, Card, Modal } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
-import { LoadingScreen } from "@/shared/components/feedback";
+import { LoadingScreen, alertSuccess, alertError, alertApiError } from "@/shared/components/feedback";
 import { useInstitutions } from "../hooks/useInstitutions";
 import InstitutionTable from "../components/admin/InstitutionTable";
 import AdminInstitutionModal from "../components/admin/AdminInstitutionModal";
 import InstitutionForm from "../components/shared/InstitutionForm";
 import { ROLES } from "@/core/utils/constants";
 import { alertConfirmUpdate } from "@/shared/components/feedback";
+import { useAuth } from "@/core/auth/AuthContext";
+import { institutionReportService } from "../services/institutionReportService";
 
 export default function AdminInstitutionsPage() {
+     const { user } = useAuth();
      const {
           institutions,
           loading,
@@ -24,6 +27,7 @@ export default function AdminInstitutionsPage() {
      const [modalOpen, setModalOpen] = useState(false);
      const [detailModalOpen, setDetailModalOpen] = useState(false);
      const [selectedInstitution, setSelectedInstitution] = useState(null);
+     const [reporting, setReporting] = useState(false);
 
      useEffect(() => {
           fetchAll();
@@ -72,6 +76,38 @@ export default function AdminInstitutionsPage() {
           fetchAll();
      }
 
+     async function handleGenerateReport(format) {
+          if (!filteredInstitutions.length) {
+               alertError("No hay instituciones para generar reporte con los filtros actuales");
+               return;
+          }
+
+          try {
+               setReporting(true);
+
+               const reportPayload = {
+                    institutions: filteredInstitutions,
+                    filters: {
+                         search,
+                    },
+                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
+               };
+
+               if (format === "pdf") {
+                    institutionReportService.generatePdfReport(reportPayload);
+                    alertSuccess("Reporte PDF generado correctamente");
+                    return;
+               }
+
+               institutionReportService.generateCsvReport(reportPayload);
+               alertSuccess("Reporte CSV generado correctamente");
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setReporting(false);
+          }
+     }
+
      if (loading && institutions.length === 0) {
           return <LoadingScreen />;
      }
@@ -100,6 +136,26 @@ export default function AdminInstitutionsPage() {
                               loading={loading}
                          >
                               Actualizar
+                         </Button>
+                         <Button
+                              variant="outline"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => handleGenerateReport("csv")}
+                              loading={reporting}
+                              disabled={reporting || !filteredInstitutions.length}
+                         >
+                              Reporte CSV
+                         </Button>
+                         <Button
+                              variant="outline"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => handleGenerateReport("pdf")}
+                              loading={reporting}
+                              disabled={reporting || !filteredInstitutions.length}
+                         >
+                              Reporte PDF
                          </Button>
                          <Button
                               variant="primary"
