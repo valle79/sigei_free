@@ -22,7 +22,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
           >
                <div className="flex items-center gap-3 h-16 px-4 shrink-0 border-b border-white/6">
                     <div className="w-8 h-8 shrink-0 rounded-lg overflow-hidden bg-white/10 flex items-center justify-center">
-                         <img src="/SigeiLogo.png" alt="SIGEI" className="w-6 h-6 object-contain" />
+                         <img src={`${import.meta.env.BASE_URL}SigeiLogo.png`} alt="SIGEI" className="w-6 h-6 object-contain" />
                     </div>
                     {expanded && (
                          <div className="min-w-0">

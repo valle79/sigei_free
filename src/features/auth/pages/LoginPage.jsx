@@ -60,7 +60,7 @@ export default function LoginPage() {
                          <div className="mb-8">
                               <div className="w-36 h-36 rounded-3xl bg-white flex items-center justify-center shadow-2xl border border-white/20 p-3">
                                    <img
-                                        src="/SigeiLogo.png"
+                                        src={`${import.meta.env.BASE_URL}SigeiLogo.png`}
                                         alt="SIGEI"
                                         className="w-full h-full object-contain "
                                    />
@@ -107,7 +107,7 @@ export default function LoginPage() {
                     {/* Logo mobile */}
                     <div className="flex lg:hidden flex-col items-center mb-8">
                          <div className="w-20 h-20 rounded-2xl bg-primary-600 flex items-center justify-center shadow-lg mb-3 p-2">
-                              <img src="/SigeiLogo.png" alt="SIGEI" className="w-full h-full object-contain" />
+                              <img src={`${import.meta.env.BASE_URL}SigeiLogo.png`} alt="SIGEI" className="w-full h-full object-contain" />
                          </div>
                          <h1 className="text-2xl font-bold text-gray-900">SIGEI</h1>
                          <p className="text-xs text-gray-500 mt-1">Sistema Integrado de Gestión Educativa</p>
