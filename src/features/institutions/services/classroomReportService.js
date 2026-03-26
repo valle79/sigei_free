@@ -1,6 +1,9 @@
 import { jsPDF } from "jspdf";
 import { CLASSROOM_STATUS_LABELS } from "../models/classroomModel";
 
+const SIGEI_LOGO_URL = `${import.meta.env.BASE_URL}SigeiLogo.png`;
+let logoDataUrlPromise;
+
 function sanitizeCsvValue(value) {
      const raw = value == null ? "" : String(value);
      return `"${raw.replace(/"/g, '""')}"`;
@@ -28,18 +31,81 @@ function downloadBlob(blob, fileName) {
 }
 
 function addPdfLine(doc, text, yRef, options = {}) {
-     const margin = 40;
+     const margin = options.margin || 44;
      const pageHeight = doc.internal.pageSize.getHeight();
      const maxWidth = options.maxWidth || doc.internal.pageSize.getWidth() - margin * 2;
+     const lineHeight = options.lineHeight || 14;
+     const spacing = options.spacing ?? 4;
      const lines = doc.splitTextToSize(text, maxWidth);
 
-     if (yRef.value + lines.length * 14 > pageHeight - 40) {
+     if (yRef.value + lines.length * lineHeight > pageHeight - 48) {
           doc.addPage();
-          yRef.value = 40;
+          yRef.value = options.onPageBreak ? options.onPageBreak(doc) : 48;
      }
 
      doc.text(lines, margin, yRef.value);
-     yRef.value += lines.length * 14 + 4;
+     yRef.value += lines.length * lineHeight + spacing;
+}
+
+function getLogoDataUrl() {
+     if (!logoDataUrlPromise) {
+          logoDataUrlPromise = fetch(SIGEI_LOGO_URL)
+               .then((response) => {
+                    if (!response.ok) {
+                         throw new Error("No se pudo cargar el logo");
+                    }
+                    return response.blob();
+               })
+               .then(
+                    (blob) =>
+                         new Promise((resolve, reject) => {
+                              const reader = new FileReader();
+                              reader.onloadend = () => resolve(String(reader.result || ""));
+                              reader.onerror = () => reject(new Error("No se pudo leer el logo"));
+                              reader.readAsDataURL(blob);
+                         })
+               )
+               .catch(() => null);
+     }
+
+     return logoDataUrlPromise;
+}
+
+function drawPdfHeader(doc, { title, subtitle, generatedBy, generatedAt, logoDataUrl }) {
+     const pageWidth = doc.internal.pageSize.getWidth();
+     const headerTop = 24;
+     const headerHeight = 158;
+
+     doc.setFillColor(248, 250, 252);
+     doc.rect(28, headerTop, pageWidth - 56, headerHeight, "F");
+     doc.setDrawColor(203, 213, 225);
+     doc.rect(28, headerTop, pageWidth - 56, headerHeight);
+
+     if (logoDataUrl) {
+          const logoWidth = 136;
+          const logoHeight = 76;
+          const logoX = 44;
+          doc.addImage(logoDataUrl, "PNG", logoX, 44, logoWidth, logoHeight);
+     }
+
+     doc.setTextColor(15, 23, 42);
+     doc.setFont("helvetica", "bold");
+     doc.setFontSize(16);
+     doc.text(title, 206, 80);
+
+     doc.setFont("helvetica", "normal");
+     doc.setFontSize(10);
+     doc.setTextColor(51, 65, 85);
+     doc.text(subtitle, 206, 96);
+     doc.text(`Generado por: ${generatedBy || "Sistema"}`, 206, 110);
+     doc.text(`Fecha de generacion: ${generatedAt}`, 206, 124);
+
+     doc.setDrawColor(37, 99, 235);
+     doc.setLineWidth(1.2);
+     doc.line(40, 190, pageWidth - 40, 190);
+
+     doc.setTextColor(17, 24, 39);
+     return 210;
 }
 
 function getStatusLabel(status) {
@@ -110,44 +176,51 @@ export const classroomReportService = {
           downloadBlob(blob, fileName);
      },
 
-     generatePdfReport({ classrooms, institution, filters, generatedBy }) {
+     async generatePdfReport({ classrooms, institution, filters, generatedBy }) {
           const summary = buildSummary(classrooms);
           const generatedAt = new Date().toLocaleString("es-PE");
+          const logoDataUrl = await getLogoDataUrl();
 
           const doc = new jsPDF({ unit: "pt", format: "a4" });
-          const yRef = { value: 48 };
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(16);
-          addPdfLine(doc, "Reporte de Aulas", yRef);
+          const drawHeader = (pdfDoc) =>
+               drawPdfHeader(pdfDoc, {
+                    title: "Reporte de Aulas",
+                    subtitle: `Institucion: ${institution?.name || "No especificada"}`,
+                    generatedBy,
+                    generatedAt,
+                    logoDataUrl,
+               });
+          const yRef = { value: drawHeader(doc) };
+          const writeLine = (text, options = {}) => addPdfLine(doc, text, yRef, { ...options, onPageBreak: drawHeader });
 
           doc.setFont("helvetica", "normal");
           doc.setFontSize(11);
-          addPdfLine(doc, `Institucion: ${institution?.name || "No especificada"}`, yRef);
-          addPdfLine(doc, `Generado por: ${generatedBy || "Sistema"}`, yRef);
-          addPdfLine(doc, `Fecha de generacion: ${generatedAt}`, yRef);
-          addPdfLine(doc, `Busqueda: ${filters?.search || "Sin busqueda"}`, yRef);
-          addPdfLine(doc, `Total aulas: ${summary.total}`, yRef);
-          addPdfLine(doc, `Capacidad total: ${summary.capacityTotal}`, yRef);
+          writeLine(`Busqueda: ${filters?.search || "Sin busqueda"}`);
+          writeLine(`Total aulas: ${summary.total}`);
+          writeLine(`Capacidad total: ${summary.capacityTotal}`);
 
-          addPdfLine(doc, "", yRef);
+          writeLine("", { spacing: 8 });
           doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Resumen por estado:", yRef);
+          doc.setTextColor(30, 64, 175);
+          writeLine("RESUMEN POR ESTADO", { lineHeight: 12, spacing: 6 });
+          doc.setTextColor(17, 24, 39);
           doc.setFont("helvetica", "normal");
           Object.entries(summary.byStatus).forEach(([status, count]) => {
-               addPdfLine(doc, `- ${status}: ${count}`, yRef);
+               writeLine(`- ${status}: ${count}`);
           });
 
-          addPdfLine(doc, "", yRef);
+          writeLine("", { spacing: 8 });
           doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Detalle de aulas:", yRef);
+          doc.setTextColor(30, 64, 175);
+          writeLine("DETALLE DE AULAS", { lineHeight: 12, spacing: 6 });
+          doc.setTextColor(17, 24, 39);
           doc.setFont("helvetica", "normal");
 
           classrooms.forEach((row, index) => {
-               addPdfLine(doc, `${index + 1}. ${row.name || "Aula sin nombre"}`, yRef);
-               addPdfLine(doc, `   Edad: ${row.age || "-"} | Capacidad: ${row.capacity || "-"}`, yRef);
-               addPdfLine(doc, `   Estado: ${getStatusLabel(row.status)}`, yRef);
-               addPdfLine(doc, "", yRef);
+               writeLine(`${index + 1}. ${row.name || "Aula sin nombre"}`);
+               writeLine(`   Edad: ${row.age || "-"} | Capacidad: ${row.capacity || "-"}`);
+               writeLine(`   Estado: ${getStatusLabel(row.status)}`);
+               writeLine("", { spacing: 6 });
           });
 
           const fileName = `reporte_aulas_${buildFileStamp()}.pdf`;

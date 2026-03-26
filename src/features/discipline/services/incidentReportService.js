@@ -5,6 +5,9 @@ import {
      SEVERITY_LEVEL_LABELS,
 } from "../models/disciplineModel";
 
+const SIGEI_LOGO_URL = `${import.meta.env.BASE_URL}SigeiLogo.png`;
+let logoDataUrlPromise;
+
 function formatDateValue(value) {
      if (!value) return "";
      const date = new Date(`${value}T00:00:00`);
@@ -39,18 +42,81 @@ function downloadBlob(blob, fileName) {
 }
 
 function addPdfLine(doc, text, yRef, options = {}) {
-     const margin = 40;
+     const margin = options.margin || 44;
      const pageHeight = doc.internal.pageSize.getHeight();
      const maxWidth = options.maxWidth || doc.internal.pageSize.getWidth() - margin * 2;
+     const lineHeight = options.lineHeight || 14;
+     const spacing = options.spacing ?? 4;
      const lines = doc.splitTextToSize(text, maxWidth);
 
-     if (yRef.value + lines.length * 14 > pageHeight - 40) {
+     if (yRef.value + lines.length * lineHeight > pageHeight - 48) {
           doc.addPage();
-          yRef.value = 40;
+          yRef.value = options.onPageBreak ? options.onPageBreak(doc) : 48;
      }
 
      doc.text(lines, margin, yRef.value);
-     yRef.value += lines.length * 14 + 4;
+     yRef.value += lines.length * lineHeight + spacing;
+}
+
+function getLogoDataUrl() {
+     if (!logoDataUrlPromise) {
+          logoDataUrlPromise = fetch(SIGEI_LOGO_URL)
+               .then((response) => {
+                    if (!response.ok) {
+                         throw new Error("No se pudo cargar el logo");
+                    }
+                    return response.blob();
+               })
+               .then(
+                    (blob) =>
+                         new Promise((resolve, reject) => {
+                              const reader = new FileReader();
+                              reader.onloadend = () => resolve(String(reader.result || ""));
+                              reader.onerror = () => reject(new Error("No se pudo leer el logo"));
+                              reader.readAsDataURL(blob);
+                         })
+               )
+               .catch(() => null);
+     }
+
+     return logoDataUrlPromise;
+}
+
+function drawPdfHeader(doc, { title, generatedBy, generatedAt, logoDataUrl }) {
+     const pageWidth = doc.internal.pageSize.getWidth();
+     const headerTop = 24;
+     const headerHeight = 158;
+
+     doc.setFillColor(248, 250, 252);
+     doc.rect(28, headerTop, pageWidth - 56, headerHeight, "F");
+     doc.setDrawColor(203, 213, 225);
+     doc.rect(28, headerTop, pageWidth - 56, headerHeight);
+
+     if (logoDataUrl) {
+          const logoWidth = 136;
+          const logoHeight = 76;
+          const logoX = 44;
+          doc.addImage(logoDataUrl, "PNG", logoX, 44, logoWidth, logoHeight);
+     }
+
+     doc.setTextColor(15, 23, 42);
+     doc.setFont("helvetica", "bold");
+     doc.setFontSize(16);
+     doc.text(title, 206, 80);
+
+     doc.setFont("helvetica", "normal");
+     doc.setFontSize(10);
+     doc.setTextColor(51, 65, 85);
+     doc.text("SIGEI - Sistema de Gestion de Educacion Inicial", 206, 96);
+     doc.text(`Generado por: ${generatedBy || "Sistema"}`, 206, 110);
+     doc.text(`Fecha de generacion: ${generatedAt}`, 206, 124);
+
+     doc.setDrawColor(37, 99, 235);
+     doc.setLineWidth(1.2);
+     doc.line(40, 190, pageWidth - 40, 190);
+
+     doc.setTextColor(17, 24, 39);
+     return 210;
 }
 
 function getStatusLabel(status) {
@@ -172,66 +238,77 @@ export const incidentReportService = {
           downloadBlob(blob, fileName);
      },
 
-     generatePdfReport({ incidents, filters, generatedBy }) {
+     async generatePdfReport({ incidents, filters, generatedBy }) {
           const rows = incidents.map(mapIncidentRow);
           const summary = buildSummary(incidents);
           const generatedAt = new Date().toLocaleString("es-PE");
+          const logoDataUrl = await getLogoDataUrl();
 
           const doc = new jsPDF({ unit: "pt", format: "a4" });
-          const yRef = { value: 48 };
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(16);
-          addPdfLine(doc, "Reporte de Incidencias", yRef);
+          const drawHeader = (pdfDoc) =>
+               drawPdfHeader(pdfDoc, {
+                    title: "Reporte de Incidencias",
+                    generatedBy,
+                    generatedAt,
+                    logoDataUrl,
+               });
+          const yRef = { value: drawHeader(doc) };
+          const writeLine = (text, options = {}) => addPdfLine(doc, text, yRef, { ...options, onPageBreak: drawHeader });
 
           doc.setFont("helvetica", "normal");
           doc.setFontSize(11);
-          addPdfLine(doc, `Generado por: ${generatedBy || "Sistema"}`, yRef);
-          addPdfLine(doc, `Fecha de generacion: ${generatedAt}`, yRef);
-          addPdfLine(doc, `Busqueda: ${filters?.search || "Sin busqueda"}`, yRef);
-          addPdfLine(doc, `Total incidencias: ${summary.total}`, yRef);
+          writeLine(`Busqueda: ${filters?.search || "Sin busqueda"}`);
+          writeLine(`Total incidencias: ${summary.total}`);
 
-          addPdfLine(doc, "", yRef);
+          writeLine("", { spacing: 8 });
           doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Resumen por estado:", yRef);
+          doc.setTextColor(30, 64, 175);
+          writeLine("RESUMEN POR ESTADO", { lineHeight: 12, spacing: 6 });
+          doc.setTextColor(17, 24, 39);
           doc.setFont("helvetica", "normal");
           Object.entries(summary.byStatus).forEach(([status, count]) => {
-               addPdfLine(doc, `- ${status}: ${count}`, yRef);
+               writeLine(`- ${status}: ${count}`);
           });
 
           doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Resumen por tipo:", yRef);
+          doc.setTextColor(30, 64, 175);
+          writeLine("RESUMEN POR TIPO", { lineHeight: 12, spacing: 6 });
+          doc.setTextColor(17, 24, 39);
           doc.setFont("helvetica", "normal");
           Object.entries(summary.byType).forEach(([type, count]) => {
-               addPdfLine(doc, `- ${type}: ${count}`, yRef);
+               writeLine(`- ${type}: ${count}`);
           });
 
           doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Resumen por severidad:", yRef);
+          doc.setTextColor(30, 64, 175);
+          writeLine("RESUMEN POR SEVERIDAD", { lineHeight: 12, spacing: 6 });
+          doc.setTextColor(17, 24, 39);
           doc.setFont("helvetica", "normal");
           Object.entries(summary.bySeverity).forEach(([severity, count]) => {
-               addPdfLine(doc, `- ${severity}: ${count}`, yRef);
+               writeLine(`- ${severity}: ${count}`);
           });
 
-          addPdfLine(doc, "", yRef);
+          writeLine("", { spacing: 8 });
           doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Detalle de incidencias:", yRef);
+          doc.setTextColor(30, 64, 175);
+          writeLine("DETALLE DE INCIDENCIAS", { lineHeight: 12, spacing: 6 });
+          doc.setTextColor(17, 24, 39);
           doc.setFont("helvetica", "normal");
 
           rows.forEach((row, index) => {
-               addPdfLine(doc, `${index + 1}. ${row.type} (${row.status})`, yRef);
-               addPdfLine(doc, `   Fecha: ${row.date} ${row.time}`.trim(), yRef);
-               addPdfLine(doc, `   Severidad: ${row.severity}`, yRef);
-               addPdfLine(doc, `   Alumno: ${row.studentName || "-"}`, yRef);
-               addPdfLine(doc, `   Ubicacion: ${row.location || "-"}`, yRef);
-               addPdfLine(doc, `   Reportado por: ${row.reportedBy || "-"}`, yRef);
+               writeLine(`${index + 1}. ${row.type} (${row.status})`);
+               writeLine(`   Fecha: ${row.date} ${row.time}`.trim());
+               writeLine(`   Severidad: ${row.severity}`);
+               writeLine(`   Alumno: ${row.studentName || "-"}`);
+               writeLine(`   Ubicacion: ${row.location || "-"}`);
+               writeLine(`   Reportado por: ${row.reportedBy || "-"}`);
                if (row.resolvedBy) {
-                    addPdfLine(doc, `   Responsable: ${row.resolvedBy}`, yRef);
+                    writeLine(`   Responsable: ${row.resolvedBy}`);
                }
                if (row.description) {
-                    addPdfLine(doc, `   Descripcion: ${row.description}`, yRef, { maxWidth: 500 });
+                    writeLine(`   Descripcion: ${row.description}`, { maxWidth: 500 });
                }
-               addPdfLine(doc, "", yRef);
+               writeLine("", { spacing: 6 });
           });
 
           const fileName = `reporte_incidencias_${buildFileStamp()}.pdf`;
