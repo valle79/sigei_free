@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { GraduationCap, Plus, RefreshCw, ArrowLeft, UserPlus } from "lucide-react";
+import { GraduationCap, Plus, RefreshCw, ArrowLeft, UserPlus, FileDown } from "lucide-react";
 import { Button, Card, Modal } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
 import { LoadingScreen, alertConfirmUpdate } from "@/shared/components/feedback";
@@ -15,6 +15,9 @@ import { parseStudentFromApi } from "../../models/studentModel";
 import { formatGuardianForApi } from "../../models/guardianModel";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { classroomService } from "../../services/classroomService";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
+import { generateStudentsListReport, generateStudentDetailReport } from "../../services/studentReportService";
 
 function getClassroomLabel(classroom) {
      const name = classroom?.classroomName || classroom?.name || "Aula";
@@ -54,6 +57,8 @@ export default function SecretariaStudentsPage() {
      const [selectedGuardian, setSelectedGuardian] = useState(null);
      const [detailClassroomOptions, setDetailClassroomOptions] = useState([]);
      const [loadingDetailClassrooms, setLoadingDetailClassrooms] = useState(false);
+     const [institution, setInstitution] = useState({});
+     const [classroomMap, setClassroomMap] = useState({});
 
      useEffect(() => {
           if (institutionId) {
@@ -62,6 +67,29 @@ export default function SecretariaStudentsPage() {
                fetchAll();
           }
      }, [institutionId, fetchByInstitution, fetchAll]);
+
+     useEffect(() => {
+          if (!institutionId) return;
+          institutionService.getById(institutionId).then((response) => {
+               const raw = isSuccessResponse(response) ? extractData(response) : response;
+               setInstitution(parseInstitutionFromApi(raw || {}));
+          }).catch(() => { });
+     }, [institutionId]);
+
+     useEffect(() => {
+          if (!institutionId) return;
+          classroomService.getByInstitution(institutionId).then((response) => {
+               const payload = isSuccessResponse(response) ? extractData(response) : response;
+               const list = Array.isArray(payload) ? payload : [];
+               const map = {};
+               list.forEach((c) => {
+                    const name = c.classroomName || c.name || "Aula";
+                    const age = c.classroomAge || c.age || "";
+                    map[c.id] = age ? `${name} (${age})` : name;
+               });
+               setClassroomMap(map);
+          }).catch(() => { });
+     }, [institutionId]);
 
      useEffect(() => {
           if (detailStudent?.id) {
@@ -239,6 +267,14 @@ export default function SecretariaStudentsPage() {
                          >
                               Actualizar
                          </Button>
+                         <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => generateStudentDetailReport({ ...detailStudent, guardians, classroomName: classroomMap[detailStudent.classroomId] || "" }, institution)}
+                         >
+                              Exportar Ficha
+                         </Button>
                     </div>
 
                     <Card padding="p-6">
@@ -309,6 +345,14 @@ export default function SecretariaStudentsPage() {
                               loading={loading}
                          >
                               Actualizar
+                         </Button>
+                         <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => generateStudentsListReport(filteredStudents.map((s) => ({ ...s, classroomName: classroomMap[s.classroomId] || "" })), institution)}
+                         >
+                              Exportar
                          </Button>
                          <Button
                               variant="primary"

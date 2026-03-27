@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
      CalendarDays,
      ClipboardList,
+     FileDown,
      Pencil,
      Plus,
      RefreshCw,
@@ -55,6 +56,8 @@ import {
      formatSessionType,
      parseTeacherUserFromApi,
 } from "../models/teacherModel";
+import { generateTeachersListReport, generateTeacherScheduleReport } from "../services/teacherReportService";
+import { generateUsersListReport } from "@/features/users/services/userReportService";
 
 const PERSONAL_ROLE_TABS = [
      {
@@ -423,6 +426,7 @@ export default function DirectorTeachersAssignmentsPage() {
           sessionType: "REGULAR",
      });
      const [institutionSchedules, setInstitutionSchedules] = useState([]);
+     const [institutionData, setInstitutionData] = useState({});
      const [editingScheduleId, setEditingScheduleId] = useState("");
 
      const [activePersonalRole, setActivePersonalRole] = useState(TEACHER_USER_ROLE);
@@ -490,6 +494,7 @@ export default function DirectorTeachersAssignmentsPage() {
 
                     if (isMounted) {
                          setInstitutionSchedules(Array.isArray(institution.schedules) ? institution.schedules : []);
+                         setInstitutionData(institution);
                     }
                } catch {
                     if (isMounted) {
@@ -1296,6 +1301,9 @@ export default function DirectorTeachersAssignmentsPage() {
                          </Button>
                          {activePersonalRole === TEACHER_USER_ROLE ? (
                               <>
+                                   <Button variant="ghost" icon={FileDown} onClick={() => generateTeachersListReport(teachers, assignments, institutionData)}>
+                                        Exportar docentes
+                                   </Button>
                                    <Button variant="outline" icon={UserPlus} onClick={openTeacherModal}>
                                         Nuevo docente
                                    </Button>
@@ -1304,9 +1312,14 @@ export default function DirectorTeachersAssignmentsPage() {
                                    </Button>
                               </>
                          ) : (
-                              <Button variant="primary" icon={UserPlus} onClick={openStaffCreateModal}>
-                                   Nuevo {activeRoleConfig.singularLabel.toLowerCase()}
-                              </Button>
+                              <>
+                                   <Button variant="ghost" icon={FileDown} onClick={() => generateUsersListReport(staffUsersForActiveRole, activePersonalRole, institutionData)}>
+                                        Exportar
+                                   </Button>
+                                   <Button variant="primary" icon={UserPlus} onClick={openStaffCreateModal}>
+                                        Nuevo {activeRoleConfig.singularLabel.toLowerCase()}
+                                   </Button>
+                              </>
                          )}
                     </div>
                </div>
@@ -1465,7 +1478,31 @@ export default function DirectorTeachersAssignmentsPage() {
                                         </div>
 
                                         <div className="space-y-4">
-                                             <h3 className="text-sm font-semibold text-gray-900">Horarios de la asignacion</h3>
+                                             <div className="flex items-center justify-between">
+                                                  <h3 className="text-sm font-semibold text-gray-900">Horarios de la asignacion</h3>
+                                                  {assignmentSchedules.length > 0 && (
+                                                       <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            icon={FileDown}
+                                                            onClick={() => {
+                                                                 const teacher = selectedAssignment
+                                                                      ? teachersById.get(selectedAssignment.teacherUserId)
+                                                                      : null;
+                                                                 if (teacher) {
+                                                                      generateTeacherScheduleReport(
+                                                                           teacher,
+                                                                           assignmentSchedules,
+                                                                           institutionClassrooms,
+                                                                           institutionData
+                                                                      );
+                                                                 }
+                                                            }}
+                                                       >
+                                                            Exportar horario
+                                                       </Button>
+                                                  )}
+                                             </div>
                                              <p className="text-xs text-gray-500">
                                                   Horario institucional: {formatInstitutionSchedulesText(institutionSchedules)}
                                              </p>

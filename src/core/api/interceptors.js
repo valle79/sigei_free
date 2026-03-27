@@ -1,7 +1,7 @@
 import axios from "axios";
 import { isTokenExpired } from "@/core/utils/token";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "https://lab.vallegrande.edu.pe/sigei/gateway";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8888";
 
 const AUTH_ENDPOINTS = ["/api/auth/login", "/api/auth/refresh", "/api/auth/logout"];
 
