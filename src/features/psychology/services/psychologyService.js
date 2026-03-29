@@ -55,50 +55,50 @@ export const psychologyService = {
 
      // Referencias - Estudiantes
      getAllStudents: async () => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.STUDENTS);
+          const { data } = await apiClient.get(ENDPOINTS.STUDENTS.BASE);
           return data;
      },
 
      getStudentById: async (id) => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.STUDENT_BY_ID(id));
+          const { data } = await apiClient.get(ENDPOINTS.STUDENTS.BY_ID(id));
           return data;
      },
 
      // Referencias - Instituciones
      getAllInstitutions: async () => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.INSTITUTIONS);
+          const { data } = await apiClient.get(ENDPOINTS.INSTITUTIONS.BASE);
           return data;
      },
 
      getInstitutionById: async (id) => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.INSTITUTION_BY_ID(id));
+          const { data } = await apiClient.get(ENDPOINTS.INSTITUTIONS.BY_ID(id));
           return data;
      },
 
      // Referencias - Aulas
      getAllClassrooms: async () => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.CLASSROOMS);
+          const { data } = await apiClient.get(ENDPOINTS.CLASSROOMS.BASE);
           return data;
      },
 
      getClassroomById: async (id) => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.CLASSROOM_BY_ID(id));
+          const { data } = await apiClient.get(ENDPOINTS.CLASSROOMS.BY_ID(id));
           return data;
      },
 
      getClassroomsByInstitution: async (institutionId) => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.CLASSROOMS_BY_INSTITUTION(institutionId));
+          const { data } = await apiClient.get(ENDPOINTS.CLASSROOMS.BY_INSTITUTION(institutionId));
           return data;
      },
 
      // Referencias - Usuarios
      getAllUsers: async () => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.USERS);
+          const { data } = await apiClient.get(ENDPOINTS.USERS.BASE);
           return data;
      },
 
      getUserById: async (id) => {
-          const { data } = await apiClient.get(ENDPOINTS.PSYCHOLOGY.REFERENCE.USER_BY_ID(id));
+          const { data } = await apiClient.get(ENDPOINTS.USERS.BY_ID(id));
           return data;
      },
 };

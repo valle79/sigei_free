@@ -163,17 +163,6 @@ export const ENDPOINTS = {
                RESTORE: (id) => `/api/psychological-evaluations/${id}/restore`,
                HARD_DELETE: (id) => `/api/psychological-evaluations/${id}/hard`,
           },
-          REFERENCE: {
-               STUDENTS: "/api/reference/students",
-               STUDENT_BY_ID: (id) => `/api/reference/students/${id}`,
-               USERS: "/api/reference/users",
-               USER_BY_ID: (id) => `/api/reference/users/${id}`,
-               INSTITUTIONS: "/api/reference/institutions",
-               INSTITUTION_BY_ID: (id) => `/api/reference/institutions/${id}`,
-               CLASSROOMS: "/api/reference/classrooms",
-               CLASSROOM_BY_ID: (id) => `/api/reference/classrooms/${id}`,
-               CLASSROOMS_BY_INSTITUTION: (institutionId) => `/api/reference/classrooms/institution/${institutionId}`,
-          },
      },
      EVENTS: {
           BASE: "/api/v1/events",

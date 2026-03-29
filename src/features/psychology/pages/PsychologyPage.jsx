@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Brain, RefreshCw, SlidersHorizontal, FileText, ChevronDown, ChevronUp, X, Search, CheckCircle2, XCircle, LayoutList, Calendar, Building2, School, Tag, Clock } from "lucide-react";
+import { Plus, Brain, RefreshCw, SlidersHorizontal, FileText, ChevronDown, ChevronUp, X, Search, CheckCircle2, XCircle, LayoutList, Calendar, Building2, School, Tag, Clock, FileDown } from "lucide-react";
+import EvaluationReportModal from "../components/EvaluationReportModal";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import StatsCards from "../components/StatsCards";
@@ -285,6 +286,7 @@ export default function PsychologyPage() {
      const [showAdvanced, setShowAdvanced] = useState(false);
      const [advancedFilters, setAdvancedFilters] = useState(EMPTY_FILTERS);
      const [modalOpen, setModalOpen] = useState(false);
+     const [reportModalOpen, setReportModalOpen] = useState(false);
      const [detailModalOpen, setDetailModalOpen] = useState(false);
      const [selectedEvaluation, setSelectedEvaluation] = useState(null);
 
@@ -458,6 +460,14 @@ export default function PsychologyPage() {
                                    {filteredEvaluations.length} resultado{filteredEvaluations.length !== 1 ? "s" : ""}
                               </span>
                               <button
+                                   onClick={() => setReportModalOpen(true)}
+                                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-primary-600 hover:border-primary-300 hover:bg-primary-50 transition-all text-xs font-semibold"
+                                   title="Generar reporte PDF"
+                              >
+                                   <FileDown className="w-4 h-4" />
+                                   Reporte
+                              </button>
+                              <button
                                    onClick={fetchAll}
                                    className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-primary-600 hover:border-primary-300 transition-all"
                                    title="Actualizar"
@@ -506,6 +516,12 @@ export default function PsychologyPage() {
                     isOpen={modalOpen}
                     onClose={() => setModalOpen(false)}
                     evaluation={selectedEvaluation}
+               />
+
+               <EvaluationReportModal
+                    isOpen={reportModalOpen}
+                    onClose={() => setReportModalOpen(false)}
+                    evaluations={evaluations}
                />
 
                <Modal
