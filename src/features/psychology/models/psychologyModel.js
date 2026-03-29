@@ -65,6 +65,7 @@ export function formatEvaluationForApi(evaluation) {
           followUpFrequency: evaluation.followUpFrequency || undefined,
           evaluatedBy: evaluation.evaluatedBy || undefined,
           evaluatorName: evaluation.evaluatorName || undefined,
+          updatedBy: evaluation.updatedBy || undefined,
      };
 }
 
@@ -85,7 +86,7 @@ export function parseEvaluationFromApi(apiData) {
           observations: apiData.observations || "",
           recommendations: apiData.recommendations || "",
           requiresFollowUp: apiData.requiresFollowUp || false,
-          followUpFrequency: apiData.followUpFrequency || "",
+          updatedBy: apiData.updatedBy || "",
           evaluatedBy: apiData.evaluatedBy || "",
           evaluatorName: apiData.evaluatorName || "",
           createdAt: apiData.createdAt || apiData.evaluatedAt || null,

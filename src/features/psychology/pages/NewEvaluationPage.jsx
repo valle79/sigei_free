@@ -1,11 +1,93 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar, Building2 } from "lucide-react";
+import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar, Building2, HelpCircle } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { createEmptyEvaluation, formatEvaluationForApi, EVALUATION_TYPES } from "../models/psychologyModel";
 import { alertWarning, alertError, alertCreated } from "../../../shared/components/feedback/SweetAlertService";
-import { getEvaluatorName, getEvaluatorId } from "../utils/evaluatorHelper";
+import { getEvaluatorName, getEvaluatorId, fetchEvaluatorFullName } from "../utils/evaluatorHelper";
+
+const EVAL_TYPE_DESCS = {
+     INICIAL:     "Primera evaluación del estudiante. Establece la línea base de su estado psicológico y emocional.",
+     SEGUIMIENTO: "Evaluación de continuidad para monitorear la evolución del estudiante tras una sesión previa.",
+     ESPECIAL:    "Para casos que requieren atención diferenciada o protocolos específicos fuera de lo rutinario.",
+     DERIVACION:  "El caso es escalado a un especialista externo o a otra área de atención especializada.",
+};
+
+const EVAL_TYPE_LIST = [
+     { value: "INICIAL",     label: "Inicial",      color: "bg-blue-100 text-blue-700",   desc: EVAL_TYPE_DESCS.INICIAL     },
+     { value: "SEGUIMIENTO", label: "Seguimiento",  color: "bg-cyan-100 text-cyan-700",   desc: EVAL_TYPE_DESCS.SEGUIMIENTO },
+     { value: "ESPECIAL",    label: "Especial",     color: "bg-purple-100 text-purple-700",desc: EVAL_TYPE_DESCS.ESPECIAL    },
+     { value: "DERIVACION",  label: "Derivación",   color: "bg-orange-100 text-orange-700",desc: EVAL_TYPE_DESCS.DERIVACION  },
+];
+
+function EvalTypeTooltip() {
+     const [open, setOpen] = useState(false);
+     const [pos, setPos] = useState(null);
+     const ref = useState(null);
+     const btnRef = { current: null };
+
+     return (
+          <span className="relative inline-flex items-center">
+               <button
+                    type="button"
+                    ref={el => { btnRef.current = el; }}
+                    onMouseEnter={() => {
+                         if (!btnRef.current) return;
+                         const r = btnRef.current.getBoundingClientRect();
+                         setPos({ x: r.left + r.width / 2, y: r.top });
+                         setOpen(true);
+                    }}
+                    onMouseLeave={() => setOpen(false)}
+                    className="text-gray-400 hover:text-blue-500 transition-colors"
+                    tabIndex={-1}
+               >
+                    <HelpCircle className="w-3.5 h-3.5" />
+               </button>
+
+               {open && pos && (
+                    <EvalTypePopover x={pos.x} y={pos.y} onClose={() => setOpen(false)} />
+               )}
+          </span>
+     );
+}
+
+function EvalTypePopover({ x, y, onClose }) {
+     const [style, setStyle] = useState({ opacity: 0 });
+     const ref = { current: null };
+
+     useEffect(() => {
+          const el = document.getElementById("__eval_type_popover__");
+          if (!el) return;
+          const w = el.offsetWidth;
+          const h = el.offsetHeight;
+          const left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8));
+          const top  = y - h - 10;
+          setStyle({ left, top: top < 8 ? y + 24 : top, opacity: 1 });
+     }, [x, y]);
+
+     return (
+          <div
+               id="__eval_type_popover__"
+               onMouseLeave={onClose}
+               style={{ position: "fixed", zIndex: 9999, pointerEvents: "none", ...style }}
+               className="w-72 bg-white border border-gray-200 rounded-xl shadow-2xl p-3 transition-opacity duration-100"
+          >
+               <p className="text-xs font-bold text-gray-700 mb-2.5 uppercase tracking-wide">Tipos de evaluación</p>
+               <div className="space-y-2">
+                    {EVAL_TYPE_LIST.map(t => (
+                         <div key={t.value} className="flex items-start gap-2">
+                              <span className={`mt-0.5 flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold ${t.color}`}>
+                                   {t.label}
+                              </span>
+                              <p className="text-xs text-gray-500 leading-relaxed">{t.desc}</p>
+                         </div>
+                    ))}
+               </div>
+               <div className="absolute left-1/2 -translate-x-1/2 bottom-[-5px] w-2.5 h-2.5 bg-white border-r border-b border-gray-200 rotate-45 rounded-sm" />
+          </div>
+     );
+}
 
 function StepIndicator({ currentStep, steps }) {
      return (
@@ -65,22 +147,12 @@ function StepIndicator({ currentStep, steps }) {
 export default function NewEvaluationPage() {
      const { user } = useAuth();
      const navigate = useNavigate();
-     const { students, institutions, classrooms, users, createEvaluation, fetchStudents, fetchInstitutions, fetchClassrooms, fetchUsers } = usePsychology();
+     const { students, institutions, classrooms, users, evaluations, createEvaluation, fetchAll, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology();
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
+     const [isScheduled, setIsScheduled] = useState(false);
      
-     // Casos comunes de evaluación
-     const commonReasons = [
-          "Evaluación inicial de ingreso",
-          "Dificultades de aprendizaje",
-          "Problemas de conducta en el aula",
-          "Dificultades de adaptación social",
-          "Bajo rendimiento académico",
-          "Problemas emocionales o ansiedad",
-          "Otros (especificar)"
-     ];
-     
-     // Calcular fechas límite (zona horaria de Perú: UTC-5)
+     // Calcular fechas límite según si es programada o no
      const getPeruDate = () => {
           const now = new Date();
           const peruTime = new Date(now.toLocaleString("en-US", { timeZone: "America/Lima" }));
@@ -95,16 +167,39 @@ export default function NewEvaluationPage() {
      };
      
      const today = getPeruDate();
+     
+     // Si es programada: mañana hasta 3 meses. Si no: 3 días atrás hasta 7 días adelante
      const minDate = new Date(today);
-     minDate.setDate(minDate.getDate() - 3);
      const maxDate = new Date(today);
-     maxDate.setDate(maxDate.getDate() + 7);
+     
+     if (isScheduled) {
+          minDate.setDate(minDate.getDate() + 1); // Mañana
+          maxDate.setMonth(maxDate.getMonth() + 3); // 3 meses adelante
+     } else {
+          minDate.setDate(minDate.getDate() - 3); // 3 días atrás
+          maxDate.setDate(maxDate.getDate() + 7); // 7 días adelante
+     }
+     
+     // Casos comunes de evaluación
+     const commonReasons = [
+          "Evaluación inicial de ingreso",
+          "Dificultades de aprendizaje",
+          "Problemas de conducta en el aula",
+          "Dificultades de adaptación social",
+          "Bajo rendimiento académico",
+          "Problemas emocionales o ansiedad",
+          "Otros (especificar)"
+     ];
      
      const [formData, setFormData] = useState(() => {
           const initial = createEmptyEvaluation();
           if (user) {
                initial.evaluatedBy = getEvaluatorId(user);
                initial.evaluatorName = getEvaluatorName(user);
+               // Auto-set institution from logged-in user
+               if (user.institutionId) {
+                    initial.institutionId = String(user.institutionId);
+               }
           }
           initial.evaluationDate = getDateString(today);
           initial.academicYear = today.getFullYear();
@@ -112,14 +207,19 @@ export default function NewEvaluationPage() {
           return initial;
      });
 
-     // Actualiza evaluatedBy/evaluatorName cuando el user carga después del mount
+     // Actualiza evaluatedBy/evaluatorName/institutionId cuando el user carga después del mount
      useEffect(() => {
-          if (user && !formData.evaluatedBy) {
+          if (user) {
                setFormData(prev => ({
                     ...prev,
-                    evaluatedBy: getEvaluatorId(user),
-                    evaluatorName: getEvaluatorName(user),
+                    ...(!prev.evaluatedBy && { evaluatedBy: getEvaluatorId(user) }),
+                    ...(!prev.evaluatorName && { evaluatorName: getEvaluatorName(user) }),
+                    ...(!prev.institutionId && user.institutionId && { institutionId: String(user.institutionId) }),
                }));
+               // Resolver nombre completo desde /api/users/me
+               fetchEvaluatorFullName().then(fullName => {
+                    if (fullName) setFormData(prev => ({ ...prev, evaluatorName: fullName }));
+               });
           }
      }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
      const [loading, setLoading] = useState(false);
@@ -131,22 +231,78 @@ export default function NewEvaluationPage() {
      ];
 
      useEffect(() => {
-          fetchStudents();
+          fetchAll();
           fetchInstitutions();
-          fetchClassrooms();
           fetchUsers();
-     }, [fetchStudents, fetchInstitutions, fetchClassrooms, fetchUsers]);
+          if (user?.institutionId) {
+               fetchClassroomsByInstitution(user.institutionId);
+          } else {
+               fetchClassrooms();
+          }
+          fetchStudents();
+     }, [fetchAll, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers, user?.institutionId]);
 
+     // When classroom changes, reset student selection
      function handleChange(field, value) {
+          if (field === "classroomId") {
+               // Validar si el aula tiene estudiantes
+               if (value) {
+                    const studentsInClassroom = students.filter(s => String(s.classroomId) === String(value));
+                    if (studentsInClassroom.length === 0) {
+                         alertWarning("Esta aula no tiene estudiantes registrados. Por favor selecciona otra aula.", "Aula sin estudiantes");
+                         setFormData(prev => ({ ...prev, classroomId: "", studentId: "" }));
+                         return;
+                    }
+               }
+               setFormData(prev => ({ ...prev, classroomId: value, studentId: "" }));
+               return;
+          }
+          if (field === "studentId") {
+               // Calcular sesiones previas y sugerir tipo
+               const prevSessions = evaluations.filter(e => String(e.studentId) === String(value)).length;
+               let suggestedType = "INICIAL";
+               if (prevSessions === 0) {
+                    suggestedType = "INICIAL"; // Primera evaluación siempre es INICIAL
+               } else if (prevSessions >= 6) {
+                    suggestedType = "DERIVACION";
+               } else if (prevSessions >= 4) {
+                    suggestedType = "ESPECIAL";
+               } else if (prevSessions >= 1) {
+                    suggestedType = "SEGUIMIENTO";
+               }
+               setFormData(prev => ({ ...prev, studentId: value, evaluationType: value ? suggestedType : "INICIAL" }));
+               return;
+          }
           // For text fields, prevent leading spaces
           if (typeof value === 'string' && (field === 'evaluationReason' || field === 'observations' || field === 'recommendations')) {
-               // If the field is empty and user types a space, ignore it
                if (value.length > 0 && value[0] === ' ') {
                     value = value.trimStart();
                }
           }
           setFormData(prev => ({ ...prev, [field]: value }));
      }
+
+     // Sesiones previas del estudiante seleccionado
+     const studentPrevSessions = formData.studentId
+          ? evaluations.filter(e => String(e.studentId) === String(formData.studentId)).length
+          : 0;
+
+     // Recalcular tipo sugerido cuando carguen las evaluaciones y haya estudiante
+     useEffect(() => {
+          if (!formData.studentId || evaluations.length === 0) return;
+          const prev = evaluations.filter(e => String(e.studentId) === String(formData.studentId)).length;
+          let suggested = "INICIAL";
+          if (prev === 0) {
+               suggested = "INICIAL"; // Primera evaluación siempre es INICIAL
+          } else if (prev >= 6) {
+               suggested = "DERIVACION";
+          } else if (prev >= 4) {
+               suggested = "ESPECIAL";
+          } else if (prev >= 1) {
+               suggested = "SEGUIMIENTO";
+          }
+          setFormData(f => ({ ...f, evaluationType: suggested }));
+     }, [evaluations, formData.studentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
      function validateStep1() {
           const requiredFields = [
@@ -206,6 +362,12 @@ export default function NewEvaluationPage() {
                return;
           }
           
+          // Si es sesión programada, guardar directamente después del Step 1
+          if (currentStep === 1 && isScheduled) {
+               await handleSubmit();
+               return;
+          }
+          
           // Validate Step 3 before submitting
           if (currentStep === 3 && !validateStep3()) {
                return;
@@ -230,6 +392,24 @@ export default function NewEvaluationPage() {
                const resolvedData = { ...formData };
                const invalidNames = ["evaluator not found", "sin evaluador", ""];
 
+               // Validación de duplicados: no permitir dos INICIAL para el mismo estudiante en el mismo año
+               if (resolvedData.evaluationType === "INICIAL") {
+                    const duplicate = evaluations.find(e =>
+                         String(e.studentId) === String(resolvedData.studentId) &&
+                         String(e.academicYear) === String(resolvedData.academicYear) &&
+                         e.evaluationType === "INICIAL" &&
+                         e.status === "ACTIVE"
+                    );
+                    if (duplicate) {
+                         alertError(
+                              `${duplicate.studentName} ya tiene una evaluación INICIAL activa en el año ${resolvedData.academicYear}. Use el tipo Seguimiento para nuevas sesiones.`,
+                              "Evaluación duplicada"
+                         );
+                         setLoading(false);
+                         return;
+                    }
+               }
+
                // Garantizar evaluatedBy (ID del evaluador)
                if (!resolvedData.evaluatedBy) {
                     resolvedData.evaluatedBy = getEvaluatorId(user);
@@ -249,6 +429,7 @@ export default function NewEvaluationPage() {
                     }
                }
                const payload = formatEvaluationForApi(resolvedData);
+               payload.scheduled = isScheduled; // Agregar flag de sesión programada
                await createEvaluation(payload);
                await alertCreated("Evaluación psicológica");
                navigate("/psicologo/evaluaciones");
@@ -336,17 +517,32 @@ export default function NewEvaluationPage() {
                                                             <select
                                                                  value={formData.studentId}
                                                                  onChange={(e) => handleChange("studentId", e.target.value)}
-                                                                 className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.studentId ? "border-green-400 bg-green-50" : "border-gray-300"
-                                                                 }`}
+                                                                 disabled={!formData.classroomId}
+                                                                 className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 text-sm ${
+                                                                      formData.studentId ? "border-blue-300 bg-white" : "border-gray-300 bg-white"
+                                                                 } ${!formData.classroomId ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                             >
-                                                                 <option value="">Seleccionar estudiante</option>
-                                                                 {students.map(student => (
-                                                                      <option key={student.id} value={student.id}>
-                                                                           {student.firstName} {student.lastName}
-                                                                      </option>
-                                                                 ))}
+                                                                 <option value="">
+                                                                      {formData.classroomId ? "Seleccionar estudiante" : "Primero selecciona un aula"}
+                                                                 </option>
+                                                                 {students
+                                                                      .filter(s => !formData.classroomId || String(s.classroomId) === String(formData.classroomId))
+                                                                      .map(student => (
+                                                                           <option key={student.id} value={student.id}>
+                                                                                {student.firstName} {student.lastName}
+                                                                           </option>
+                                                                      ))
+                                                                 }
                                                             </select>
+                                                            {formData.studentId && studentPrevSessions > 0 && (
+                                                                 <div className="mt-1.5 flex items-center gap-2">
+                                                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-700">
+                                                                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                                                                           {studentPrevSessions} sesión{studentPrevSessions !== 1 ? "es" : ""} previa{studentPrevSessions !== 1 ? "s" : ""}
+                                                                      </span>
+                                                                      <span className="text-xs text-gray-400">· Tipo sugerido automáticamente</span>
+                                                                 </div>
+                                                            )}
                                                        </div>
 
                                                        <div>
@@ -357,7 +553,7 @@ export default function NewEvaluationPage() {
                                                                  value={formData.classroomId}
                                                                  onChange={(e) => handleChange("classroomId", e.target.value)}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.classroomId ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                      formData.classroomId ? "border-blue-300 bg-white" : "border-gray-300"
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar aula</option>
@@ -373,25 +569,36 @@ export default function NewEvaluationPage() {
                                                   <div className="grid grid-cols-2 gap-4">
                                                        <div>
                                                             <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                                                                 Institución Educativa <span className="text-red-500">*</span>
+                                                                 Institución Educativa
                                                             </label>
                                                             <div className="relative">
                                                                  <Building2 className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                                                 <select
-                                                                      value={formData.institutionId}
-                                                                      onChange={(e) => handleChange("institutionId", e.target.value)}
-                                                                      className={`w-full pl-10 pr-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                           formData.institutionId ? "border-green-400 bg-green-50" : "border-gray-300"
-                                                                      }`}
-                                                                 >
-                                                                      <option value="">Seleccionar institución</option>
-                                                                      {institutions.map(institution => (
-                                                                           <option key={institution.id} value={institution.id}>
-                                                                                {institution.name}
-                                                                           </option>
-                                                                      ))}
-                                                                 </select>
+                                                                 {formData.institutionId ? (
+                                                                      <input
+                                                                           type="text"
+                                                                           readOnly
+                                                                           value={(() => {
+                                                                                const found = institutions.find(i => String(i.id) === String(formData.institutionId));
+                                                                                return found ? found.name : formData.institutionId;
+                                                                           })()}
+                                                                           className="w-full pl-10 pr-3 py-2.5 border-2 border-gray-200 bg-gray-50 rounded-lg text-gray-700 text-sm cursor-not-allowed"
+                                                                      />
+                                                                 ) : (
+                                                                      <select
+                                                                           value={formData.institutionId}
+                                                                           onChange={(e) => handleChange("institutionId", e.target.value)}
+                                                                           className="w-full pl-10 pr-3 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900 text-sm"
+                                                                      >
+                                                                           <option value="">Seleccionar institución</option>
+                                                                           {institutions.map(i => (
+                                                                                <option key={i.id} value={i.id}>{i.name}</option>
+                                                                           ))}
+                                                                      </select>
+                                                                 )}
                                                             </div>
+                                                            <p className="text-xs text-gray-500 mt-1 ml-1">
+                                                                 {formData.institutionId ? "Asignada según tu perfil" : "Selecciona tu institución"}
+                                                            </p>
                                                        </div>
 
                                                        <div>
@@ -407,12 +614,14 @@ export default function NewEvaluationPage() {
                                                                       min={getDateString(minDate)}
                                                                       max={getDateString(maxDate)}
                                                                       className={`w-full pl-10 pr-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                           formData.evaluationDate ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                           formData.evaluationDate ? "border-blue-300 bg-white" : "border-gray-300"
                                                                       }`}
                                                                  />
                                                             </div>
                                                             <p className="text-xs text-gray-500 mt-1 ml-1">
-                                                                 Rango: 3 días atrás hasta 7 días adelante
+                                                                 {isScheduled 
+                                                                      ? "Rango: Mañana hasta 3 meses adelante" 
+                                                                      : "Rango: 3 días atrás hasta 7 días adelante"}
                                                             </p>
                                                        </div>
                                                   </div>
@@ -432,23 +641,43 @@ export default function NewEvaluationPage() {
                                                        </div>
 
                                                        <div>
-                                                            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5">
                                                                  Tipo de Evaluación <span className="text-red-500">*</span>
+                                                                 <EvalTypeTooltip />
                                                             </label>
                                                             <select
                                                                  value={formData.evaluationType}
                                                                  onChange={(e) => handleChange("evaluationType", e.target.value)}
-                                                                 className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.evaluationType ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                 disabled={studentPrevSessions === 0}
+                                                                 className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 text-sm ${
+                                                                      studentPrevSessions === 0
+                                                                           ? "bg-gray-50 cursor-not-allowed border-gray-200"
+                                                                           : formData.evaluationType 
+                                                                           ? "border-blue-300 bg-white" 
+                                                                           : "border-gray-300 bg-white"
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar tipo</option>
                                                                  {EVALUATION_TYPES.map(type => (
-                                                                      <option key={type.value} value={type.value}>
-                                                                           {type.label}
+                                                                      <option
+                                                                           key={type.value}
+                                                                           value={type.value}
+                                                                           disabled={type.value === "INICIAL" && studentPrevSessions > 0}
+                                                                      >
+                                                                           {type.label}{type.value === "INICIAL" && studentPrevSessions > 0 ? " (no disponible)" : ""}
                                                                       </option>
                                                                  ))}
                                                             </select>
+                                                            {formData.evaluationType && (
+                                                                 <p className="mt-1.5 text-xs text-gray-500 leading-relaxed pl-1">
+                                                                      {EVAL_TYPE_DESCS[formData.evaluationType]}
+                                                                 </p>
+                                                            )}
+                                                            {studentPrevSessions === 0 && (
+                                                                 <p className="mt-1.5 text-xs text-blue-600 font-medium pl-1">
+                                                                      ℹ Primera evaluación - tipo INICIAL obligatorio
+                                                                 </p>
+                                                            )}
                                                        </div>
                                                   </div>
 
@@ -474,7 +703,7 @@ export default function NewEvaluationPage() {
                                                                            }
                                                                       }}
                                                                       className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                           selectedReasonType ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                           selectedReasonType ? "border-blue-300 bg-white" : "border-gray-300"
                                                                       }`}
                                                                  >
                                                                       <option value="">Seleccionar motivo</option>
@@ -500,7 +729,7 @@ export default function NewEvaluationPage() {
                                                                                 formData.evaluationReason.replace(/\s/g, '').length > 0 && formData.evaluationReason.replace(/\s/g, '').length < 10
                                                                                      ? "border-red-300 focus:ring-red-500 bg-red-50"
                                                                                      : formData.evaluationReason.replace(/\s/g, '').length >= 10
-                                                                                     ? "border-green-400 bg-green-50 focus:ring-blue-500"
+                                                                                     ? "border-blue-400 bg-white focus:ring-blue-500"
                                                                                      : "border-gray-300 focus:ring-blue-500 bg-white"
                                                                            }`}
                                                                       />
@@ -520,6 +749,40 @@ export default function NewEvaluationPage() {
                                                             )}
                                                        </div>
                                                   </div>
+
+                                                  {/* Checkbox para programar sesión */}
+                                                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200">
+                                                       <div className="flex items-start gap-3">
+                                                            <input
+                                                                 type="checkbox"
+                                                                 id="isScheduled"
+                                                                 checked={isScheduled}
+                                                                 onChange={(e) => {
+                                                                      const checked = e.target.checked;
+                                                                      setIsScheduled(checked);
+                                                                      // Actualizar fecha según el modo
+                                                                      if (checked) {
+                                                                           // Programada: establecer mañana
+                                                                           const tomorrow = new Date(today);
+                                                                           tomorrow.setDate(tomorrow.getDate() + 1);
+                                                                           handleChange("evaluationDate", getDateString(tomorrow));
+                                                                      } else {
+                                                                           // Normal: establecer hoy
+                                                                           handleChange("evaluationDate", getDateString(today));
+                                                                      }
+                                                                 }}
+                                                                 className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 mt-0.5"
+                                                            />
+                                                            <div className="flex-1">
+                                                                 <label htmlFor="isScheduled" className="text-sm font-bold text-gray-900 cursor-pointer">
+                                                                      📅 Programar sesión para fecha futura
+                                                                 </label>
+                                                                 <p className="text-xs text-gray-600 mt-0.5">
+                                                                      Marque si desea crear una sesión programada sin completar los campos clínicos ahora. Podrá iniciarla cuando llegue la fecha.
+                                                                 </p>
+                                                            </div>
+                                                       </div>
+                                                  </div>
                                              </div>
                                         )}
 
@@ -534,7 +797,7 @@ export default function NewEvaluationPage() {
                                                                  value={formData.emotionalDevelopment}
                                                                  onChange={(e) => handleChange("emotionalDevelopment", e.target.value)}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.emotionalDevelopment ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                      formData.emotionalDevelopment ? "border-blue-300 bg-white" : "border-gray-300"
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar nivel</option>
@@ -553,7 +816,7 @@ export default function NewEvaluationPage() {
                                                                  value={formData.socialDevelopment}
                                                                  onChange={(e) => handleChange("socialDevelopment", e.target.value)}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.socialDevelopment ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                      formData.socialDevelopment ? "border-blue-300 bg-white" : "border-gray-300"
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar nivel</option>
@@ -574,7 +837,7 @@ export default function NewEvaluationPage() {
                                                                  value={formData.cognitiveDevelopment}
                                                                  onChange={(e) => handleChange("cognitiveDevelopment", e.target.value)}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.cognitiveDevelopment ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                      formData.cognitiveDevelopment ? "border-blue-300 bg-white" : "border-gray-300"
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar nivel</option>
@@ -593,7 +856,7 @@ export default function NewEvaluationPage() {
                                                                  value={formData.motorDevelopment}
                                                                  onChange={(e) => handleChange("motorDevelopment", e.target.value)}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
-                                                                      formData.motorDevelopment ? "border-green-400 bg-green-50" : "border-gray-300"
+                                                                      formData.motorDevelopment ? "border-blue-300 bg-white" : "border-gray-300"
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar nivel</option>
@@ -667,7 +930,7 @@ export default function NewEvaluationPage() {
                                                                  formData.observations.replace(/\s/g, '').length > 0 && formData.observations.replace(/\s/g, '').length < 10
                                                                       ? "border-red-300 focus:ring-red-500 bg-red-50"
                                                                       : formData.observations.replace(/\s/g, '').length >= 10
-                                                                      ? "border-green-400 bg-green-50 focus:ring-blue-500"
+                                                                      ? "border-blue-400 bg-white focus:ring-blue-500"
                                                                       : "border-gray-300 bg-white focus:ring-blue-500"
                                                             }`}
                                                        />
@@ -698,7 +961,7 @@ export default function NewEvaluationPage() {
                                                                  formData.recommendations.replace(/\s/g, '').length > 0 && formData.recommendations.replace(/\s/g, '').length < 10
                                                                       ? "border-red-300 focus:ring-red-500 bg-red-50"
                                                                       : formData.recommendations.replace(/\s/g, '').length >= 10
-                                                                      ? "border-green-400 bg-green-50 focus:ring-blue-500"
+                                                                      ? "border-blue-400 bg-white focus:ring-blue-500"
                                                                       : "border-gray-300 bg-white focus:ring-blue-500"
                                                             }`}
                                                        />
@@ -744,7 +1007,7 @@ export default function NewEvaluationPage() {
                                                                       value={formData.followUpFrequency}
                                                                       onChange={(e) => handleChange("followUpFrequency", e.target.value)}
                                                                       className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all text-sm ${
-                                                                           formData.followUpFrequency ? "border-green-400 bg-green-50" : "border-gray-300 bg-white"
+                                                                           formData.followUpFrequency ? "border-blue-300 bg-white" : "border-gray-300 bg-white"
                                                                       }`}
                                                                  >
                                                                       <option value="">Seleccionar frecuencia</option>
@@ -767,7 +1030,7 @@ export default function NewEvaluationPage() {
                                                                  <User className="w-4 h-4 text-blue-600" />
                                                             </div>
                                                             <div>
-                                                                 <div className="font-bold text-gray-900 text-sm">{user?.firstName || user?.name || user?.email || "Usuario actual"}</div>
+                                                                 <div className="font-bold text-gray-900 text-sm">{formData.evaluatorName || user?.firstName || "Usuario actual"}</div>
                                                                  <div className="text-xs text-gray-500">Psicólogo(a) evaluador(a)</div>
                                                             </div>
                                                        </div>
@@ -797,7 +1060,7 @@ export default function NewEvaluationPage() {
                                                   onClick={handleNext}
                                                   disabled={loading}
                                                   className={`px-6 py-2.5 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 font-bold transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5 text-sm ${
-                                                       currentStep === steps.length 
+                                                       currentStep === steps.length || (currentStep === 1 && isScheduled)
                                                             ? "bg-gradient-to-r from-green-600 via-green-700 to-emerald-700 hover:from-green-700 hover:via-green-800 hover:to-emerald-800" 
                                                             : "bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700 hover:from-blue-700 hover:via-blue-800 hover:to-indigo-800"
                                                   }`}
@@ -816,6 +1079,11 @@ export default function NewEvaluationPage() {
                                                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                                                             </svg>
                                                             Guardar Evaluación
+                                                       </>
+                                                  ) : currentStep === 1 && isScheduled ? (
+                                                       <>
+                                                            <Calendar className="w-5 h-5" />
+                                                            Programar Sesión
                                                        </>
                                                   ) : (
                                                        <>

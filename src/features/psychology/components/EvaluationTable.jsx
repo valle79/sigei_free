@@ -1,6 +1,114 @@
-import React from "react";
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import React, { useState as useStateLocal, useRef, useEffect } from "react";
+import ReactDOM from "react-dom";
+import { Eye, Pencil, Trash2, RotateCcw, History, FileDown, MoreHorizontal, Play } from "lucide-react";
 import { formatDateToSpanish } from "../utils/dateFormatter";
+import RiskBadge, { calcRiskLevel } from "./RiskBadge";
+import StatusBadge from "./StatusBadge";
+import StudentTimelineModal from "./StudentTimelineModal";
+import { exportStudentPDF } from "../utils/studentPdfExport";
+import InfoTooltip from "./InfoTooltip";
+
+const EVAL_TYPE_INFO = {
+     INICIAL:     { label: "Inicial",     color: "bg-blue-100 text-blue-800",     desc: "Primera evaluación del estudiante. Establece una línea base de su estado psicológico." },
+     SEGUIMIENTO: { label: "Seguimiento", color: "bg-cyan-100 text-cyan-800",     desc: "Evaluación de continuidad para monitorear la evolución del estudiante tras una evaluación previa." },
+     ESPECIAL:    { label: "Especial",    color: "bg-purple-100 text-purple-800", desc: "Evaluación diferenciada para casos que requieren atención particular o protocolos específicos." },
+     DERIVACION:  { label: "Derivación",  color: "bg-orange-100 text-orange-800", desc: "El caso ha sido escalado a un especialista externo o a otra área de atención." },
+};
+
+// ── Actions dropdown ──────────────────────────────────────────────────────────
+function ActionsMenu({ evaluation, evaluations, onView, onEdit, onDelete, onRestore, onHardDelete, onStartScheduled, userRole, onTimeline }) {
+     const [open, setOpen] = useStateLocal(false);
+     const [menuPos, setMenuPos] = useStateLocal(null);
+     const btnRef = useRef(null);
+
+     useEffect(() => {
+          if (!open) return;
+          function handleClick(e) {
+               // Cerrar si el click no es en el botón ni en el portal
+               const portal = document.getElementById("__actions_portal__");
+               if (
+                    btnRef.current && !btnRef.current.contains(e.target) &&
+                    portal && !portal.contains(e.target)
+               ) {
+                    setOpen(false);
+                    setMenuPos(null);
+               }
+          }
+          document.addEventListener("mousedown", handleClick);
+          return () => document.removeEventListener("mousedown", handleClick);
+     }, [open]);
+
+     function handleToggle() {
+          if (open) { setOpen(false); setMenuPos(null); return; }
+          if (!btnRef.current) return;
+          const r = btnRef.current.getBoundingClientRect();
+          setMenuPos({ top: r.bottom + 4, right: window.innerWidth - r.right });
+          setOpen(true);
+     }
+
+     function close() { setOpen(false); setMenuPos(null); }
+
+     const isActive = evaluation.status === "ACTIVE";
+     const isScheduled = evaluation.status === "SCHEDULED";
+     const studentEvs = evaluations.filter(e => String(e.studentId) === String(evaluation.studentId));
+
+     const items = [
+          { icon: Eye,      label: "Ver detalles",  color: "text-blue-600",    onClick: () => { close(); onView(evaluation); } },
+          ...(isScheduled 
+               ? [{ icon: Play, label: "Iniciar sesión", color: "text-green-600", onClick: () => { close(); onStartScheduled && onStartScheduled(evaluation); }, divider: false }]
+               : [{ icon: Pencil,   label: "Editar",         color: "text-yellow-600",  onClick: () => { close(); onEdit(evaluation); } }]
+          ),
+          { icon: History,  label: "Ver historial",  color: "text-indigo-600",  onClick: () => { close(); onTimeline(studentEvs, evaluation.studentName); } },
+          { icon: FileDown, label: "Exportar PDF",   color: "text-teal-600",    onClick: () => { close(); exportStudentPDF(evaluation.studentName, studentEvs); } },
+          isActive
+               ? { icon: Trash2,    label: "Desactivar",  color: "text-red-500",     onClick: () => { close(); onDelete(evaluation.id); }, divider: true }
+               : isScheduled
+               ? { icon: Trash2,    label: "Cancelar sesión",  color: "text-red-500",     onClick: () => { close(); onDelete(evaluation.id); }, divider: true }
+               : { icon: RotateCcw, label: "Reactivar",   color: "text-emerald-600", onClick: () => { close(); onRestore && onRestore(evaluation.id); }, divider: true },
+          ...(userRole === "ADMINISTRADOR"
+               ? [{ icon: Trash2, label: "Eliminar permanente", color: "text-red-800", onClick: () => { close(); onHardDelete && onHardDelete(evaluation.id); } }]
+               : []),
+     ];
+
+     return (
+          <>
+               <button
+                    ref={btnRef}
+                    onClick={handleToggle}
+                    className={`p-1.5 rounded-lg transition-colors ${open ? "bg-gray-200 text-gray-800" : "hover:bg-gray-100 text-gray-500 hover:text-gray-800"}`}
+                    title="Acciones"
+               >
+                    <MoreHorizontal className="w-4 h-4" />
+               </button>
+
+               {open && menuPos && ReactDOM.createPortal(
+                    <div
+                         id="__actions_portal__"
+                         style={{ position: "fixed", top: menuPos.top, right: menuPos.right, zIndex: 9999 }}
+                         className="w-48 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden"
+                    >
+                         {items.map((item, i) => {
+                              const Icon = item.icon;
+                              return (
+                                   <React.Fragment key={i}>
+                                        {item.divider && <div className="border-t border-gray-100" />}
+                                        <button
+                                             onMouseDown={e => e.stopPropagation()}
+                                             onClick={item.onClick}
+                                             className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-gray-50 transition-colors ${item.color}`}
+                                        >
+                                             <Icon className="w-4 h-4 flex-shrink-0" />
+                                             {item.label}
+                                        </button>
+                                   </React.Fragment>
+                              );
+                         })}
+                    </div>,
+                    document.body
+               )}
+          </>
+     );
+}
 
 function Card({ children, padding = "p-6" }) {
      return (
@@ -54,10 +162,15 @@ function getSessionColor(sessionNumber) {
      return colors[index];
 }
 
-export default function EvaluationTable({ evaluations, onView, onEdit, onDelete }) {
+export default function EvaluationTable({ evaluations, onView, onEdit, onDelete, onRestore, onHardDelete, onStartScheduled, userRole }) {
      const [expandedStudents, setExpandedStudents] = React.useState({});
      const [currentPage, setCurrentPage] = React.useState(1);
+     const [timelineStudent, setTimelineStudent] = useStateLocal(null);
      const itemsPerPage = 7;
+
+     function handleTimeline(studentEvs, name) {
+          setTimelineStudent({ name, evaluations: studentEvs });
+     }
 
      if (!evaluations || evaluations.length === 0) {
           return (
@@ -216,6 +329,7 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
      };
 
      return (
+     <>
           <Card padding="p-0">
                <div className="overflow-x-auto">
                     <table className="w-full">
@@ -292,6 +406,7 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                                                       <span className="text-xs text-gray-600 font-medium">
                                                                            {sessionCount} {sessionCount === 1 ? 'sesión' : 'sesiones'}
                                                                       </span>
+                                                                      <RiskBadge level={calcRiskLevel(studentData.evaluations)} evaluations={studentData.evaluations} />
                                                                  </div>
                                                                  <div className="flex items-center gap-2">
                                                                       <span className="px-2.5 py-1 bg-blue-600 text-white rounded-md text-xs font-bold shadow-sm">
@@ -320,8 +435,11 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                                             <div className="text-sm font-medium text-gray-900">
                                                                  {evaluation.studentName}
                                                             </div>
-                                                            <div className="text-xs text-gray-500">
-                                                                 Año {evaluation.academicYear}
+                                                            <div className="flex items-center gap-2 mt-0.5">
+                                                                 <span className="text-xs text-gray-500">Año {evaluation.academicYear}</span>
+                                                                 {!showGroupHeader && (
+                                                                      <RiskBadge level={calcRiskLevel(studentData.evaluations)} evaluations={studentData.evaluations} />
+                                                                 )}
                                                             </div>
                                                        </td>
                                                        <td className="px-4 py-3 whitespace-nowrap">
@@ -334,11 +452,13 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                                        </td>
                                                        <td className="px-4 py-3 whitespace-nowrap">
                                                             {(() => {
-                                                                 const typeColor = getEvaluationTypeColor(evaluation.evaluationType);
+                                                                 const info = EVAL_TYPE_INFO[evaluation.evaluationType] || { label: evaluation.evaluationType, color: "bg-gray-100 text-gray-800", desc: "" };
                                                                  return (
-                                                                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${typeColor.bg} ${typeColor.text}`}>
-                                                                           {evaluation.evaluationType}
-                                                                      </span>
+                                                                      <InfoTooltip title={info.label} content={info.desc}>
+                                                                           <span className={`px-2 py-1 text-xs font-medium rounded-full cursor-help ${info.color}`}>
+                                                                                {info.label}
+                                                                           </span>
+                                                                      </InfoTooltip>
                                                                  );
                                                             })()}
                                                        </td>
@@ -356,36 +476,21 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                                                             )}
                                                        </td>
                                                        <td className="px-4 py-3 whitespace-nowrap">
-                                                            {evaluation.status === "INACTIVE" ? (
-                                                                 <Badge variant="info">Inactiva</Badge>
-                                                            ) : (
-                                                                 <Badge variant="success">Activa</Badge>
-                                                            )}
+                                                            <StatusBadge status={evaluation.status} />
                                                        </td>
                                                        <td className="px-4 py-3 whitespace-nowrap text-center">
-                                                            <div className="flex items-center justify-center gap-2">
-                                                                 <button
-                                                                      onClick={() => onView(evaluation)}
-                                                                      className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
-                                                                      title="Ver detalles"
-                                                                 >
-                                                                      <Eye className="w-4 h-4" />
-                                                                 </button>
-                                                                 <button
-                                                                      onClick={() => onEdit(evaluation)}
-                                                                      className="text-yellow-600 hover:text-yellow-900 p-1 rounded hover:bg-yellow-50"
-                                                                      title="Editar"
-                                                                 >
-                                                                      <Pencil className="w-4 h-4" />
-                                                                 </button>
-                                                                 <button
-                                                                      onClick={() => onDelete(evaluation.id)}
-                                                                      className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                                                                      title="Eliminar"
-                                                                 >
-                                                                      <Trash2 className="w-4 h-4" />
-                                                                 </button>
-                                                            </div>
+                                                            <ActionsMenu
+                                                                 evaluation={evaluation}
+                                                                 evaluations={evaluations}
+                                                                 onView={onView}
+                                                                 onEdit={onEdit}
+                                                                 onDelete={onDelete}
+                                                                 onRestore={onRestore}
+                                                                 onHardDelete={onHardDelete}
+                                                                 onStartScheduled={onStartScheduled}
+                                                                 userRole={userRole}
+                                                                 onTimeline={handleTimeline}
+                                                            />
                                                        </td>
                                                   </tr>
                                              ))}
@@ -397,5 +502,15 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete 
                </div>
                {renderPagination()}
           </Card>
+
+          {timelineStudent && (
+               <StudentTimelineModal
+                    isOpen={!!timelineStudent}
+                    onClose={() => setTimelineStudent(null)}
+                    studentName={timelineStudent.name}
+                    evaluations={timelineStudent.evaluations}
+               />
+          )}
+     </>
      );
 }

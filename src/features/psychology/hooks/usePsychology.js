@@ -33,6 +33,15 @@ const alertConfirm = (message, title = "¿Estás seguro?") => {
      });
 };
 
+const alertError = (message, title = "Error") => {
+     return Swal.fire({
+          icon: "error",
+          title,
+          text: message,
+          confirmButtonColor: "#3b82f6",
+     });
+};
+
 export function usePsychology(currentUser = null) {
      const [evaluations, setEvaluations] = useState([]);
      const [students, setStudents] = useState([]);
@@ -218,8 +227,15 @@ export function usePsychology(currentUser = null) {
      }, []);
 
      const restoreEvaluation = useCallback(async (id) => {
-          await psychologyService.restore(id);
-          alertSuccess("Evaluación psicológica restaurada exitosamente", "¡Restaurado!");
+          const confirm = await alertConfirm("La evaluación volverá a estado activo", "¿Reactivar evaluación psicológica?");
+          if (!confirm.isConfirmed) return null;
+          try {
+               await psychologyService.restore(id);
+               alertSuccess("Evaluación psicológica restaurada exitosamente", "¡Restaurado!");
+          } catch (error) {
+               console.error("Error al restaurar evaluación:", error);
+               alertError("No se pudo reactivar la evaluación. Intenta nuevamente.", "Error");
+          }
      }, []);
 
      return {

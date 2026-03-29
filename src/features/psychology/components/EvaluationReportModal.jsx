@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { FileText, X, Download, CheckCircle2, XCircle, LayoutList, Loader2 } from "lucide-react";
+import { FileText, X, Download, CheckCircle2, XCircle, LayoutList, Loader2, FileSpreadsheet } from "lucide-react";
 import jsPDF from "jspdf";
+import { exportEvaluationsCSV } from "../utils/csvExport";
 
 const REPORT_OPTIONS = [
      { key: "active",   label: "Solo Activas",   description: "Evaluaciones con estado ACTIVE",   icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-200", selected: "bg-emerald-600 text-white border-emerald-600" },
@@ -199,6 +200,67 @@ export default function EvaluationReportModal({ isOpen, onClose, evaluations }) 
                     y += 2; // gap between groups
                });
 
+               // ── Página de áreas de desarrollo ──────────────────────────────
+               const evWithDev = filtered.filter(ev =>
+                    ev.emotionalDevelopment || ev.socialDevelopment ||
+                    ev.cognitiveDevelopment || ev.motorDevelopment
+               );
+               if (evWithDev.length > 0) {
+                    pdf.addPage();
+                    pageHeader();
+                    y = 28;
+
+                    pdf.setFontSize(10); pdf.setFont("helvetica", "bold"); pdf.setTextColor(15, 23, 42);
+                    pdf.text("Áreas de Desarrollo Psicológico", M, y);
+                    y += 8;
+
+                    const devCols = [
+                         { h: "ESTUDIANTE",  w: 45 },
+                         { h: "SESIÓN",      w: 18 },
+                         { h: "EMOCIONAL",   w: 44 },
+                         { h: "SOCIAL",      w: 44 },
+                         { h: "COGNITIVO",   w: 44 },
+                         { h: "MOTOR",       w: 44 },
+                    ];
+                    const DTW = devCols.reduce((s, c) => s + c.w, 0);
+                    const DH = 7;
+
+                    // Dev table header
+                    pdf.setFillColor(15, 23, 42);
+                    pdf.rect(M, y, DTW, DH, "F");
+                    pdf.setTextColor(255, 255, 255); pdf.setFontSize(6.5); pdf.setFont("helvetica", "bold");
+                    let dx = M + 2;
+                    devCols.forEach(c => { pdf.text(c.h, dx, y + 5); dx += c.w; });
+                    y += DH;
+
+                    evWithDev.forEach((ev, idx) => {
+                         const rowH = 10;
+                         if (y + rowH > H - 12) { pdf.addPage(); pageHeader(); y = 28; }
+                         const even = idx % 2 === 0;
+                         pdf.setFillColor(...(even ? [248, 250, 252] : [255, 255, 255]));
+                         pdf.rect(M, y, DTW, rowH, "F");
+                         pdf.setDrawColor(226, 232, 240);
+                         pdf.line(M, y + rowH, M + DTW, y + rowH);
+
+                         pdf.setTextColor(15, 23, 42); pdf.setFontSize(6.5); pdf.setFont("helvetica", "normal");
+                         let cx = M + 2;
+                         const devVals = [
+                              ev.studentName,
+                              `#${ev.sessionNumber || 1}`,
+                              ev.emotionalDevelopment,
+                              ev.socialDevelopment,
+                              ev.cognitiveDevelopment,
+                              ev.motorDevelopment,
+                         ];
+                         devCols.forEach((col, i) => {
+                              const lines = pdf.splitTextToSize(String(devVals[i] || "—"), col.w - 3);
+                              pdf.text(lines[0] || "—", cx, y + 6.5);
+                              cx += col.w;
+                         });
+                         y += rowH;
+                    });
+               }
+
                // footer
                const tp = pdf.internal.getNumberOfPages();
                for (let i = 1; i <= tp; i++) {
@@ -265,16 +327,28 @@ export default function EvaluationReportModal({ isOpen, onClose, evaluations }) 
                                    );
                               })}
                          </div>
-                         <div className="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between">
-                              <p className="text-xs text-gray-400">
-                                   <span className="font-semibold text-gray-700">{filtered.length}</span> evaluaciones · <span className="font-semibold text-gray-700">{groups.length}</span> estudiantes
-                              </p>
-                              <div className="flex gap-2">
-                                   <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors font-medium">
+                         <div className="mt-5 pt-4 border-t border-gray-100">
+                              <div className="flex items-center justify-between mb-3">
+                                   <p className="text-xs text-gray-400">
+                                        <span className="font-semibold text-gray-700">{filtered.length}</span> evaluaciones · <span className="font-semibold text-gray-700">{groups.length}</span> estudiantes
+                                   </p>
+                                   <button onClick={onClose} className="text-xs text-gray-400 hover:text-gray-600 transition-colors">
                                         Cancelar
                                    </button>
-                                   <button onClick={handleGenerate} disabled={generating || filtered.length === 0}
-                                        className="flex items-center gap-2 px-4 py-2 text-sm bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm">
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                   <button
+                                        onClick={() => { exportEvaluationsCSV(filtered, `evaluaciones-${selected}`); onClose(); }}
+                                        disabled={filtered.length === 0}
+                                        className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                   >
+                                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Exportar CSV
+                                   </button>
+                                   <button
+                                        onClick={handleGenerate}
+                                        disabled={generating || filtered.length === 0}
+                                        className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                                   >
                                         {generating
                                              ? <><Loader2 className="w-4 h-4 animate-spin" /> Generando...</>
                                              : <><Download className="w-4 h-4" /> Descargar PDF</>}

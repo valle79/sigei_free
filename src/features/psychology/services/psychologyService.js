@@ -53,6 +53,11 @@ export const psychologyService = {
           return data;
      },
 
+     startScheduledSession: async (id, payload) => {
+          const { data } = await apiClient.patch(ENDPOINTS.PSYCHOLOGY.EVALUATIONS.START_SCHEDULED(id), payload);
+          return data;
+     },
+
      // Referencias - Estudiantes
      getAllStudents: async () => {
           const { data } = await apiClient.get(ENDPOINTS.STUDENTS.BASE);

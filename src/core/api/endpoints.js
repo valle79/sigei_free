@@ -162,6 +162,7 @@ export const ENDPOINTS = {
                BY_CLASSROOM: (classroomId) => `/api/psychological-evaluations/classroom/${classroomId}`,
                RESTORE: (id) => `/api/psychological-evaluations/${id}/restore`,
                HARD_DELETE: (id) => `/api/psychological-evaluations/${id}/hard`,
+               START_SCHEDULED: (id) => `/api/psychological-evaluations/${id}/start`,
           },
      },
      EVENTS: {

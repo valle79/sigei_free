@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Brain, RefreshCw, SlidersHorizontal, FileText, ChevronDown, ChevronUp, X, Search, CheckCircle2, XCircle, LayoutList, Calendar, Building2, School, Tag, Clock, FileDown } from "lucide-react";
 import EvaluationReportModal from "../components/EvaluationReportModal";
@@ -269,7 +270,7 @@ const EMPTY_FILTERS = {
 
 // statusMode: "active" | "inactive" | "all"
 export default function PsychologyPage() {
-     const { user } = useAuth();
+     const { user, role } = useAuth();
      const navigate = useNavigate();
      const {
           evaluations,
@@ -279,10 +280,12 @@ export default function PsychologyPage() {
           loading,
           fetchAll,
           deleteEvaluation,
+          restoreEvaluation,
+          hardDeleteEvaluation,
      } = usePsychology(user);
 
      const [search, setSearch] = useState("");
-     const [statusMode, setStatusMode] = useState("active"); // "active" | "inactive" | "all"
+     const [statusMode, setStatusMode] = useState("active");
      const [showAdvanced, setShowAdvanced] = useState(false);
      const [advancedFilters, setAdvancedFilters] = useState(EMPTY_FILTERS);
      const [modalOpen, setModalOpen] = useState(false);
@@ -300,6 +303,7 @@ export default function PsychologyPage() {
           // Status filter
           if (statusMode === "active" && ev.status !== "ACTIVE") return false;
           if (statusMode === "inactive" && ev.status !== "INACTIVE") return false;
+          if (statusMode === "scheduled" && ev.status !== "SCHEDULED") return false;
 
           // Search by student name
           if (search) {
@@ -337,6 +341,21 @@ export default function PsychologyPage() {
 
      async function handleDelete(id) {
           await deleteEvaluation(id);
+          fetchAll();
+     }
+
+     async function handleRestore(id) {
+          await restoreEvaluation(id);
+          fetchAll();
+     }
+
+     function handleStartScheduled(evaluation) {
+          // Navegar a la página de edición con un flag especial para iniciar sesión
+          navigate(`/psicologo/evaluaciones/edit/${evaluation.id}?startSession=true`);
+     }
+
+     async function handleHardDelete(id) {
+          await hardDeleteEvaluation(id);
           fetchAll();
      }
 
@@ -406,6 +425,17 @@ export default function PsychologyPage() {
                               >
                                    <XCircle className={`w-3.5 h-3.5 ${statusMode === "inactive" ? "text-red-400" : "text-gray-400"}`} />
                                    Inactivas
+                              </button>
+                              <button
+                                   onClick={() => setStatusMode("scheduled")}
+                                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                                        statusMode === "scheduled"
+                                             ? "bg-white text-blue-700 shadow-sm border border-blue-100"
+                                             : "text-gray-500 hover:text-gray-700"
+                                   }`}
+                              >
+                                   <Calendar className={`w-3.5 h-3.5 ${statusMode === "scheduled" ? "text-blue-500" : "text-gray-400"}`} />
+                                   Programadas
                               </button>
                               <button
                                    onClick={() => setStatusMode("all")}
@@ -508,6 +538,10 @@ export default function PsychologyPage() {
                               onView={handleView}
                               onEdit={handleEdit}
                               onDelete={handleDelete}
+                              onRestore={handleRestore}
+                              onHardDelete={handleHardDelete}
+                              onStartScheduled={handleStartScheduled}
+                              userRole={role}
                          />
                     )}
                </div>

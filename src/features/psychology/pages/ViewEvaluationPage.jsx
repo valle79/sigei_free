@@ -1,14 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
      ArrowLeft, Brain, Heart, Users, Lightbulb, Zap,
      Calendar, User, Building2, School, BookOpen, Clock,
      AlertTriangle, CheckCircle2, Edit3, Activity,
-     MessageSquare, TrendingUp, ChevronRight, Repeat2
+     MessageSquare, TrendingUp, ChevronRight, Repeat2, Trash2, RotateCcw,
+     FileDown, Eye
 } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { formatDateToSpanish } from "../utils/dateFormatter";
+import { exportStudentPDF } from "../utils/studentPdfExport";
+import { logView } from "../utils/auditLog";
+import AuditLogModal from "../components/AuditLogModal";
+import { getEvaluatorName } from "../utils/evaluatorHelper";
 
 /* ── constants ─────────────────────────────────────────────────────────────── */
 
@@ -117,26 +122,39 @@ const DEV_AREAS = [
 export default function ViewEvaluationPage() {
      const { id } = useParams();
      const navigate = useNavigate();
-     const { user } = useAuth();
-     const { fetchById, deleteEvaluation } = usePsychology(user);
+     const { user, role } = useAuth();
+     const { fetchById, deleteEvaluation, restoreEvaluation, hardDeleteEvaluation } = usePsychology(user);
      const [ev, setEv] = useState(null);
      const [loading, setLoading] = useState(true);
+     const [auditOpen, setAuditOpen] = useState(false);
+     const auditLogged = useRef(false);
 
-     useEffect(() => { load(); }, [id]);
+     useEffect(() => { auditLogged.current = false; load(); }, [id]);
 
      async function load() {
           setLoading(true);
           try {
                const data = await fetchById(id);
-               if (data) setEv(data);
-               else navigate("/psicologo/evaluaciones");
+               if (data) {
+                    setEv(data);
+                    // Registrar acceso solo una vez por montaje
+                    if (!auditLogged.current) {
+                         auditLogged.current = true;
+                         logView(id, data.studentName, getEvaluatorName(user));
+                    }
+               } else navigate("/psicologo/evaluaciones");
           } catch { navigate("/psicologo/evaluaciones"); }
           finally { setLoading(false); }
      }
 
      async function handleDelete() {
-          await deleteEvaluation(id);
-          navigate("/psicologo/evaluaciones");
+          const active = ev?.status !== "INACTIVE";
+          if (active) {
+               await deleteEvaluation(id);
+          } else {
+               await restoreEvaluation(id);
+          }
+          await load();
      }
 
      if (loading) {
@@ -158,6 +176,7 @@ export default function ViewEvaluationPage() {
      const isActive = ev.status !== "INACTIVE";
 
      return (
+          <>
           <div className="min-h-screen bg-gray-50/80">
 
                {/* ── TOP NAV ──────────────────────────────────────────────── */}
@@ -214,6 +233,25 @@ export default function ViewEvaluationPage() {
                               {/* actions */}
                               <div className="flex items-center gap-2 flex-shrink-0">
                                    <button
+                                        onClick={() => {
+                                             const allEvs = [ev]; // solo esta evaluación para PDF individual
+                                             exportStudentPDF(ev.studentName, allEvs);
+                                        }}
+                                        className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 text-sm font-medium rounded-lg transition-colors"
+                                        title="Exportar PDF de esta evaluación"
+                                   >
+                                        <FileDown className="w-3.5 h-3.5" />
+                                        PDF
+                                   </button>
+                                   <button
+                                        onClick={() => setAuditOpen(true)}
+                                        className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 text-sm font-medium rounded-lg transition-colors"
+                                        title="Ver auditoría de accesos"
+                                   >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        Auditoría
+                                   </button>
+                                   <button
                                         onClick={() => navigate(`/psicologo/evaluaciones/edit/${id}`)}
                                         className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm"
                                    >
@@ -222,11 +260,25 @@ export default function ViewEvaluationPage() {
                                    </button>
                                    <button
                                         onClick={handleDelete}
-                                        className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-red-600 border border-gray-200 hover:border-red-200 text-sm font-semibold rounded-lg transition-colors"
+                                        className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors border ${
+                                             isActive
+                                                  ? "bg-white hover:bg-red-50 text-red-600 border-gray-200 hover:border-red-200"
+                                                  : "bg-white hover:bg-emerald-50 text-emerald-600 border-gray-200 hover:border-emerald-200"
+                                        }`}
                                    >
-                                        <AlertTriangle className="w-3.5 h-3.5" />
+                                        {isActive ? <AlertTriangle className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
                                         {isActive ? "Desactivar" : "Reactivar"}
                                    </button>
+                                   {role === "ADMINISTRADOR" && (
+                                        <button
+                                             onClick={async () => { await hardDeleteEvaluation(id); navigate("/psicologo/evaluaciones"); }}
+                                             className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-red-700 border border-red-200 hover:border-red-400 text-sm font-semibold rounded-lg transition-colors"
+                                             title="Eliminar permanentemente (solo Admin)"
+                                        >
+                                             <Trash2 className="w-3.5 h-3.5" />
+                                             Eliminar
+                                        </button>
+                                   )}
                               </div>
                          </div>
 
@@ -361,12 +413,44 @@ export default function ViewEvaluationPage() {
                                              value={ev.createdAt ? formatDateToSpanish(ev.createdAt) : null}
                                              placeholder="Sin fecha de creación"
                                         />
+                                        {ev.evaluatorName && (
+                                             <>
+                                                  <Divider />
+                                                  <div>
+                                                       <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-1">Registrado por</p>
+                                                       <div className="flex items-center gap-2">
+                                                            <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                                                                 <span className="text-xs font-bold text-blue-600">
+                                                                      {ev.evaluatorName.charAt(0).toUpperCase()}
+                                                                 </span>
+                                                            </div>
+                                                            <p className="text-sm text-gray-800 font-semibold">{ev.evaluatorName}</p>
+                                                       </div>
+                                                  </div>
+                                             </>
+                                        )}
                                         <Divider />
                                         <Field
                                              label="Última actualización"
                                              value={ev.updatedAt ? formatDateToSpanish(ev.updatedAt) : null}
                                              placeholder="Sin actualizaciones"
                                         />
+                                        {ev.updatedAt && ev.updatedBy && (
+                                             <>
+                                                  <Divider />
+                                                  <div>
+                                                       <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-1">Actualizado por</p>
+                                                       <div className="flex items-center gap-2">
+                                                            <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+                                                                 <span className="text-xs font-bold text-indigo-600">
+                                                                      {ev.updatedBy.charAt(0).toUpperCase()}
+                                                                 </span>
+                                                            </div>
+                                                            <p className="text-sm text-gray-800 font-semibold">{ev.updatedBy}</p>
+                                                       </div>
+                                                  </div>
+                                             </>
+                                        )}
                                    </div>
                               </Section>
 
@@ -374,5 +458,13 @@ export default function ViewEvaluationPage() {
                     </div>
                </div>
           </div>
+
+          <AuditLogModal
+               isOpen={auditOpen}
+               onClose={() => setAuditOpen(false)}
+               evaluationId={id}
+               studentName={ev?.studentName}
+          />
+          </>
      );
 }
