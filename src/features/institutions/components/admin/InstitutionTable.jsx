@@ -1,6 +1,7 @@
 import { Badge } from "@/shared/components/ui";
 import { PaginatedTable } from "@/shared/components/ui";
 import StatusSwitch from "../shared/StatusSwitch";
+import InstitutionAvatar from "../shared/InstitutionAvatar";
 import { INSTITUTION_STATUS } from "../../models/institutionModel";
 import { Eye, Pencil } from "lucide-react";
 
@@ -31,17 +32,19 @@ export default function InstitutionTable({
                key: "name",
                label: "Institución",
                render: (row) => (
-                    <div>
-                         <div className="flex items-center gap-2">
-                              <span
-                                   className="h-3 w-3 rounded-full border border-gray-200"
-                                   style={{ backgroundColor: row.colorInstitution || "#e5e7eb" }}
-                              />
+                    <div className="flex items-center gap-3">
+                         <InstitutionAvatar
+                              logoUrl={row.logoUrl}
+                              name={row.name}
+                              colorInstitution={row.colorInstitution}
+                              size="sm"
+                         />
+                         <div>
                               <p className="font-medium text-gray-800">{row.name}</p>
+                              <p className="text-xs text-gray-400">
+                                   {[row.institutionType, row.level].filter(Boolean).join(" · ")}
+                              </p>
                          </div>
-                         <p className="text-xs text-gray-400">
-                              {[row.institutionType, row.level].filter(Boolean).join(" · ")}
-                         </p>
                     </div>
                ),
           },

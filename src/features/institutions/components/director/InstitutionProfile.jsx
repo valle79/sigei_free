@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
-import { Building2, Pencil, Save, X } from "lucide-react";
+import { Pencil, Save, X } from "lucide-react";
 import { Button, Card, Badge } from "@/shared/components/ui";
 import InstitutionForm from "../shared/InstitutionForm";
+import InstitutionAvatar from "../shared/InstitutionAvatar";
 import { ROLES } from "@/core/utils/constants";
 import { INSTITUTION_STATUS } from "../../models/institutionModel";
 import { formatInstitutionForApi } from "../../models/institutionModel";
@@ -67,12 +68,12 @@ export default function InstitutionProfile({
                <Card>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                          <div className="flex items-center gap-4">
-                              <div
-                                   className="p-3 rounded-xl"
-                                   style={{ backgroundColor: institution.colorInstitution || "#dbeafe" }}
-                              >
-                                   <Building2 className="w-8 h-8 text-primary-600" />
-                              </div>
+                              <InstitutionAvatar
+                                   logoUrl={institution.logoUrl}
+                                   name={institution.name}
+                                   colorInstitution={institution.colorInstitution}
+                                   size="lg"
+                              />
                               <div>
                                    <div className="flex items-center gap-2">
                                         <h2 className="text-lg font-bold text-gray-900">

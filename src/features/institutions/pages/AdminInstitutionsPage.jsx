@@ -7,6 +7,7 @@ import { useInstitutions } from "../hooks/useInstitutions";
 import InstitutionTable from "../components/admin/InstitutionTable";
 import AdminInstitutionModal from "../components/admin/AdminInstitutionModal";
 import InstitutionForm from "../components/shared/InstitutionForm";
+import InstitutionAvatar from "../components/shared/InstitutionAvatar";
 import { ROLES } from "@/core/utils/constants";
 import { alertConfirmUpdate } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
@@ -199,6 +200,24 @@ export default function AdminInstitutionsPage() {
                     title="Detalles de la Institución"
                     size="xl"
                >
+                    {selectedInstitution && (
+                         <Card padding="p-4" className="mb-4">
+                              <div className="flex items-center gap-4">
+                                   <InstitutionAvatar
+                                        logoUrl={selectedInstitution.logoUrl}
+                                        name={selectedInstitution.name}
+                                        colorInstitution={selectedInstitution.colorInstitution}
+                                        size="md"
+                                   />
+                                   <div>
+                                        <h3 className="text-base font-bold text-gray-900">{selectedInstitution.name}</h3>
+                                        <p className="text-xs text-gray-500">
+                                             Código: {selectedInstitution.modularCode || "-"}
+                                        </p>
+                                   </div>
+                              </div>
+                         </Card>
+                    )}
                     <InstitutionForm
                          institution={selectedInstitution}
                          role={ROLES.ADMINISTRADOR}
