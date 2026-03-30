@@ -88,6 +88,7 @@ export function createEmptyAssignment(teacherUserId = "", institutionId = "", ac
           startDate: "",
           endDate: "",
           academicYear,
+          classroomId: "",
           notes: "",
      };
 }
@@ -102,17 +103,8 @@ export function parseAssignmentFromApi(apiData = {}) {
           startDate: apiData.startDate || "",
           endDate: apiData.endDate || "",
           academicYear: apiData.academicYear || "",
-          notes: apiData.notes || "",
-          createdAt: apiData.createdAt || null,
-     };
-}
-
-export function parseClassroomAssignmentFromApi(apiData = {}) {
-     return {
-          id: apiData.id || "",
-          assignmentId: apiData.assignmentId || "",
           classroomId: apiData.classroomId || "",
-          isPrimary: Boolean(apiData.isPrimary ?? apiData.primary),
+          notes: apiData.notes || "",
           createdAt: apiData.createdAt || null,
      };
 }
@@ -121,7 +113,6 @@ export function parseScheduleFromApi(apiData = {}) {
      return {
           id: apiData.id || "",
           assignmentId: apiData.assignmentId || "",
-          classroomId: apiData.classroomId || "",
           dayOfWeek: apiData.dayOfWeek || "",
           startTime: apiData.startTime || "",
           endTime: apiData.endTime || "",

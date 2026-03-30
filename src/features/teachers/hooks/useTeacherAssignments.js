@@ -3,7 +3,6 @@ import { teacherAssignmentService } from "../services/teacherAssignmentService";
 import {
      parseTeacherUserFromApi,
      parseAssignmentFromApi,
-     parseClassroomAssignmentFromApi,
      parseScheduleFromApi,
      TEACHER_USER_ROLE,
 } from "../models/teacherModel";
@@ -29,7 +28,6 @@ export function useTeacherAssignments(institutionId) {
      const [teachers, setTeachers] = useState([]);
      const [assignments, setAssignments] = useState([]);
      const [institutionClassrooms, setInstitutionClassrooms] = useState([]);
-     const [assignmentClassrooms, setAssignmentClassrooms] = useState([]);
      const [assignmentSchedules, setAssignmentSchedules] = useState([]);
      const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
      const [loading, setLoading] = useState(false);
@@ -79,7 +77,6 @@ export function useTeacherAssignments(institutionId) {
      const fetchAssignmentDetails = useCallback(async (assignmentId) => {
           if (!assignmentId) {
                setSelectedAssignmentId("");
-               setAssignmentClassrooms([]);
                setAssignmentSchedules([]);
                return;
           }
@@ -87,12 +84,7 @@ export function useTeacherAssignments(institutionId) {
           setSelectedAssignmentId(assignmentId);
           setLoading(true);
           try {
-               const [classroomsRes, schedulesRes] = await Promise.all([
-                    teacherAssignmentService.getAssignmentClassrooms(assignmentId),
-                    teacherAssignmentService.getAssignmentSchedules(assignmentId),
-               ]);
-
-               setAssignmentClassrooms(toArray(classroomsRes).map(parseClassroomAssignmentFromApi));
+               const schedulesRes = await teacherAssignmentService.getAssignmentSchedules(assignmentId);
                setAssignmentSchedules(toArray(schedulesRes).map(parseScheduleFromApi));
           } catch (error) {
                alertApiError(error);
@@ -161,27 +153,6 @@ export function useTeacherAssignments(institutionId) {
           }
      }, [fetchAssignments]);
 
-     const assignClassroom = useCallback(async (assignmentId, payload) => {
-          try {
-               await teacherAssignmentService.assignClassroom(assignmentId, payload);
-               alertCreated("Aula asignada");
-               await fetchAssignmentDetails(assignmentId);
-          } catch (error) {
-               alertApiError(error);
-               throw error;
-          }
-     }, [fetchAssignmentDetails]);
-
-     const removeClassroom = useCallback(async (assignmentId, classroomId) => {
-          try {
-               await teacherAssignmentService.removeClassroom(assignmentId, classroomId);
-               alertSuccess("Aula removida");
-               await fetchAssignmentDetails(assignmentId);
-          } catch (error) {
-               alertApiError(error);
-          }
-     }, [fetchAssignmentDetails]);
-
      const addSchedule = useCallback(async (assignmentId, payload) => {
           try {
                await teacherAssignmentService.addSchedule(assignmentId, payload);
@@ -218,7 +189,6 @@ export function useTeacherAssignments(institutionId) {
           teachers,
           assignments,
           institutionClassrooms,
-          assignmentClassrooms,
           assignmentSchedules,
           selectedAssignmentId,
           loading,
@@ -230,8 +200,6 @@ export function useTeacherAssignments(institutionId) {
           createAssignment,
           deleteAssignment,
           restoreAssignment,
-          assignClassroom,
-          removeClassroom,
           addSchedule,
           updateSchedule,
           removeSchedule,

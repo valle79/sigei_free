@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { GraduationCap, RefreshCw, ArrowLeft } from "lucide-react";
+import { GraduationCap, RefreshCw, ArrowLeft, FileDown } from "lucide-react";
 import { Button, Card } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
 import { LoadingScreen } from "@/shared/components/feedback";
@@ -10,6 +10,11 @@ import StudentTable from "../shared/StudentTable";
 import StudentForm from "../shared/StudentForm";
 import GuardianTable from "../shared/GuardianTable";
 import { parseStudentFromApi } from "../../models/studentModel";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
+import { classroomService } from "../../services/classroomService";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
+import { generateStudentsListReport, generateStudentDetailReport } from "../../services/studentReportService";
 
 export default function AuxiliarStudentsPage() {
      const { user } = useAuth();
@@ -20,6 +25,8 @@ export default function AuxiliarStudentsPage() {
 
      const [search, setSearch] = useState("");
      const [detailStudent, setDetailStudent] = useState(null);
+     const [institution, setInstitution] = useState({});
+     const [classroomMap, setClassroomMap] = useState({});
 
      useEffect(() => {
           if (institutionId) {
@@ -28,6 +35,29 @@ export default function AuxiliarStudentsPage() {
                fetchAll();
           }
      }, [institutionId, fetchByInstitution, fetchAll]);
+
+     useEffect(() => {
+          if (!institutionId) return;
+          institutionService.getById(institutionId).then((response) => {
+               const raw = isSuccessResponse(response) ? extractData(response) : response;
+               setInstitution(parseInstitutionFromApi(raw || {}));
+          }).catch(() => { });
+     }, [institutionId]);
+
+     useEffect(() => {
+          if (!institutionId) return;
+          classroomService.getByInstitution(institutionId).then((response) => {
+               const payload = isSuccessResponse(response) ? extractData(response) : response;
+               const list = Array.isArray(payload) ? payload : [];
+               const map = {};
+               list.forEach((c) => {
+                    const name = c.classroomName || c.name || "Aula";
+                    const age = c.classroomAge || c.age || "";
+                    map[c.id] = age ? `${name} (${age})` : name;
+               });
+               setClassroomMap(map);
+          }).catch(() => { });
+     }, [institutionId]);
 
      useEffect(() => {
           if (detailStudent?.id) {
@@ -78,6 +108,14 @@ export default function AuxiliarStudentsPage() {
                               </h1>
                               <p className="text-sm text-gray-500">Detalle del estudiante</p>
                          </div>
+                         <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={FileDown}
+                              onClick={() => generateStudentDetailReport({ ...detailStudent, guardians, classroomName: classroomMap[detailStudent.classroomId] || "" }, institution)}
+                         >
+                              Exportar Ficha
+                         </Button>
                     </div>
 
                     <Card padding="p-6">
@@ -122,6 +160,14 @@ export default function AuxiliarStudentsPage() {
                          loading={loading}
                     >
                          Actualizar
+                    </Button>
+                    <Button
+                         variant="ghost"
+                         size="sm"
+                         icon={FileDown}
+                         onClick={() => generateStudentsListReport(filteredStudents.map((s) => ({ ...s, classroomName: classroomMap[s.classroomId] || "" })), institution)}
+                    >
+                         Exportar
                     </Button>
                </div>
 

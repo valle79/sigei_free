@@ -42,26 +42,6 @@ export const teacherAssignmentService = {
           return data;
      },
 
-     getAssignmentClassrooms: async (assignmentId) => {
-          const { data } = await apiClient.get(ENDPOINTS.ASSIGNMENTS_MANAGEMENT.CLASSROOMS(assignmentId));
-          return data;
-     },
-
-     assignClassroom: async (assignmentId, payload) => {
-          const { data } = await apiClient.post(
-               ENDPOINTS.ASSIGNMENTS_MANAGEMENT.CLASSROOMS(assignmentId),
-               payload
-          );
-          return data;
-     },
-
-     removeClassroom: async (assignmentId, classroomId) => {
-          const { data } = await apiClient.delete(
-               ENDPOINTS.ASSIGNMENTS_MANAGEMENT.CLASSROOM_BY_ID(assignmentId, classroomId)
-          );
-          return data;
-     },
-
      getAssignmentSchedules: async (assignmentId) => {
           const { data } = await apiClient.get(ENDPOINTS.ASSIGNMENTS_MANAGEMENT.SCHEDULES(assignmentId));
           return data;

@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+     BookOpen,
      CalendarDays,
+     ChevronRight,
+     Clock,
      ClipboardList,
+     FileDown,
+     GraduationCap,
      Pencil,
      Plus,
      RefreshCw,
      RotateCcw,
+     School,
      Trash2,
      UserPlus,
      Users,
@@ -55,6 +61,8 @@ import {
      formatSessionType,
      parseTeacherUserFromApi,
 } from "../models/teacherModel";
+import { generateTeachersListReport, generateTeacherScheduleReport } from "../services/teacherReportService";
+import { generateUsersListReport } from "@/features/users/services/userReportService";
 
 const PERSONAL_ROLE_TABS = [
      {
@@ -379,7 +387,6 @@ export default function DirectorTeachersAssignmentsPage() {
           teachers,
           assignments,
           institutionClassrooms,
-          assignmentClassrooms,
           assignmentSchedules,
           selectedAssignmentId,
           loading,
@@ -391,8 +398,6 @@ export default function DirectorTeachersAssignmentsPage() {
           createAssignment,
           deleteAssignment,
           restoreAssignment,
-          assignClassroom,
-          removeClassroom,
           addSchedule,
           updateSchedule,
           removeSchedule,
@@ -412,17 +417,14 @@ export default function DirectorTeachersAssignmentsPage() {
           createEmptyAssignment("", institutionId, defaultAcademicYear)
      );
 
-     const [selectedClassroomId, setSelectedClassroomId] = useState("");
-     const [isPrimaryClassroom, setIsPrimaryClassroom] = useState(false);
-
      const [scheduleForm, setScheduleForm] = useState({
-          classroomId: "",
           dayOfWeek: "MONDAY",
           startTime: "08:00",
           endTime: "09:00",
           sessionType: "REGULAR",
      });
      const [institutionSchedules, setInstitutionSchedules] = useState([]);
+     const [institutionData, setInstitutionData] = useState({});
      const [editingScheduleId, setEditingScheduleId] = useState("");
 
      const [activePersonalRole, setActivePersonalRole] = useState(TEACHER_USER_ROLE);
@@ -469,13 +471,7 @@ export default function DirectorTeachersAssignmentsPage() {
                fetchInstitutionClassrooms(),
                fetchAllStaffRoles(),
           ]);
-     }, [
-          institutionId,
-          fetchTeachers,
-          fetchAssignments,
-          fetchInstitutionClassrooms,
-          fetchAllStaffRoles,
-     ]);
+     }, [institutionId]);
 
      useEffect(() => {
           if (!institutionId) return;
@@ -490,6 +486,7 @@ export default function DirectorTeachersAssignmentsPage() {
 
                     if (isMounted) {
                          setInstitutionSchedules(Array.isArray(institution.schedules) ? institution.schedules : []);
+                         setInstitutionData(institution);
                     }
                } catch {
                     if (isMounted) {
@@ -583,10 +580,6 @@ export default function DirectorTeachersAssignmentsPage() {
      );
 
      const scheduleValidationError = useMemo(() => {
-          if (!scheduleForm.classroomId) {
-               return "";
-          }
-
           const start = toMinutes(scheduleForm.startTime);
           const end = toMinutes(scheduleForm.endTime);
 
@@ -617,22 +610,25 @@ export default function DirectorTeachersAssignmentsPage() {
           return "";
      }, [scheduleForm, institutionSchedules, assignmentSchedules, editingScheduleId]);
 
-     const canSubmitSchedule = Boolean(scheduleForm.classroomId) && !scheduleValidationError;
+     const canSubmitSchedule = !scheduleValidationError;
 
-     const assignedClassroomOptions = assignmentClassrooms.map((item) => {
-          const classroom = institutionClassrooms.find((entry) => entry.id === item.classroomId);
-          return {
-               value: item.classroomId,
-               label: formatClassroomLabel(classroom),
-          };
-     });
+     const takenClassroomIds = useMemo(() => {
+          return new Set(
+               assignments
+                    .filter((a) => a.status === ASSIGNMENT_STATUS.ACTIVE && a.academicYear === assignmentForm.academicYear)
+                    .map((a) => a.classroomId)
+                    .filter(Boolean)
+          );
+     }, [assignments, assignmentForm.academicYear]);
 
-     const availableClassroomOptions = institutionClassrooms
-          .filter((classroom) => classroom.status === "ACTIVE" || classroom.status === "A")
-          .map((classroom) => ({
-               value: classroom.id,
-               label: formatClassroomLabel(classroom),
-          }));
+     const availableClassroomOptionsForAssignment = useMemo(() => {
+          return institutionClassrooms
+               .filter((classroom) => (classroom.status === "ACTIVE" || classroom.status === "A") && !takenClassroomIds.has(classroom.id))
+               .map((classroom) => ({
+                    value: classroom.id,
+                    label: formatClassroomLabel(classroom),
+               }));
+     }, [institutionClassrooms, takenClassroomIds]);
 
      const teacherColumns = [
           {
@@ -765,51 +761,78 @@ export default function DirectorTeachersAssignmentsPage() {
           {
                key: "teacherUserId",
                label: "Docente",
-               render: (row) => (
-                    <span className="font-medium text-gray-900">
-                         {teachersById.get(row.teacherUserId)?.fullName || "Docente desconocido"}
-                    </span>
-               ),
+               render: (row) => {
+                    const teacher = teachersById.get(row.teacherUserId);
+                    return (
+                         <div>
+                              <p className="font-medium text-gray-900">{teacher?.fullName || "Docente desconocido"}</p>
+                              <p className="text-xs text-gray-500">{teacher?.documentNumber || ""}</p>
+                         </div>
+                    );
+               },
+          },
+          {
+               key: "classroomId",
+               label: "Aula",
+               render: (row) => {
+                    const classroom = institutionClassrooms.find((c) => c.id === row.classroomId);
+                    if (!classroom) return <span className="text-gray-400">Sin aula</span>;
+                    return (
+                         <div>
+                              <p className="font-medium text-gray-800">{getClassroomName(classroom)}</p>
+                              <p className="text-xs text-gray-500">{getClassroomAge(classroom)}</p>
+                         </div>
+                    );
+               },
           },
           {
                key: "assignmentType",
                label: "Tipo",
-               render: (row) => formatAssignmentType(row.assignmentType),
+               render: (row) => (
+                    <Badge variant="purple" size="sm">{formatAssignmentType(row.assignmentType)}</Badge>
+               ),
           },
           {
                key: "academicYear",
                label: "Año",
-               render: (row) => row.academicYear || "-",
+               render: (row) => (
+                    <span className="font-semibold text-gray-700">{row.academicYear || "-"}</span>
+               ),
           },
           {
                key: "period",
                label: "Periodo",
-               render: (row) => `${formatDate(row.startDate) || "-"} - ${formatDate(row.endDate) || "-"}`,
+               render: (row) => (
+                    <span className="text-xs text-gray-600">
+                         {formatDate(row.startDate) || "-"} — {formatDate(row.endDate) || "-"}
+                    </span>
+               ),
           },
           {
                key: "status",
                label: "Estado",
                render: (row) => (
-                    <Badge variant={getAssignmentBadgeVariant(row.status)}>
+                    <Badge variant={getAssignmentBadgeVariant(row.status)} dot>
                          {ASSIGNMENT_STATUS_LABELS[row.status] || row.status || "-"}
                     </Badge>
                ),
           },
           {
                key: "actions",
-               label: "Acciones",
+               label: "",
                render: (row) => (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1">
                          <Button
                               size="sm"
                               variant="outline"
+                              icon={Clock}
                               onClick={(event) => {
                                    event.stopPropagation();
                                    handleCancelEditSchedule();
                                    fetchAssignmentDetails(row.id);
                               }}
                          >
-                              Editar aulas
+                              Horarios
                          </Button>
                          {row.status === ASSIGNMENT_STATUS.DELETED ? (
                               <Button
@@ -820,9 +843,7 @@ export default function DirectorTeachersAssignmentsPage() {
                                         event.stopPropagation();
                                         restoreAssignment(row.id);
                                    }}
-                              >
-                                   Restaurar
-                              </Button>
+                              />
                          ) : (
                               <Button
                                    size="sm"
@@ -832,9 +853,7 @@ export default function DirectorTeachersAssignmentsPage() {
                                         event.stopPropagation();
                                         deleteAssignment(row.id);
                                    }}
-                              >
-                                   Eliminar
-                              </Button>
+                              />
                          )}
                     </div>
                ),
@@ -1127,8 +1146,8 @@ export default function DirectorTeachersAssignmentsPage() {
                newErrors.startDate = "En inicial, el periodo lectivo inicia en marzo";
           }
 
-          if (academicYearBounds && assignmentForm.endDate && assignmentForm.endDate > academicYearBounds.maxDate) {
-               newErrors.endDate = "En inicial, el periodo lectivo finaliza en diciembre";
+          if (!isRequired(assignmentForm.classroomId)) {
+               newErrors.classroomId = "Debe seleccionar un aula";
           }
 
           setAssignmentErrors(newErrors);
@@ -1181,28 +1200,9 @@ export default function DirectorTeachersAssignmentsPage() {
           setAssignmentErrors({});
      }
 
-     async function handleAssignClassroom(event) {
-          event.preventDefault();
-          if (!selectedAssignmentId || !selectedClassroomId) return;
-
-          const alreadyAssigned = assignmentClassrooms.some((item) => item.classroomId === selectedClassroomId);
-          if (alreadyAssigned) {
-               alertWarning("El aula ya esta asignada a esta asignacion");
-               return;
-          }
-
-          await assignClassroom(selectedAssignmentId, {
-               classroomId: selectedClassroomId,
-               isPrimary: isPrimaryClassroom,
-          });
-
-          setSelectedClassroomId("");
-          setIsPrimaryClassroom(false);
-     }
-
      async function handleAddSchedule(event) {
           event.preventDefault();
-          if (!selectedAssignmentId || !scheduleForm.classroomId) return;
+          if (!selectedAssignmentId) return;
 
           const defaultTimes = getDefaultScheduleTimes(institutionTimeLimits);
 
@@ -1220,7 +1220,6 @@ export default function DirectorTeachersAssignmentsPage() {
           setEditingScheduleId("");
           setScheduleForm((prev) => ({
                ...prev,
-               classroomId: "",
                dayOfWeek: "MONDAY",
                startTime: defaultTimes.startTime,
                endTime: defaultTimes.endTime,
@@ -1231,7 +1230,6 @@ export default function DirectorTeachersAssignmentsPage() {
      function handleEditSchedule(schedule) {
           setEditingScheduleId(schedule.id || "");
           setScheduleForm({
-               classroomId: schedule.classroomId || "",
                dayOfWeek: schedule.dayOfWeek || "MONDAY",
                startTime: toHourMinute(schedule.startTime) || "08:00",
                endTime: toHourMinute(schedule.endTime) || "09:00",
@@ -1243,7 +1241,6 @@ export default function DirectorTeachersAssignmentsPage() {
           const defaultTimes = getDefaultScheduleTimes(institutionTimeLimits);
           setEditingScheduleId("");
           setScheduleForm({
-               classroomId: "",
                dayOfWeek: "MONDAY",
                startTime: defaultTimes.startTime,
                endTime: defaultTimes.endTime,
@@ -1283,43 +1280,78 @@ export default function DirectorTeachersAssignmentsPage() {
 
      return (
           <div className="space-y-6">
-               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                         <h1 className="text-2xl font-bold text-gray-900">Gestion de personal institucional</h1>
-                         <p className="text-sm text-gray-500">
-                              {activeRoleConfig.description}
-                         </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                         <Button variant="ghost" icon={RefreshCw} onClick={handleRefreshAll}>
-                              Actualizar
-                         </Button>
-                         {activePersonalRole === TEACHER_USER_ROLE ? (
-                              <>
-                                   <Button variant="outline" icon={UserPlus} onClick={openTeacherModal}>
-                                        Nuevo docente
-                                   </Button>
-                                   <Button variant="primary" icon={Plus} onClick={openAssignmentModal}>
-                                        Nueva asignacion
-                                   </Button>
-                              </>
-                         ) : (
-                              <Button variant="primary" icon={UserPlus} onClick={openStaffCreateModal}>
-                                   Nuevo {activeRoleConfig.singularLabel.toLowerCase()}
-                              </Button>
-                         )}
+               <div className="bg-linear-to-r from-primary-600 to-primary-700 rounded-2xl p-6 shadow-lg shadow-primary-600/20">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                         <div className="flex items-center gap-4">
+                              <div className="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                                   <School className="w-7 h-7 text-white" />
+                              </div>
+                              <div>
+                                   <h1 className="text-xl font-bold text-white">Gestion de personal institucional</h1>
+                                   <p className="text-sm text-primary-100">
+                                        {activeRoleConfig.description}
+                                   </p>
+                              </div>
+                         </div>
+                         <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                   onClick={handleRefreshAll}
+                                   className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                              >
+                                   <RefreshCw className="w-4 h-4" />
+                                   Actualizar
+                              </button>
+                              {activePersonalRole === TEACHER_USER_ROLE ? (
+                                   <>
+                                        <button
+                                             onClick={() => generateTeachersListReport(teachers, assignments, institutionData)}
+                                             className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                                        >
+                                             <FileDown className="w-4 h-4" />
+                                             Exportar
+                                        </button>
+                                        <Button variant="secondary" icon={UserPlus} onClick={openTeacherModal}>
+                                             Nuevo docente
+                                        </Button>
+                                        <button
+                                             onClick={openAssignmentModal}
+                                             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-white text-primary-700 hover:bg-primary-50 rounded-xl shadow-sm transition-colors cursor-pointer"
+                                        >
+                                             <Plus className="w-4 h-4" />
+                                             Nueva asignacion
+                                        </button>
+                                   </>
+                              ) : (
+                                   <>
+                                        <button
+                                             onClick={() => generateUsersListReport(staffUsersForActiveRole, activePersonalRole, institutionData)}
+                                             className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                                        >
+                                             <FileDown className="w-4 h-4" />
+                                             Exportar
+                                        </button>
+                                        <button
+                                             onClick={openStaffCreateModal}
+                                             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-white text-primary-700 hover:bg-primary-50 rounded-xl shadow-sm transition-colors cursor-pointer"
+                                        >
+                                             <UserPlus className="w-4 h-4" />
+                                             Nuevo {activeRoleConfig.singularLabel.toLowerCase()}
+                                        </button>
+                                   </>
+                              )}
+                         </div>
                     </div>
                </div>
 
-               <div className="border-b border-gray-200">
-                    <nav className="flex gap-3 sm:gap-6 overflow-x-auto">
+               <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-2">
+                    <nav className="flex gap-1 overflow-x-auto py-1.5">
                          {PERSONAL_ROLE_TABS.map((roleTab) => (
                               <button
                                    key={roleTab.key}
                                    onClick={() => setActivePersonalRole(roleTab.key)}
-                                   className={`pb-3 text-sm font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activePersonalRole === roleTab.key
-                                        ? "border-primary-600 text-primary-600"
-                                        : "border-transparent text-gray-500 hover:text-gray-700"
+                                   className={`px-4 py-2.5 text-sm font-medium rounded-lg transition-all cursor-pointer whitespace-nowrap ${activePersonalRole === roleTab.key
+                                        ? "bg-primary-50 text-primary-700 shadow-sm"
+                                        : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
                                         }`}
                               >
                                    {roleTab.label}
@@ -1331,245 +1363,282 @@ export default function DirectorTeachersAssignmentsPage() {
                {activePersonalRole === TEACHER_USER_ROLE ? (
                     <>
 
-                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                              <Card padding="p-4">
-                                   <div className="flex items-center gap-3">
-                                        <div className="p-2 rounded-lg bg-sky-100">
-                                             <Users className="w-5 h-5 text-sky-700" />
-                                        </div>
-                                        <div>
-                                             <p className="text-xs text-gray-500">Docentes</p>
-                                             <p className="text-xl font-semibold text-gray-900">{teachers.length}</p>
-                                        </div>
+                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                                   <div className="shrink-0 w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center">
+                                        <GraduationCap className="w-6 h-6 text-sky-600" />
                                    </div>
-                              </Card>
-                              <Card padding="p-4">
-                                   <div className="flex items-center gap-3">
-                                        <div className="p-2 rounded-lg bg-indigo-100">
-                                             <ClipboardList className="w-5 h-5 text-indigo-700" />
-                                        </div>
-                                        <div>
-                                             <p className="text-xs text-gray-500">Asignaciones</p>
-                                             <p className="text-xl font-semibold text-gray-900">{assignments.length}</p>
-                                        </div>
+                                   <div>
+                                        <p className="text-2xl font-bold text-gray-900">{teachers.length}</p>
+                                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Docentes</p>
                                    </div>
-                              </Card>
-                              <Card padding="p-4">
-                                   <div className="flex items-center gap-3">
-                                        <div className="p-2 rounded-lg bg-emerald-100">
-                                             <CalendarDays className="w-5 h-5 text-emerald-700" />
-                                        </div>
-                                        <div>
-                                             <p className="text-xs text-gray-500">Aulas registradas</p>
-                                             <p className="text-xl font-semibold text-gray-900">{institutionClassrooms.length}</p>
-                                        </div>
+                              </div>
+                              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                                   <div className="shrink-0 w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center">
+                                        <ClipboardList className="w-6 h-6 text-indigo-600" />
                                    </div>
-                              </Card>
+                                   <div>
+                                        <p className="text-2xl font-bold text-gray-900">{assignments.length}</p>
+                                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Asignaciones</p>
+                                   </div>
+                              </div>
+                              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                                   <div className="shrink-0 w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center">
+                                        <BookOpen className="w-6 h-6 text-emerald-600" />
+                                   </div>
+                                   <div>
+                                        <p className="text-2xl font-bold text-gray-900">{institutionClassrooms.length}</p>
+                                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Aulas</p>
+                                   </div>
+                              </div>
                          </div>
 
-                         <Card padding="p-4" className="space-y-3">
-                              <h2 className="text-base font-semibold text-gray-900">Docentes de la institucion</h2>
-                              <SearchInput
-                                   value={teacherSearch}
-                                   onChange={setTeacherSearch}
-                                   placeholder="Buscar por nombre, documento o username..."
-                              />
-                              <PaginatedTable
-                                   columns={teacherColumns}
-                                   data={filteredTeachers}
-                                   emptyMessage="No hay docentes registrados."
-                                   pageSize={5}
-                                   pageSizeOptions={[5, 10]}
-                                   showStatusFilter={false}
-                              />
+                         <Card padding="p-0" className="overflow-hidden">
+                              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                                   <div className="flex items-center gap-3">
+                                        <div className="p-2 rounded-lg bg-sky-50">
+                                             <Users className="w-4 h-4 text-sky-600" />
+                                        </div>
+                                        <h2 className="text-base font-semibold text-gray-900">Docentes de la institucion</h2>
+                                   </div>
+                                   <Badge variant="info" size="sm">{teachers.length} registrados</Badge>
+                              </div>
+                              <div className="p-4 space-y-3">
+                                   <SearchInput
+                                        value={teacherSearch}
+                                        onChange={setTeacherSearch}
+                                        placeholder="Buscar por nombre, documento o username..."
+                                   />
+                                   <PaginatedTable
+                                        columns={teacherColumns}
+                                        data={filteredTeachers}
+                                        emptyMessage="No hay docentes registrados."
+                                        pageSize={5}
+                                        pageSizeOptions={[5, 10]}
+                                        showStatusFilter={false}
+                                   />
+                              </div>
                          </Card>
 
-                         <Card padding="p-4" className="space-y-3">
-                              <h2 className="text-base font-semibold text-gray-900">Asignaciones docentes</h2>
-                              <SearchInput
-                                   value={assignmentSearch}
-                                   onChange={setAssignmentSearch}
-                                   placeholder="Buscar por docente, tipo o año..."
-                              />
-                              <Table
-                                   columns={assignmentColumns}
-                                   data={filteredAssignments}
-                                   onRowClick={(row) => {
-                                        handleCancelEditSchedule();
-                                        fetchAssignmentDetails(row.id);
-                                   }}
-                                   emptyMessage="No hay asignaciones registradas."
-                              />
+                         <Card padding="p-0" className="overflow-hidden">
+                              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                                   <div className="flex items-center gap-3">
+                                        <div className="p-2 rounded-lg bg-indigo-50">
+                                             <ClipboardList className="w-4 h-4 text-indigo-600" />
+                                        </div>
+                                        <h2 className="text-base font-semibold text-gray-900">Asignaciones docentes</h2>
+                                   </div>
+                                   <Badge variant="primary" size="sm">{assignments.length} asignaciones</Badge>
+                              </div>
+                              <div className="p-4 space-y-3">
+                                   <SearchInput
+                                        value={assignmentSearch}
+                                        onChange={setAssignmentSearch}
+                                        placeholder="Buscar por docente, tipo o año..."
+                                   />
+                                   <Table
+                                        columns={assignmentColumns}
+                                        data={filteredAssignments}
+                                        onRowClick={(row) => {
+                                             handleCancelEditSchedule();
+                                             fetchAssignmentDetails(row.id);
+                                        }}
+                                        emptyMessage="No hay asignaciones registradas."
+                                   />
+                              </div>
                          </Card>
 
                          {selectedAssignment ? (
-                              <Card padding="p-5" className="space-y-6">
-                                   <div>
-                                        <h2 className="text-lg font-semibold text-gray-900">Gestion de asignacion</h2>
-                                        <p className="text-sm text-gray-500">
-                                             Docente: {teachersById.get(selectedAssignment.teacherUserId)?.fullName || selectedAssignment.teacherUserId}
-                                        </p>
+                              <Card padding="p-0" className="overflow-hidden">
+                                   <div className="bg-linear-to-r from-indigo-50 to-purple-50 px-6 py-5 border-b border-indigo-100/50">
+                                        <div className="flex items-center justify-between">
+                                             <div className="flex items-center gap-4">
+                                                  <div className="p-2.5 rounded-xl bg-indigo-100">
+                                                       <CalendarDays className="w-5 h-5 text-indigo-600" />
+                                                  </div>
+                                                  <div>
+                                                       <h2 className="text-lg font-semibold text-gray-900">Gestion de horarios</h2>
+                                                       <p className="text-sm text-gray-600">
+                                                            {teachersById.get(selectedAssignment.teacherUserId)?.fullName || selectedAssignment.teacherUserId}
+                                                       </p>
+                                                  </div>
+                                             </div>
+                                             {assignmentSchedules.length > 0 && (
+                                                  <Button
+                                                       variant="outline"
+                                                       size="sm"
+                                                       icon={FileDown}
+                                                       onClick={() => {
+                                                            const teacher = selectedAssignment
+                                                                 ? teachersById.get(selectedAssignment.teacherUserId)
+                                                                 : null;
+                                                            if (teacher) {
+                                                                 generateTeacherScheduleReport(
+                                                                      teacher,
+                                                                      assignmentSchedules,
+                                                                      institutionClassrooms,
+                                                                      institutionData
+                                                                 );
+                                                            }
+                                                       }}
+                                                  >
+                                                       Exportar horario
+                                                  </Button>
+                                             )}
+                                        </div>
                                    </div>
 
-                                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                                        <div className="space-y-4">
-                                             <h3 className="text-sm font-semibold text-gray-900">Aulas de la asignacion</h3>
-                                             <form className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3" onSubmit={handleAssignClassroom}>
-                                                  <Select
-                                                       value={selectedClassroomId}
-                                                       onChange={(event) => setSelectedClassroomId(event.target.value)}
-                                                       options={availableClassroomOptions}
-                                                       placeholder="Seleccione un aula"
-                                                  />
-                                                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 px-2">
-                                                       <input
-                                                            type="checkbox"
-                                                            checked={isPrimaryClassroom}
-                                                            onChange={(event) => setIsPrimaryClassroom(event.target.checked)}
-                                                       />
-                                                       Principal
-                                                  </label>
-                                                  <Button type="submit" variant="primary">Asignar</Button>
-                                             </form>
-
-                                             <div className="max-h-44 overflow-y-auto rounded-xl border border-gray-100 bg-gray-50/50 p-2 space-y-2">
-                                                  {assignmentClassrooms.length === 0 ? (
-                                                       <p className="text-sm text-gray-500">Sin aulas asignadas.</p>
-                                                  ) : (
-                                                       assignmentClassrooms.map((item) => {
-                                                            const classroom = institutionClassrooms.find((entry) => entry.id === item.classroomId);
-                                                            return (
-                                                                 <div
-                                                                      key={item.id}
-                                                                      className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"
-                                                                 >
-                                                                      <div className="flex items-center gap-2">
-                                                                           <span className="text-sm text-gray-800">
-                                                                                {formatClassroomLabel(classroom)}
-                                                                           </span>
-                                                                           {item.isPrimary && <Badge variant="info">Principal</Badge>}
-                                                                      </div>
-                                                                      <Button
-                                                                           variant="ghost"
-                                                                           size="sm"
-                                                                           icon={Trash2}
-                                                                           onClick={() => removeClassroom(selectedAssignment.id, item.classroomId)}
-                                                                      >
-                                                                           Quitar
-                                                                      </Button>
-                                                                 </div>
-                                                            );
-                                                       })
-                                                  )}
+                                   <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                             <div className="flex items-center gap-3">
+                                                  <BookOpen className="w-4 h-4 text-gray-400" />
+                                                  <div>
+                                                       <p className="text-xs text-gray-500">Aula asignada</p>
+                                                       <p className="text-sm font-medium text-gray-900">
+                                                            {selectedAssignment.classroomId
+                                                                 ? formatClassroomLabel(institutionClassrooms.find((c) => c.id === selectedAssignment.classroomId))
+                                                                 : "Sin aula definida"}
+                                                       </p>
+                                                  </div>
+                                             </div>
+                                             <div className="flex items-center gap-3">
+                                                  <CalendarDays className="w-4 h-4 text-gray-400" />
+                                                  <div>
+                                                       <p className="text-xs text-gray-500">Periodo</p>
+                                                       <p className="text-sm font-medium text-gray-900">
+                                                            {formatDate(selectedAssignment.startDate)} — {formatDate(selectedAssignment.endDate)}
+                                                       </p>
+                                                  </div>
+                                             </div>
+                                             <div className="flex items-center gap-3">
+                                                  <Clock className="w-4 h-4 text-gray-400" />
+                                                  <div>
+                                                       <p className="text-xs text-gray-500">Horario institucional</p>
+                                                       <p className="text-sm font-medium text-gray-900">
+                                                            {formatInstitutionSchedulesText(institutionSchedules)}
+                                                       </p>
+                                                  </div>
                                              </div>
                                         </div>
+                                   </div>
 
-                                        <div className="space-y-4">
-                                             <h3 className="text-sm font-semibold text-gray-900">Horarios de la asignacion</h3>
-                                             <p className="text-xs text-gray-500">
-                                                  Horario institucional: {formatInstitutionSchedulesText(institutionSchedules)}
-                                             </p>
+                                   <div className="p-6 space-y-5">
+                                        <div className="flex items-center justify-between">
+                                             <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                                  <Clock className="w-4 h-4 text-indigo-500" />
+                                                  {editingScheduleId ? "Editar horario" : "Agregar horario"}
+                                             </h3>
                                              {editingScheduleId && (
-                                                  <p className="text-xs text-amber-600">Editando horario seleccionado.</p>
+                                                  <Badge variant="warning" size="sm">Editando</Badge>
                                              )}
-                                             <form className="grid grid-cols-1 md:grid-cols-2 gap-3" onSubmit={handleAddSchedule}>
-                                                  <Select
-                                                       label="Aula"
-                                                       value={scheduleForm.classroomId}
-                                                       onChange={(event) =>
-                                                            setScheduleForm((prev) => ({ ...prev, classroomId: event.target.value }))
-                                                       }
-                                                       options={assignedClassroomOptions}
-                                                       placeholder="Seleccione aula asignada"
-                                                  />
-                                                  <Select
-                                                       label="Dia"
-                                                       value={scheduleForm.dayOfWeek}
-                                                       onChange={(event) =>
-                                                            setScheduleForm((prev) => ({ ...prev, dayOfWeek: event.target.value }))
-                                                       }
-                                                       options={DAY_OF_WEEK_OPTIONS}
-                                                  />
-                                                  <Input
-                                                       label="Hora inicio"
-                                                       type="time"
-                                                       value={scheduleForm.startTime}
-                                                       min={institutionTimeLimits.min}
-                                                       max={institutionTimeLimits.max}
-                                                       onChange={(event) =>
-                                                            setScheduleForm((prev) => ({ ...prev, startTime: event.target.value }))
-                                                       }
-                                                  />
-                                                  <Input
-                                                       label="Hora fin"
-                                                       type="time"
-                                                       value={scheduleForm.endTime}
-                                                       min={institutionTimeLimits.min}
-                                                       max={institutionTimeLimits.max}
-                                                       onChange={(event) =>
-                                                            setScheduleForm((prev) => ({ ...prev, endTime: event.target.value }))
-                                                       }
-                                                  />
-                                                  <Select
-                                                       label="Sesion"
-                                                       value={scheduleForm.sessionType}
-                                                       onChange={(event) =>
-                                                            setScheduleForm((prev) => ({ ...prev, sessionType: event.target.value }))
-                                                       }
-                                                       options={SESSION_TYPE_OPTIONS}
-                                                  />
-                                                  <div className="flex items-end gap-2">
-                                                       <Button type="submit" className="w-full" variant="primary" disabled={!canSubmitSchedule}>
-                                                            {editingScheduleId ? "Guardar cambios" : "Agregar horario"}
-                                                       </Button>
-                                                       {editingScheduleId && (
-                                                            <Button type="button" variant="ghost" onClick={handleCancelEditSchedule}>
-                                                                 Cancelar
-                                                            </Button>
-                                                       )}
-                                                  </div>
-                                                  {scheduleValidationError && (
-                                                       <p className="md:col-span-2 text-xs text-red-500">{scheduleValidationError}</p>
-                                                  )}
-                                             </form>
+                                        </div>
 
-                                             <div className="max-h-52 overflow-y-auto rounded-xl border border-gray-100 bg-gray-50/50 p-2 space-y-2">
+                                        <form className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end" onSubmit={handleAddSchedule}>
+                                             <Select
+                                                  label="Dia"
+                                                  value={scheduleForm.dayOfWeek}
+                                                  onChange={(event) =>
+                                                       setScheduleForm((prev) => ({ ...prev, dayOfWeek: event.target.value }))
+                                                  }
+                                                  options={DAY_OF_WEEK_OPTIONS}
+                                             />
+                                             <Input
+                                                  label="Hora inicio"
+                                                  type="time"
+                                                  value={scheduleForm.startTime}
+                                                  min={institutionTimeLimits.min}
+                                                  max={institutionTimeLimits.max}
+                                                  onChange={(event) =>
+                                                       setScheduleForm((prev) => ({ ...prev, startTime: event.target.value }))
+                                                  }
+                                             />
+                                             <Input
+                                                  label="Hora fin"
+                                                  type="time"
+                                                  value={scheduleForm.endTime}
+                                                  min={institutionTimeLimits.min}
+                                                  max={institutionTimeLimits.max}
+                                                  onChange={(event) =>
+                                                       setScheduleForm((prev) => ({ ...prev, endTime: event.target.value }))
+                                                  }
+                                             />
+                                             <Select
+                                                  label="Sesion"
+                                                  value={scheduleForm.sessionType}
+                                                  onChange={(event) =>
+                                                       setScheduleForm((prev) => ({ ...prev, sessionType: event.target.value }))
+                                                  }
+                                                  options={SESSION_TYPE_OPTIONS}
+                                             />
+                                             <div className="col-span-2 md:col-span-4 flex items-center gap-2">
+                                                  <Button type="submit" variant="primary" disabled={!canSubmitSchedule}>
+                                                       {editingScheduleId ? "Guardar cambios" : "Agregar horario"}
+                                                  </Button>
+                                                  {editingScheduleId && (
+                                                       <Button type="button" variant="ghost" onClick={handleCancelEditSchedule}>
+                                                            Cancelar
+                                                       </Button>
+                                                  )}
+                                                  {scheduleValidationError && (
+                                                       <p className="text-xs text-red-500 ml-2">{scheduleValidationError}</p>
+                                                  )}
+                                             </div>
+                                        </form>
+
+                                        <div className="border-t border-gray-100 pt-5">
+                                             <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                                                  <ClipboardList className="w-4 h-4 text-indigo-500" />
+                                                  Horarios registrados
+                                                  <Badge variant="gray" size="sm">{assignmentSchedules.length}</Badge>
+                                             </h3>
+                                             <div className="space-y-2 max-h-64 overflow-y-auto">
                                                   {assignmentSchedules.length === 0 ? (
-                                                       <p className="text-sm text-gray-500">Sin horarios registrados.</p>
+                                                       <div className="flex flex-col items-center justify-center py-8 text-center">
+                                                            <Clock className="w-8 h-8 text-gray-300 mb-2" />
+                                                            <p className="text-sm text-gray-500">Sin horarios registrados</p>
+                                                            <p className="text-xs text-gray-400">Use el formulario para agregar el primer horario</p>
+                                                       </div>
                                                   ) : (
                                                        assignmentSchedules.map((schedule) => {
                                                             const classroom = institutionClassrooms.find(
-                                                                 (entry) => entry.id === schedule.classroomId
+                                                                 (entry) => entry.id === selectedAssignment.classroomId
                                                             );
                                                             return (
-                                                                 <div key={schedule.id} className="rounded-lg border border-gray-200 px-3 py-2">
-                                                                      <div className="flex items-start justify-between gap-2">
+                                                                 <div
+                                                                      key={schedule.id}
+                                                                      className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 transition-colors ${editingScheduleId === schedule.id
+                                                                                ? "border-amber-300 bg-amber-50/50"
+                                                                                : "border-gray-100 bg-white hover:bg-gray-50"
+                                                                           }`}
+                                                                 >
+                                                                      <div className="flex items-center gap-4">
+                                                                           <div className="w-20 text-center">
+                                                                                <Badge variant="primary" size="sm">
+                                                                                     {formatDayOfWeek(schedule.dayOfWeek)}
+                                                                                </Badge>
+                                                                           </div>
                                                                            <div>
-                                                                                <p className="text-sm font-medium text-gray-800">
-                                                                                     {formatDayOfWeek(schedule.dayOfWeek)} - {schedule.startTime} a {schedule.endTime}
+                                                                                <p className="text-sm font-semibold text-gray-800">
+                                                                                     {schedule.startTime} — {schedule.endTime}
                                                                                 </p>
                                                                                 <p className="text-xs text-gray-500">
-                                                                                     Aula: {getClassroomName(classroom)} | Sesion: {formatSessionType(schedule.sessionType)}
+                                                                                     {getClassroomName(classroom)} · {formatSessionType(schedule.sessionType)}
                                                                                 </p>
                                                                            </div>
-                                                                           <div className="flex items-center gap-1">
-                                                                                <Button
-                                                                                     variant="ghost"
-                                                                                     size="sm"
-                                                                                     icon={Pencil}
-                                                                                     onClick={() => handleEditSchedule(schedule)}
-                                                                                >
-                                                                                     Editar
-                                                                                </Button>
-                                                                                <Button
-                                                                                     variant="ghost"
-                                                                                     size="sm"
-                                                                                     icon={Trash2}
-                                                                                     onClick={() => handleRemoveSchedule(schedule.id)}
-                                                                                >
-                                                                                     Quitar
-                                                                                </Button>
-                                                                           </div>
+                                                                      </div>
+                                                                      <div className="flex items-center gap-1">
+                                                                           <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                icon={Pencil}
+                                                                                onClick={() => handleEditSchedule(schedule)}
+                                                                           />
+                                                                           <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                icon={Trash2}
+                                                                                onClick={() => handleRemoveSchedule(schedule.id)}
+                                                                           />
                                                                       </div>
                                                                  </div>
                                                             );
@@ -1580,67 +1649,75 @@ export default function DirectorTeachersAssignmentsPage() {
                                    </div>
                               </Card>
                          ) : (
-                              <Card padding="p-5">
-                                   <p className="text-sm text-gray-500">
-                                        Seleccione una asignacion en la tabla y pulse "Editar aulas" para administrar las aulas y horarios.
+                              <div className="bg-white rounded-xl border-2 border-dashed border-gray-200 p-8 flex flex-col items-center justify-center text-center">
+                                   <div className="p-3 rounded-full bg-gray-100 mb-3">
+                                        <ChevronRight className="w-6 h-6 text-gray-400" />
+                                   </div>
+                                   <p className="text-sm font-medium text-gray-600">Seleccione una asignacion</p>
+                                   <p className="text-xs text-gray-400 mt-1">
+                                        Haga clic en una fila de la tabla o pulse "Horarios" para gestionar los horarios del docente
                                    </p>
-                              </Card>
+                              </div>
                          )}
                     </>
                ) : (
                     <>
-                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                              <Card padding="p-4">
-                                   <div className="flex items-center gap-3">
-                                        <div className="p-2 rounded-lg bg-sky-100">
-                                             <Users className="w-5 h-5 text-sky-700" />
-                                        </div>
-                                        <div>
-                                             <p className="text-xs text-gray-500">{activeRoleConfig.label}</p>
-                                             <p className="text-xl font-semibold text-gray-900">{staffUsersForActiveRole.length}</p>
-                                        </div>
+                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                                   <div className="shrink-0 w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center">
+                                        <Users className="w-6 h-6 text-sky-600" />
                                    </div>
-                              </Card>
-                              <Card padding="p-4">
-                                   <div className="flex items-center gap-3">
-                                        <div className="p-2 rounded-lg bg-emerald-100">
-                                             <Users className="w-5 h-5 text-emerald-700" />
-                                        </div>
-                                        <div>
-                                             <p className="text-xs text-gray-500">Activos</p>
-                                             <p className="text-xl font-semibold text-gray-900">{activeStaffUsers.length}</p>
-                                        </div>
+                                   <div>
+                                        <p className="text-2xl font-bold text-gray-900">{staffUsersForActiveRole.length}</p>
+                                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">{activeRoleConfig.label}</p>
                                    </div>
-                              </Card>
-                              <Card padding="p-4">
-                                   <div className="flex items-center gap-3">
-                                        <div className="p-2 rounded-lg bg-amber-100">
-                                             <Users className="w-5 h-5 text-amber-700" />
-                                        </div>
-                                        <div>
-                                             <p className="text-xs text-gray-500">Inactivos</p>
-                                             <p className="text-xl font-semibold text-gray-900">{inactiveStaffUsers.length}</p>
-                                        </div>
+                              </div>
+                              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                                   <div className="shrink-0 w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center">
+                                        <Users className="w-6 h-6 text-emerald-600" />
                                    </div>
-                              </Card>
+                                   <div>
+                                        <p className="text-2xl font-bold text-gray-900">{activeStaffUsers.length}</p>
+                                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Activos</p>
+                                   </div>
+                              </div>
+                              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                                   <div className="shrink-0 w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center">
+                                        <Users className="w-6 h-6 text-amber-600" />
+                                   </div>
+                                   <div>
+                                        <p className="text-2xl font-bold text-gray-900">{inactiveStaffUsers.length}</p>
+                                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Inactivos</p>
+                                   </div>
+                              </div>
                          </div>
 
-                         <Card padding="p-4" className="space-y-3">
-                              <h2 className="text-base font-semibold text-gray-900">{activeRoleConfig.label} de la institucion</h2>
-                              <SearchInput
-                                   value={staffSearch}
-                                   onChange={setStaffSearch}
-                                   placeholder={`Buscar ${activeRoleConfig.singularLabel.toLowerCase()} por nombre, documento o correo...`}
-                              />
-                              <Table
-                                   columns={staffColumns}
-                                   data={filteredStaffUsers}
-                                   emptyMessage={
-                                        staffLoading
-                                             ? "Cargando personal..."
-                                             : `No hay ${activeRoleConfig.label.toLowerCase()} registrados.`
-                                   }
-                              />
+                         <Card padding="p-0" className="overflow-hidden">
+                              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                                   <div className="flex items-center gap-3">
+                                        <div className="p-2 rounded-lg bg-sky-50">
+                                             <Users className="w-4 h-4 text-sky-600" />
+                                        </div>
+                                        <h2 className="text-base font-semibold text-gray-900">{activeRoleConfig.label} de la institucion</h2>
+                                   </div>
+                                   <Badge variant="info" size="sm">{staffUsersForActiveRole.length} registrados</Badge>
+                              </div>
+                              <div className="p-4 space-y-3">
+                                   <SearchInput
+                                        value={staffSearch}
+                                        onChange={setStaffSearch}
+                                        placeholder={`Buscar ${activeRoleConfig.singularLabel.toLowerCase()} por nombre, documento o correo...`}
+                                   />
+                                   <Table
+                                        columns={staffColumns}
+                                        data={filteredStaffUsers}
+                                        emptyMessage={
+                                             staffLoading
+                                                  ? "Cargando personal..."
+                                                  : `No hay ${activeRoleConfig.label.toLowerCase()} registrados.`
+                                        }
+                                   />
+                              </div>
                          </Card>
                     </>
                )}
@@ -1837,6 +1914,15 @@ export default function DirectorTeachersAssignmentsPage() {
                               value={assignmentForm.assignmentType}
                               onChange={(event) => handleAssignmentFieldChange("assignmentType", event.target.value)}
                               options={ASSIGNMENT_TYPE_OPTIONS}
+                         />
+                         <Select
+                              label="Aula"
+                              value={assignmentForm.classroomId}
+                              onChange={(event) => handleAssignmentFieldChange("classroomId", event.target.value)}
+                              options={availableClassroomOptionsForAssignment}
+                              placeholder="Seleccione aula"
+                              error={assignmentErrors.classroomId}
+                              required
                          />
                          <Input
                               label="Fecha inicio"
