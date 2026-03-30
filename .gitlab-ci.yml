@@ -14,7 +14,7 @@ docker_publish:
           - docker:27.1.2-dind
      before_script:
           - 'if [ -z "$DOCKER_TOKEN" ]; then echo "Error: DOCKER_TOKEN is explicitly empty or undefined. Please check GitLab CI/CD settings (is it a Protected variable?)."; exit 1; fi'
-          - echo "$DOCKER_TOKEN" | docker login -u "mariasb" --password-stdin
+          - echo "$DOCKER_TOKEN" | docker login -u "oscarochoa01" --password-stdin
      script:
           - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" -t "$IMAGE_NAME:latest" .
           - docker push "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
