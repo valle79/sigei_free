@@ -43,23 +43,42 @@ export const reportCardsService = {
     return Array.isArray(data) ? data : (data?.data || [])
   },
 
+  // 🔥 FIX REAL AQUÍ
   async create(payload) {
-    const { data } = await apiClient.post(ENDPOINTS.REPORT_CARDS.BASE, payload)
+
+    // 🔥 eliminar completamente el id si viene
+    const { id, ...cleanPayload } = payload
+
+    console.log("🚨 PAYLOAD ORIGINAL:", payload)
+    console.log("✅ PAYLOAD LIMPIO:", cleanPayload)
+
+    const { data } = await apiClient.post(
+      ENDPOINTS.REPORT_CARDS.BASE,
+      cleanPayload
+    )
+
     return data
   },
 
   async update(id, payload) {
-    const { data } = await apiClient.put(ENDPOINTS.REPORT_CARDS.BY_ID(id), payload)
+    const { data } = await apiClient.put(
+      ENDPOINTS.REPORT_CARDS.BY_ID(id),
+      payload
+    )
     return data
   },
 
   async delete(id) {
-    const { data } = await apiClient.delete(ENDPOINTS.REPORT_CARDS.BY_ID(id))
+    const { data } = await apiClient.delete(
+      ENDPOINTS.REPORT_CARDS.BY_ID(id)
+    )
     return data
   },
 
   async restore(id) {
-    const { data } = await apiClient.patch(ENDPOINTS.REPORT_CARDS.RESTORE(id))
+    const { data } = await apiClient.patch(
+      ENDPOINTS.REPORT_CARDS.RESTORE(id)
+    )
     return data
   },
 }
