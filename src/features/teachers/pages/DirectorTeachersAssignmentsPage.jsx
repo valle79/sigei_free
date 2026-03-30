@@ -1477,7 +1477,8 @@ export default function DirectorTeachersAssignmentsPage() {
                                                                       teacher,
                                                                       assignmentSchedules,
                                                                       institutionClassrooms,
-                                                                      institutionData
+                                                                      institutionData,
+                                                                      selectedAssignment.classroomId
                                                                  );
                                                             }
                                                        }}
@@ -1607,8 +1608,8 @@ export default function DirectorTeachersAssignmentsPage() {
                                                                  <div
                                                                       key={schedule.id}
                                                                       className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 transition-colors ${editingScheduleId === schedule.id
-                                                                                ? "border-amber-300 bg-amber-50/50"
-                                                                                : "border-gray-100 bg-white hover:bg-gray-50"
+                                                                           ? "border-amber-300 bg-amber-50/50"
+                                                                           : "border-gray-100 bg-white hover:bg-gray-50"
                                                                            }`}
                                                                  >
                                                                       <div className="flex items-center gap-4">

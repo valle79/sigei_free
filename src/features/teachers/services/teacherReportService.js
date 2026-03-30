@@ -81,7 +81,7 @@ export async function generateTeachersListReport(teachers, assignments = [], ins
      doc.save(`reporte_docentes_${Date.now()}.pdf`);
 }
 
-export async function generateTeacherScheduleReport(teacher, schedules = [], classrooms = [], institution = {}) {
+export async function generateTeacherScheduleReport(teacher, schedules = [], classrooms = [], institution = {}, assignmentClassroomId = "") {
      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
      const pageW = doc.internal.pageSize.getWidth();
      const pageH = doc.internal.pageSize.getHeight();
@@ -165,7 +165,7 @@ export async function generateTeacherScheduleReport(teacher, schedules = [], cla
                doc.setFillColor(...bg);
                doc.rect(cx, sy, cw, cardH - 1, "F");
 
-               const classroom = classrooms.find((c) => c.id === s.classroomId);
+               const classroom = classrooms.find((c) => c.id === (s.classroomId || assignmentClassroomId));
                const classroomLabel = classroom
                     ? (classroom.classroomName || classroom.name || "Aula")
                     : s.classroomName || (s.classroomId ? "Aula asignada" : "Sin aula");

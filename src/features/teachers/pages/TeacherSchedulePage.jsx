@@ -132,7 +132,10 @@ export default function TeacherSchedulePage() {
                ) : (
                     <div className="space-y-8">
                          {assignments.map((assignment) => {
-                              const schedules = schedulesByAssignment[assignment.id] || [];
+                              const schedules = (schedulesByAssignment[assignment.id] || []).map((s) => ({
+                                   ...s,
+                                   classroomId: s.classroomId || assignment.classroomId,
+                              }));
                               const isActive = assignment.status === ASSIGNMENT_STATUS.ACTIVE;
 
                               return (
