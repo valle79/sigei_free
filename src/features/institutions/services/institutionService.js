@@ -12,6 +12,17 @@ export const institutionService = {
           return data;
      },
 
+     uploadLogo: async (file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const { data } = await apiClient.post(`${ENDPOINTS.INSTITUTIONS.BASE}/upload-logo`, formData, {
+               headers: {
+                    "Content-Type": "multipart/form-data",
+               },
+          });
+          return data;
+     },
+
      create: async (payload) => {
           const { data } = await apiClient.post(ENDPOINTS.INSTITUTIONS.BASE, payload);
           return data;

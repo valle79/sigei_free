@@ -12,7 +12,9 @@ import {
      createEmptySchedule,
 } from "../../models/institutionModel";
 import { ROLES } from "@/core/utils/constants";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, UploadCloud } from "lucide-react";
+import { institutionService } from "../../services/institutionService";
+import { toast } from "react-hot-toast";
 
 const levelOptions = INSTITUTION_LEVELS.map((l) => ({ value: l, label: l }));
 
@@ -32,6 +34,26 @@ export default function InstitutionForm({
      const [form, setForm] = useState(createEmptyInstitution());
      const [isChangingDirector, setIsChangingDirector] = useState(false);
      const [directorAction, setDirectorAction] = useState("NEW");
+     const [isUploading, setIsUploading] = useState(false);
+
+     const handleLogoUpload = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+
+          setIsUploading(true);
+          toast.loading("Subiendo logo...", { id: "upload-logo" });
+          try {
+               const result = await institutionService.uploadLogo(file);
+               handleChange("logoUrl", result.data || result);
+               toast.success("Logo subido exitosamente", { id: "upload-logo" });
+          } catch (error) {
+               console.error(error);
+               toast.error("Error al subir el logo", { id: "upload-logo" });
+          } finally {
+               setIsUploading(false);
+               e.target.value = ""; // Reset input
+          }
+     };
 
      useEffect(() => {
           if (institution) {
@@ -213,14 +235,35 @@ export default function InstitutionForm({
                               error={errors.slogan}
                               placeholder="Ej: Educando con valores"
                          />
-                         <Input
-                              label="URL del Logo"
-                              value={form.logoUrl}
-                              onChange={(e) => handleChange("logoUrl", e.target.value)}
-                              disabled={getFieldDisabled("logoUrl")}
-                              error={errors.logoUrl}
-                              placeholder="https://ejemplo.com/logo.png"
-                         />
+                         <div className="space-y-1.5">
+                              <label className="block text-sm font-medium text-gray-700">Logo de la Institución</label>
+                              <div className="flex items-center gap-2">
+                                   {!getFieldDisabled("logoUrl") ? (
+                                        <div className="relative w-full">
+                                             <input
+                                                  type="file"
+                                                  accept="image/*"
+                                                  onChange={handleLogoUpload}
+                                                  disabled={isUploading}
+                                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                                             />
+                                             <button
+                                                  type="button"
+                                                  disabled={isUploading}
+                                                  className={`flex w-full items-center justify-center gap-2 px-4 py-3 bg-primary-50 text-primary-600 border ${errors.logoUrl ? "border-red-300" : "border-primary-200"} hover:bg-primary-100 hover:border-primary-300 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium`}
+                                             >
+                                                  <UploadCloud className="w-5 h-5" />
+                                                  {isUploading ? "Subiendo..." : (form.logoUrl ? "Logo subido (Clic para cambiar)" : "Subir logo de la institución")}
+                                             </button>
+                                        </div>
+                                   ) : (
+                                        <div className="flex-1 px-4 py-3 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500">
+                                            {form.logoUrl ? "Logo subido" : "Sin logo"}
+                                        </div>
+                                   )}
+                              </div>
+                              {errors.logoUrl && <p className="text-xs text-red-500">{errors.logoUrl}</p>}
+                         </div>
                          <div className="space-y-1.5">
                               <label className="block text-sm font-medium text-gray-700">Color Institucional</label>
                               <div className="flex items-center gap-3">
