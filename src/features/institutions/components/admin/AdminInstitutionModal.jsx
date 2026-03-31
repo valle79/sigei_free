@@ -6,7 +6,7 @@ import { createEmptyInstitution, formatInstitutionForApi } from "../../models/in
 import { alertApiError } from "@/shared/components/feedback";
 import { userService } from "@/features/users/services/userService";
 import { institutionService } from "../../services/institutionService";
-
+import { toast } from "react-hot-toast";
 
 export default function AdminInstitutionModal({
      isOpen,
@@ -104,6 +104,15 @@ export default function AdminInstitutionModal({
           setSaving(true);
           try {
                const current = formDataRef.current;
+               
+               if (current.logoFile) {
+                    toast.loading("Subiendo logo...", { id: "upload-logo-modal" });
+                    const uploadRes = await institutionService.uploadLogo(current.logoFile);
+                    current.logoUrl = uploadRes.data || uploadRes;
+                    delete current.logoFile;
+                    toast.success("Logo subido exitosamente", { id: "upload-logo-modal" });
+               }
+
                if (isEditing) {
                     let newDirectorId = current.director;
 

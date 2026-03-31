@@ -7,6 +7,8 @@ import { ROLES } from "@/core/utils/constants";
 import { INSTITUTION_STATUS } from "../../models/institutionModel";
 import { formatInstitutionForApi } from "../../models/institutionModel";
 import { alertApiError, alertConfirmUpdate } from "@/shared/components/feedback";
+import { institutionService } from "../../services/institutionService";
+import { toast } from "react-hot-toast";
 
 export default function InstitutionProfile({
      institution,
@@ -50,6 +52,15 @@ export default function InstitutionProfile({
                }
 
                const merged = { ...institution, ...formDataRef.current };
+               
+               if (merged.logoFile) {
+                    toast.loading("Subiendo logo...", { id: "upload-logo-profile" });
+                    const uploadRes = await institutionService.uploadLogo(merged.logoFile);
+                    merged.logoUrl = uploadRes.data || uploadRes;
+                    delete merged.logoFile;
+                    toast.dismiss("upload-logo-profile");
+               }
+
                await onUpdate(institution.id, formatInstitutionForApi(merged));
                setEditing(false);
                formDataRef.current = {};

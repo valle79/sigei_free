@@ -1,13 +1,46 @@
+import { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { getSidebarMenu } from "@/router/routeConfig";
 import { getRoleLabel } from "@/core/utils/constants";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
 export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
-     const { role } = useAuth();
+     const { role, user } = useAuth();
      const menuItems = getSidebarMenu(role);
      const expanded = mobileOpen || !collapsed;
+
+     const [institutionData, setInstitutionData] = useState(null);
+
+     useEffect(() => {
+          let isMounted = true;
+          const fetchInstitution = async () => {
+               if (user?.institutionId && role !== "ROLE_ADMIN") {
+                    try {
+                         const response = await institutionService.getById(user.institutionId);
+                         const raw = isSuccessResponse(response) ? extractData(response) : response;
+                         const data = parseInstitutionFromApi(raw);
+                         if (isMounted) {
+                              setInstitutionData(data);
+                         }
+                    } catch (error) {
+                         console.error("Error fetching institution for sidebar:", error);
+                    }
+               } else {
+                    if (isMounted) setInstitutionData(null);
+               }
+          };
+          fetchInstitution();
+          return () => { isMounted = false; };
+     }, [user?.institutionId, role]);
+
+     const bgColor = institutionData?.colorInstitution;
+     const logoSrc = institutionData?.logoUrl || `${import.meta.env.BASE_URL}SigeiLogo.png`;
+     const title = institutionData?.name || "SIGEI";
+     const subtitle = getRoleLabel(role);
 
      return (
           <aside
@@ -19,24 +52,31 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                     "w-65",
                     collapsed ? "lg:w-18" : "lg:w-65",
                ].join(" ")}
+               style={bgColor ? { backgroundColor: bgColor } : undefined}
           >
-               <div className="flex items-center gap-3 h-16 px-4 shrink-0 border-b border-white/6">
-                    <div className="w-8 h-8 shrink-0 rounded-lg overflow-hidden bg-white/10 flex items-center justify-center">
-                         <img src={`${import.meta.env.BASE_URL}SigeiLogo.png`} alt="SIGEI" className="w-6 h-6 object-contain" />
+               <div className="flex items-center gap-3 h-16 px-4 shrink-0 border-b border-white/6 overflow-hidden">
+                    <div className="w-8 h-8 shrink-0 rounded-lg overflow-hidden bg-white/10 flex items-center justify-center p-0.5">
+                         <img src={logoSrc} alt={title} className="w-full h-full object-contain rounded-md" />
                     </div>
                     {expanded && (
-                         <div className="min-w-0">
-                              <span className="block text-white font-semibold text-[15px] leading-none tracking-wide">
-                                   SIGEI
+                         <div className="flex flex-col min-w-0 flex-1">
+                              <span className="block text-white font-semibold text-[14px] leading-tight tracking-wide truncate" title={title}>
+                                   {title}
                               </span>
-                              <span className="block text-[11px] text-slate-500 mt-0.5 leading-none truncate">
-                                   {getRoleLabel(role)}
+                              <span className={[
+                                   "block text-[11px] mt-0.5 leading-none truncate",
+                                   bgColor ? "text-white/80" : "text-slate-300"
+                              ].join(" ")} title={subtitle}>
+                                   {subtitle}
                               </span>
                          </div>
                     )}
                     <button
                          onClick={onMobileClose}
-                         className="lg:hidden ml-auto p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                         className={[
+                              "lg:hidden ml-auto p-1.5 rounded-lg transition-colors cursor-pointer hover:text-white",
+                              bgColor ? "text-white/80 hover:bg-white/20" : "text-slate-500 hover:bg-white/10"
+                         ].join(" ")}
                     >
                          <X className="w-4 h-4" />
                     </button>
@@ -55,20 +95,25 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                                         "transition-colors duration-150 select-none group",
                                         expanded ? "px-3 py-2.5" : "px-0 py-2.5 justify-center",
                                         isActive
-                                             ? "bg-blue-600/20 text-blue-400"
-                                             : "text-slate-400 hover:bg-white/6 hover:text-slate-100",
+                                             ? (bgColor ? "bg-white/20 text-white" : "bg-blue-600/20 text-blue-400")
+                                             : (bgColor ? "text-white/80 hover:bg-white/20 hover:text-white" : "text-slate-400 hover:bg-white/6 hover:text-slate-100"),
                                    ].join(" ")
                               }
                          >
                               {({ isActive }) => (
                                    <>
                                         {isActive && (
-                                             <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-blue-500 rounded-r-full" />
+                                             <span className={[
+                                                  "absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full",
+                                                  bgColor ? "bg-white" : "bg-blue-500"
+                                             ].join(" ")} />
                                         )}
                                         <item.icon
                                              className={[
                                                   "w-4.5 h-4.5 shrink-0 transition-colors",
-                                                  isActive ? "text-blue-400" : "text-slate-500 group-hover:text-slate-200",
+                                                  isActive 
+                                                       ? (bgColor ? "text-white" : "text-blue-400")
+                                                       : (bgColor ? "text-white/80 group-hover:text-white" : "text-slate-500 group-hover:text-slate-200"),
                                              ].join(" ")}
                                         />
                                         {expanded && (
@@ -85,7 +130,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                          onClick={onToggle}
                          className={[
                               "w-full flex items-center gap-2.5 px-4 py-3.5",
-                              "text-slate-500 hover:text-slate-200 hover:bg-white/5",
+                              bgColor ? "text-white/80 hover:text-white hover:bg-white/20" : "text-slate-500 hover:text-slate-200 hover:bg-white/5",
                               "transition-colors cursor-pointer text-[13px]",
                               !expanded && "justify-center px-0",
                          ].join(" ")}

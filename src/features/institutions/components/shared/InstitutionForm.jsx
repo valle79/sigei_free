@@ -41,14 +41,15 @@ export default function InstitutionForm({
           if (!file) return;
 
           setIsUploading(true);
-          toast.loading("Subiendo logo...", { id: "upload-logo" });
+          toast.loading("Procesando imagen...", { id: "process-logo" });
           try {
-               const result = await institutionService.uploadLogo(file);
-               handleChange("logoUrl", result.data || result);
-               toast.success("Logo subido exitosamente", { id: "upload-logo" });
+               const previewUrl = URL.createObjectURL(file);
+               handleChange("logoUrl", previewUrl);
+               handleChange("logoFile", file);
+               toast.success("Logo listo para guardar", { id: "process-logo" });
           } catch (error) {
                console.error(error);
-               toast.error("Error al subir el logo", { id: "upload-logo" });
+               toast.error("Error al procesar el logo", { id: "process-logo" });
           } finally {
                setIsUploading(false);
                e.target.value = ""; // Reset input
