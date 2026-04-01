@@ -66,18 +66,43 @@ export default function AcademicPage() {
   const loadDocenteClassrooms = async () => {
     try {
       setLoading(true);
-      const { data } = await apiClient.get(
-        `/api/classrooms?institutionId=${user.institutionId}`
-      );
-      const classrooms = data?.data || data || [];
-      const active = classrooms.filter((c) => c.status === "ACTIVE");
-      const firstAula = active[0];
-      const levels = firstAula?.classroomAge ? [firstAula.classroomAge] : [];
-      setDocenteAgeLevels(levels);
-      loadCourseCounts(levels);
+
+      // 1. Si el perfil ya trae ageLevel, usarlo directo
+      if (user.ageLevel) {
+        const levels = [user.ageLevel];
+        setDocenteAgeLevels(levels);
+        loadCourseCounts(levels);
+        return;
+      }
+
+      // 2. Obtener asignaciones del docente para sacar sus classroomIds
+      const assignRes = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`);
+      const assignments = assignRes.data?.data || assignRes.data || [];
+      const classroomIds = [...new Set(
+        (Array.isArray(assignments) ? assignments : [])
+          .map(a => a.classroomId)
+          .filter(Boolean)
+      )];
+
+      if (!classroomIds.length) {
+        setDocenteAgeLevels(["__sin_asignar__"]);
+        loadCourseCounts(["__sin_asignar__"]);
+        return;
+      }
+
+      // 3. Obtener todas las aulas de la institución y filtrar por los IDs del docente
+      const classRes = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`);
+      const allClassrooms = classRes.data?.data || classRes.data || [];
+      const myClassrooms = (Array.isArray(allClassrooms) ? allClassrooms : [])
+        .filter(c => classroomIds.includes(c.id) && c.status === "ACTIVE");
+
+      const levels = [...new Set(myClassrooms.map(c => c.classroomAge).filter(Boolean))];
+      const finalLevels = levels.length ? levels : ["__sin_asignar__"];
+      setDocenteAgeLevels(finalLevels);
+      loadCourseCounts(finalLevels);
     } catch (err) {
-      console.error("[AcademicPage] Error al cargar aulas:", err);
-      loadCourseCounts([]);
+      console.error("[AcademicPage] Error al cargar aulas del docente:", err);
+      loadCourseCounts(["__sin_asignar__"]);
     }
   };
 

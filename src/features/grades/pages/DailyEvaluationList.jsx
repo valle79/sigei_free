@@ -5,6 +5,13 @@ import toast from 'react-hot-toast'
 import apiClient from '@/core/api/apiClient'
 import { dailyEvaluationService } from '../services/DailyEvaluation.service'
 import { DAILY_EVALUATION_STATUS_OPTIONS, getStatusClass, getStatusLabel } from '../models/dailyEvaluation.model'
+import { ArrowLeft, BarChart2 } from 'lucide-react'
+import { generateDailyEvaluationsReport } from '../services/dailyEvaluationReportService'
+import {
+  alertConfirmDelete,
+  alertSuccess,
+  alertError,
+} from '@/shared/components/feedback'
 
 const PAGE_SIZE = 10
 
@@ -20,6 +27,9 @@ export default function DailyEvaluationList() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
+  const [institution, setInstitution] = useState(null)
+  const [classroom, setClassroom] = useState(null)
+  const [generandoReporte, setGenerandoReporte] = useState(false)
 
   useEffect(() => { loadEvaluations() }, [])
 
@@ -27,6 +37,19 @@ export default function DailyEvaluationList() {
     try {
       setLoading(true)
       setError(null)
+
+      // Cargar institución y aula del docente
+      if (user?.institutionId) {
+        try {
+          const { data: instData } = await apiClient.get(`/api/institutions/${user.institutionId}`)
+          setInstitution(instData?.data || instData)
+        } catch {}
+        try {
+          const { data: clData } = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`)
+          const classrooms = clData?.data || clData || []
+          setClassroom(Array.isArray(classrooms) ? classrooms[0] : null)
+        } catch {}
+      }
       const data = await dailyEvaluationService.list()
       // Filtrar solo las del docente logueado
       const mine = data.filter(e => e.teacherId === user?.userId)
@@ -92,32 +115,49 @@ export default function DailyEvaluationList() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('¿Estás seguro de eliminar esta evaluación?')) return
+    const confirm = await alertConfirmDelete('evaluación')
+    if (!confirm.isConfirmed) return
     try {
       await dailyEvaluationService.delete(id)
+      await alertSuccess('Evaluación eliminada correctamente', '¡Eliminada!')
       loadEvaluations()
     } catch {
-      setError('Error al eliminar la evaluación.')
+      await alertError('Error al eliminar la evaluación.')
     }
   }
 
   const handleFinalize = async (id) => {
-    if (!window.confirm('¿Estás seguro de finalizar esta evaluación? No podrás editarla después.')) return
+    const confirm = await alertConfirmDelete('evaluación')
+    if (!confirm.isConfirmed) return
     try {
       await dailyEvaluationService.finalize(id)
-      toast.success('Evaluación finalizada exitosamente')
+      await alertSuccess('Evaluación finalizada exitosamente', '¡Finalizada!')
       loadEvaluations()
     } catch (err) {
-      console.error('[DailyEvalList] Error al finalizar:', err)
       const errorMsg = err.response?.data?.message || err.message || 'Error al finalizar'
-      
       if (errorMsg.includes('incompleta') || errorMsg.includes('incomplete')) {
-        toast.error('No se puede finalizar: hay estudiantes sin calificar')
-        setError('No se puede finalizar: todos los estudiantes deben tener una calificación.')
+        await alertError('No se puede finalizar: todos los estudiantes deben tener una calificación.', 'Evaluación incompleta')
       } else {
-        toast.error(errorMsg)
-        setError('Error al finalizar la evaluación.')
+        await alertError(errorMsg, 'Error al finalizar')
       }
+    }
+  }
+
+  const handleReporte = async () => {
+    try {
+      setGenerandoReporte(true)
+      await generateDailyEvaluationsReport({
+        evaluations,
+        courses,
+        competencies,
+        institution,
+        classroom,
+        user,
+      })
+    } catch (err) {
+      await alertError(err.message, 'Error al generar reporte')
+    } finally {
+      setGenerandoReporte(false)
     }
   }
 
@@ -151,15 +191,35 @@ export default function DailyEvaluationList() {
       {/* Header */}
       <div className="mb-6 flex justify-between items-center">
         <div>
+          <button
+            onClick={() => navigate('/docente/calificaciones')}
+            className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-700 mb-2 transition-colors group"
+          >
+            <ArrowLeft size={15} className="group-hover:-translate-x-1 transition-transform" />
+            Volver a Calificaciones
+          </button>
           <h1 className="text-3xl font-bold text-gray-900">Evaluaciones Diarias</h1>
           <p className="mt-2 text-sm text-gray-600">Gestiona las evaluaciones diarias de tus estudiantes</p>
         </div>
-        <button
-          onClick={() => navigate('/docente/evaluaciones-diarias/nueva')}
-          className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-md shadow-sm"
-        >
-          Nueva Evaluación Diaria
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleReporte}
+            disabled={generandoReporte || !evaluations.length}
+            className="flex items-center gap-2 px-4 py-2 border border-indigo-200 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
+          >
+            {generandoReporte
+              ? <div className="w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+              : <BarChart2 size={14} />
+            }
+            Reportes
+          </button>
+          <button
+            onClick={() => navigate('/docente/evaluaciones-diarias/nueva')}
+            className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors"
+          >
+            Nueva Evaluación Diaria
+          </button>
+        </div>
       </div>
 
       {/* Error */}

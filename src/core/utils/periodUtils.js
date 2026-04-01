@@ -42,8 +42,41 @@ export function getPeriodDateRange(periodType, periodNumber) {
   return ranges[periodNumber]?.label || ''
 }
 
-// Utilidad para saber las fechas de inicio y fin de un bloque
-// Útil para filtrar evaluaciones diarias por período
+// Días antes del fin del bimestre en que se habilita generar boletas
+const DIAS_HABILITACION_BOLETAS = 5
+
+/**
+ * Retorna si hoy está dentro de la ventana permitida para generar boletas.
+ * Se habilita DIAS_HABILITACION_BOLETAS días antes del fin del bimestre
+ * y hasta el último día del mismo.
+ */
+export function isBoletaGenerationAllowed(periodType, periodNumber, year = new Date().getFullYear()) {
+  const ranges = periodType === 'BIMESTRE' ? BIMESTRE_RANGES : TRIMESTRE_RANGES
+  const range = ranges[periodNumber]
+  if (!range) return false
+
+  const now = new Date()
+  const endDate = new Date(year, range.endMonth - 1, range.endDay)
+  const startWindow = new Date(endDate)
+  startWindow.setDate(startWindow.getDate() - DIAS_HABILITACION_BOLETAS)
+
+  return now >= startWindow && now <= endDate
+}
+
+/**
+ * Retorna la fecha desde la que se podrá generar boletas (para mostrar al usuario).
+ */
+export function getBoletaWindowStart(periodType, periodNumber, year = new Date().getFullYear()) {
+  const ranges = periodType === 'BIMESTRE' ? BIMESTRE_RANGES : TRIMESTRE_RANGES
+  const range = ranges[periodNumber]
+  if (!range) return null
+
+  const endDate = new Date(year, range.endMonth - 1, range.endDay)
+  const startWindow = new Date(endDate)
+  startWindow.setDate(startWindow.getDate() - DIAS_HABILITACION_BOLETAS)
+  return startWindow
+}
+
 export function getPeriodDates(periodType, periodNumber, year = new Date().getFullYear()) {
   const ranges = periodType === 'BIMESTRE' ? BIMESTRE_RANGES : TRIMESTRE_RANGES
   const range = ranges[periodNumber]

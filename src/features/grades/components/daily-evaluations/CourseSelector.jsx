@@ -36,15 +36,16 @@ export default function CourseSelector({ classroom, onSelect, onBack }) {
           .filter(r => r !== null)
           .map(r => r.data)
         
-        // Filtrar cursos por nivel de edad del aula (si el aula tiene nivel)
-        const filteredCourses = classroom.ageLevel 
-          ? allCourses.filter(course => course.ageLevel === classroom.ageLevel)
+        // Filtrar cursos por nivel de edad del aula
+        const classroomAge = classroom.classroomAge || classroom.age || classroom.ageLevel
+        const filteredCourses = classroomAge
+          ? allCourses.filter(course => course.ageLevel === classroomAge)
           : allCourses
         
         setCourses(filteredCourses)
         
         if (filteredCourses.length === 0 && allCourses.length > 0) {
-          toast.info(`No hay cursos de ${classroom.ageLevel} años para esta aula`)
+          toast.info(`No hay cursos para el nivel "${classroomAge}" en esta aula`)
         }
       } catch (error) {
         toast.error('Error al cargar cursos')

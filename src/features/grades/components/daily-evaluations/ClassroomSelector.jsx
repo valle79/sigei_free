@@ -62,9 +62,9 @@ export default function ClassroomSelector({ onSelect }) {
                   <Building2 className="text-indigo-600" size={24} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900">{classroom.name}</h3>
+                  <h3 className="font-semibold text-gray-900">{classroom.name || classroom.classroomName}</h3>
                   <p className="text-sm text-gray-600 mt-1">
-                    Grado: {classroom.grade} - Sección: {classroom.section}
+                    Edad: {classroom.classroomAge || classroom.age || 'Sin nivel'}
                   </p>
                 </div>
               </div>

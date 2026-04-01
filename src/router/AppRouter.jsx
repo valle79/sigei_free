@@ -1,5 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "@/core/auth/AuthContext";
+import apiClient from "@/core/api/apiClient";
+import { useState, useEffect } from "react";
 import ProtectedRoute from "@/core/auth/ProtectedRoute";
 import { MainLayout } from "@/shared/components/layout";
 import { EnDesarrollo } from "@/shared/components/feedback";
@@ -61,6 +63,39 @@ function RootRedirect() {
      }
 
      return <Navigate to="/login" replace />;
+}
+
+// Redirige al docente al nivel de edad de su aula asignada
+function DocenteCursosRedirect() {
+     const { user } = useAuth();
+     const [target, setTarget] = useState(null);
+
+     const AGE_ROUTE = {
+          "3 años": "3-anos",
+          "4 años": "4-anos",
+          "5 años": "5-anos",
+     };
+
+     useEffect(() => {
+          if (!user?.userId) return;
+          // Si el perfil ya trae ageLevel, usarlo directo
+          if (user.ageLevel && AGE_ROUTE[user.ageLevel]) {
+               setTarget(AGE_ROUTE[user.ageLevel]);
+               return;
+          }
+          // Si no, consultar el aula del docente
+          apiClient.get(`/api/classrooms/teacher/${user.userId}`)
+               .then(({ data }) => {
+                    const classrooms = data?.data || data || [];
+                    const active = classrooms.find(c => c.status === "ACTIVE");
+                    const age = active?.classroomAge;
+                    setTarget(age && AGE_ROUTE[age] ? AGE_ROUTE[age] : "3-anos");
+               })
+               .catch(() => setTarget("3-anos"));
+     }, [user]);
+
+     if (!target) return null; // espera mientras resuelve
+     return <Navigate to={`/docente/cursos/${target}`} replace />;
 }
 
 export default function AppRouter() {
@@ -136,7 +171,7 @@ export default function AppRouter() {
 
                     <Route path="cursos/lista" element={<AcademicPage />} />
 
-                    <Route path="cursos" element={<Navigate to="/docente/cursos/4-anos" replace />} />
+                    <Route path="cursos" element={<AcademicPage />} />
                     <Route path="cursos/:age" element={<AcademicByAgePage />} />
                     <Route path="cursos/:age/:courseId" element={<CourseDetailPage />} />
 

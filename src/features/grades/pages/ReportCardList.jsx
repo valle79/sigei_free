@@ -3,71 +3,55 @@ import { useAuth } from '@/core/auth/AuthContext'
 import apiClient from '@/core/api/apiClient'
 import { reportCardsService } from '../services/ReportCard.service'
 import { generarBoletaIndividual, generarBoletasMasivas } from '../services/reportCardGenerator.service'
-import { getCurrentPeriodNumber, getPeriodLabel } from '@/core/utils/periodUtils'
+import { getCurrentPeriodNumber, getPeriodLabel, isBoletaGenerationAllowed, getBoletaWindowStart } from '@/core/utils/periodUtils'
 import { ENDPOINTS } from '@/core/api/endpoints'
+import { useNavigate } from 'react-router-dom'
+import { FileText, Eye, RefreshCw, Download, Users, BookOpen, Clock, BarChart2, ArrowLeft } from 'lucide-react'
+import { generateReportCardsReport } from '../services/reportCardReportService'
+import {
+  alertConfirmCreate,
+  alertConfirmDelete,
+  alertSuccess,
+  alertError,
+} from '@/shared/components/feedback'
 
 const PAGE_SIZE = 10
 
-const IconGenerar = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-  </svg>
-)
-
-const IconVer = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-  </svg>
-)
-
-const IconEditar = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-  </svg>
-)
-
-const IconEliminar = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-  </svg>
-)
-
-const IconPDF = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-  </svg>
-)
-
 async function cargarCursosConCompetencias(institutionId, classroomAge) {
   const encoded = encodeURIComponent(classroomAge)
-  const url = '/api/v1/courses/institution/' + institutionId + '/age-level/' + encoded + '/active'
-  const { data: coursesData } = await apiClient.get(url)
+  const { data: coursesData } = await apiClient.get(
+    '/api/v1/courses/institution/' + institutionId + '/age-level/' + encoded + '/active'
+  )
   const courses = Array.isArray(coursesData) ? coursesData : (coursesData?.data || [])
-
-  console.log('[ReportCardList] Courses:', courses)
-
   const conComp = []
   for (const course of courses) {
     try {
-      // ✅ Opción B: usar la ruta que el gateway ya enruta (/api/v1/bulk/)
-      const { data: bulkData } = await apiClient.get('/api/v1/bulk/course/' + course.id)
-      console.log('[ReportCardList] bulk para curso', course.id, ':', bulkData)
-      conComp.push({
-        id: course.id,
-        name: course.name,
-        competencies: bulkData?.competencies || []
-      })
-    } catch (e) {
-      console.warn('[ReportCardList] No se pudo cargar bulk para curso', course.id, e.message)
+      const { data: compData } = await apiClient.get('/api/v1/competencies/course/' + course.id + '/active')
+      const competencies = Array.isArray(compData) ? compData : (compData?.data || [])
+      conComp.push({ id: course.id, name: course.name, competencies })
+    } catch {
+      conComp.push({ id: course.id, name: course.name, competencies: [] })
     }
   }
   return conComp
 }
 
+function getInitials(student) {
+  return ((student.firstName?.[0] || '') + (student.lastName?.[0] || '')).toUpperCase()
+}
+
+const AVATAR_COLORS = [
+  'bg-violet-100 text-violet-700',
+  'bg-blue-100 text-blue-700',
+  'bg-emerald-100 text-emerald-700',
+  'bg-amber-100 text-amber-700',
+  'bg-rose-100 text-rose-700',
+  'bg-cyan-100 text-cyan-700',
+]
+
 export function ReportCardList() {
   const { user } = useAuth()
-
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -82,61 +66,44 @@ export function ReportCardList() {
   const [progreso, setProgreso] = useState({ current: 0, total: 0 })
   const [periodNumber] = useState(getCurrentPeriodNumber('BIMESTRE'))
   const [academicYear] = useState(new Date().getFullYear())
+  const boletasHabilitadas = isBoletaGenerationAllowed('BIMESTRE', periodNumber, new Date().getFullYear())
+  const ventanaInicio = getBoletaWindowStart('BIMESTRE', periodNumber, new Date().getFullYear())
 
-  useEffect(() => {
-    if (user && user.institutionId) loadAll()
-  }, [user])
+  useEffect(() => { if (user?.institutionId) loadAll() }, [user])
 
   const loadAll = async () => {
     try {
-      setLoading(true)
-      setError(null)
-
+      setLoading(true); setError(null)
       try {
         const { data } = await apiClient.get(ENDPOINTS.INSTITUTIONS.BY_ID(user.institutionId))
         setInstitution(data?.data || data)
-      } catch (_e) {}
-
+      } catch {}
       let cl = null
       try {
         const { data: clData } = await apiClient.get(ENDPOINTS.CLASSROOMS.BY_INSTITUTION(user.institutionId))
         const classrooms = clData?.data || clData || []
         cl = Array.isArray(classrooms) ? classrooms[0] : null
         setClassroom(cl)
-      } catch (err) {
-        console.warn('[ReportCardList] Aulas:', err.message)
-      }
-
+      } catch {}
       if (cl) {
         try {
           const { data: stData } = await apiClient.get(ENDPOINTS.STUDENTS.BY_CLASSROOM(cl.id))
           const list = stData?.data || stData || []
           setStudents(Array.isArray(list) ? list : [])
-        } catch (err) {
-          console.warn('[ReportCardList] Estudiantes:', err.message)
-        }
-
+        } catch {}
         try {
           const conComp = await cargarCursosConCompetencias(user.institutionId, cl.classroomAge)
-          console.log('[ReportCardList] CursosConCompetencias:', conComp.length)
           setCursosConCompetencias(conComp)
-        } catch (err) {
-          console.warn('[ReportCardList] Cursos:', err.message)
-        }
-
+        } catch {}
         try {
           const boletas = await reportCardsService.getMyReportCards(cl.id)
           const arr = Array.isArray(boletas) ? boletas : []
           const idx = {}
-          arr.forEach(b => {
-            if (!idx[b.studentId]) idx[b.studentId] = []
-            idx[b.studentId].push(b)
-          })
+          arr.forEach(b => { if (!idx[b.studentId]) idx[b.studentId] = []; idx[b.studentId].push(b) })
           setBoletasPorEstudiante(idx)
-        } catch (_e) {}
+        } catch {}
       }
-    } catch (err) {
-      console.error('[ReportCardList]', err)
+    } catch {
       setError('Error al cargar los datos.')
     } finally {
       setLoading(false)
@@ -152,50 +119,74 @@ export function ReportCardList() {
   }
 
   const handleGenerarIndividual = async (student) => {
+    if (!boletasHabilitadas) {
+      await alertError(
+        `La generación de boletas se habilita ${ventanaInicio ? ventanaInicio.toLocaleDateString('es-PE', { day: '2-digit', month: 'long' }) : ''} (5 días antes del fin del bimestre).`,
+        'Fuera del período permitido'
+      )
+      return
+    }
     try {
-      setGenerando(true)
-      setGenerandoId(student.id)
+      setGenerando(true); setGenerandoId(student.id)
       const cursos = await getCursos()
-      if (!classroom) { alert('No se encontro el aula.'); return }
-      if (!cursos.length) { alert('No se pudieron cargar los cursos.'); return }
-      await generarBoletaIndividual({
-        student, classroom, user, institution,
-        cursosConCompetencias: cursos,
-        periodNumber, academicYear, reportCardsService,
-      })
+      if (!classroom || !cursos.length) {
+        await alertError('Faltan datos del aula o cursos.')
+        return
+      }
+      await generarBoletaIndividual({ student, classroom, user, institution, cursosConCompetencias: cursos, periodNumber, academicYear, reportCardsService })
+      await alertSuccess(`Boleta generada para ${student.firstName} ${student.lastName}`, '¡Generada!')
       await loadAll()
     } catch (err) {
-      console.error('[ReportCardList] Error generando:', err)
-      alert('Error: ' + err.message)
+      await alertError(err.message, 'Error al generar boleta')
     } finally {
-      setGenerando(false)
-      setGenerandoId(null)
+      setGenerando(false); setGenerandoId(null)
     }
   }
 
   const handleGenerarMasivo = async () => {
-    if (!students.length) { alert('No hay estudiantes'); return }
-    if (!window.confirm('Generar boletas para ' + students.length + ' estudiantes?')) return
+    if (!boletasHabilitadas) {
+      await alertError(
+        `La generación de boletas se habilita ${ventanaInicio ? ventanaInicio.toLocaleDateString('es-PE', { day: '2-digit', month: 'long' }) : ''} (5 días antes del fin del bimestre).`,
+        'Fuera del período permitido'
+      )
+      return
+    }
+    if (!students.length) { await alertError('No hay estudiantes en esta aula.'); return }
+    const confirm = await alertConfirmCreate(`boletas para ${students.length} estudiantes`)
+    if (!confirm.isConfirmed) return
     try {
-      setGenerando(true)
-      setProgreso({ current: 0, total: students.length })
+      setGenerando(true); setProgreso({ current: 0, total: students.length })
       const cursos = await getCursos()
-      if (!cursos.length) { alert('No se pudieron cargar los cursos.'); return }
-      const res = await generarBoletasMasivas({
-        students, classroom, user, institution,
-        cursosConCompetencias: cursos,
-        periodNumber, academicYear, reportCardsService,
-        onProgress: (c, t) => setProgreso({ current: c, total: t }),
-      })
+      if (!cursos.length) { await alertError('No se pudieron cargar los cursos.'); return }
+      const res = await generarBoletasMasivas({ students, classroom, user, institution, cursosConCompetencias: cursos, periodNumber, academicYear, reportCardsService, onProgress: (c, t) => setProgreso({ current: c, total: t }) })
       const ok = res.filter(r => r.success).length
-      const fail = res.filter(r => !r.success).length
-      alert(ok + ' generadas, ' + fail + ' con error.')
+      await alertSuccess(`${ok} boletas generadas correctamente.`, '¡Completado!')
       await loadAll()
     } catch (err) {
-      alert('Error: ' + err.message)
+      await alertError(err.message, 'Error al generar boletas')
     } finally {
-      setGenerando(false)
-      setProgreso({ current: 0, total: 0 })
+      setGenerando(false); setProgreso({ current: 0, total: 0 })
+    }
+  }
+
+  const [generandoReporte, setGenerandoReporte] = useState(false)
+
+  const handleReporte = async () => {
+    try {
+      setGenerandoReporte(true)
+      await generateReportCardsReport({
+        students,
+        classroom,
+        institution,
+        boletasPorEstudiante,
+        periodNumber,
+        academicYear,
+        periodLabel: getPeriodLabel('BIMESTRE', periodNumber),
+      })
+    } catch (err) {
+      await alertError(err.message, 'Error al generar reporte')
+    } finally {
+      setGenerandoReporte(false)
     }
   }
 
@@ -210,74 +201,157 @@ export function ReportCardList() {
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const generadas = Object.values(boletasPorEstudiante).filter(b =>
+    b.some(x => x.periodNumber === periodNumber && x.academicYear === academicYear)
+  ).length
+  const pendientes = students.length - generadas
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600" />
-      </div>
-    )
-  }
-
-  const progresoWidth = progreso.total > 0 ? String(Math.round(progreso.current / progreso.total * 100)) + '%' : '0%'
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-64 gap-3">
+      <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+      <p className="text-sm text-gray-400">Cargando libretas...</p>
+    </div>
+  )
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div className="max-w-6xl mx-auto px-4 py-6">
 
-      <div className="mb-6 flex justify-between items-start flex-wrap gap-3">
+      {/* Header */}
+      <div className="flex items-start justify-between flex-wrap gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Libretas de Notas</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Aula: <strong>{classroom ? classroom.classroomName : '—'}</strong>
-            {' · '}
+          <button
+            onClick={() => navigate('/docente/calificaciones')}
+            className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-700 mb-2 transition-colors group"
+          >
+            <ArrowLeft size={15} className="group-hover:-translate-x-1 transition-transform" />
+            Volver a Calificaciones
+          </button>
+          <h1 className="text-2xl font-bold text-gray-900">Libretas de Notas</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Aula: <span className="font-medium text-gray-700">{classroom?.classroomName || '—'}</span>
+            <span className="mx-2 text-gray-300">·</span>
             {getPeriodLabel('BIMESTRE', periodNumber)} {academicYear}
-            {' · '}
+            <span className="mx-2 text-gray-300">·</span>
             {students.length} estudiantes
           </p>
         </div>
         <button
           onClick={handleGenerarMasivo}
           disabled={generando || !students.length}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg shadow disabled:opacity-50 transition-colors"
+          className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-emerald-700 bg-transparent border-2 border-emerald-500 hover:bg-emerald-50 rounded-xl disabled:opacity-50 transition-all active:scale-95"
         >
-          <IconGenerar />
-          {generando && progreso.total > 0 ? 'Generando ' + progreso.current + '/' + progreso.total + '...' : 'Generar Boletas Masivas'}
+          <FileText size={16} />
+          {generando && progreso.total > 0 ? `Generando ${progreso.current}/${progreso.total}...` : 'Generar Boletas Masivas'}
         </button>
       </div>
 
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
+          <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center">
+            <Users size={18} className="text-indigo-600" />
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-gray-900">{students.length}</p>
+            <p className="text-xs text-gray-400">Total estudiantes</p>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
+          <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center">
+            <BookOpen size={18} className="text-emerald-600" />
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-emerald-600">{generadas}</p>
+            <p className="text-xs text-gray-400">Boletas generadas</p>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
+          <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center">
+            <Clock size={18} className="text-amber-500" />
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-amber-500">{pendientes}</p>
+            <p className="text-xs text-gray-400">Pendientes</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Progress bar masivo */}
       {generando && progreso.total > 0 && (
-        <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-          <div className="flex justify-between text-sm text-blue-700 mb-2">
+        <div className="mb-4 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
+          <div className="flex justify-between text-sm text-indigo-700 mb-2 font-medium">
             <span>Generando boletas...</span>
             <span>{progreso.current} / {progreso.total}</span>
           </div>
-          <div className="w-full bg-blue-200 rounded-full h-2">
-            <div className="bg-blue-600 h-2 rounded-full transition-all duration-300" style={{ width: progresoWidth }} />
+          <div className="w-full bg-indigo-100 rounded-full h-2">
+            <div className="bg-indigo-500 h-2 rounded-full transition-all duration-300"
+              style={{ width: progreso.total > 0 ? `${Math.round(progreso.current / progreso.total * 100)}%` : '0%' }} />
           </div>
         </div>
       )}
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex justify-between">
+        <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600 flex justify-between items-center">
           <span>{error}</span>
-          <button onClick={loadAll} className="underline">Reintentar</button>
+          <button onClick={loadAll} className="text-red-700 font-medium underline">Reintentar</button>
         </div>
       )}
 
+      {/* Search + actions */}
       <div className="flex gap-3 mb-4">
-        <input
-          type="text"
-          placeholder="Buscar estudiante por nombre o codigo..."
-          value={searchQuery}
-          onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1) }}
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-        />
-        <button onClick={loadAll} className="px-4 py-2 border border-gray-300 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition-colors">
+        <div className="relative flex-1">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            placeholder="Buscar estudiante por nombre o código..."
+            value={searchQuery}
+            onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1) }}
+            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white shadow-sm"
+          />
+        </div>
+        <button
+          onClick={loadAll}
+          className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 text-gray-500 rounded-xl text-sm hover:bg-gray-50 transition-colors shadow-sm"
+        >
+          <RefreshCw size={14} />
           Actualizar
+        </button>
+        <button
+          onClick={handleReporte}
+          disabled={generandoReporte || !students.length}
+          className="flex items-center gap-2 px-4 py-2.5 border border-indigo-200 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
+        >
+          {generandoReporte
+            ? <div className="w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+            : <BarChart2 size={14} />
+          }
+          Reportes
         </button>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      {/* Aviso fuera de ventana */}
+      {!boletasHabilitadas && (
+        <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
+          <Clock size={18} className="text-amber-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-amber-700">Generación de boletas no disponible</p>
+            <p className="text-xs text-amber-600 mt-0.5">
+              Se habilitará el{' '}
+              <strong>
+                {ventanaInicio
+                  ? ventanaInicio.toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' })
+                  : '—'}
+              </strong>
+              {' '}(5 días antes del fin del {getPeriodLabel('BIMESTRE', periodNumber)}).
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Table */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <table className="min-w-full divide-y divide-gray-100">
           <thead>
             <tr className="bg-gray-50">
@@ -285,91 +359,74 @@ export function ReportCardList() {
               <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">CUI</th>
               <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Periodo</th>
               <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
-              <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">PDF</th>
               <th className="px-5 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {paginated.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-6 py-16 text-center text-sm text-gray-400">
-                  No hay estudiantes registrados en esta aula
+                <td colSpan={5} className="px-6 py-16 text-center">
+                  <Users size={36} className="mx-auto text-gray-200 mb-2" />
+                  <p className="text-sm text-gray-400">No hay estudiantes en esta aula</p>
                 </td>
               </tr>
             )}
-            {paginated.map(student => {
+            {paginated.map((student, idx) => {
               const boletas = boletasPorEstudiante[student.id] || []
               const boletaActual = boletas.find(b => b.periodNumber === periodNumber && b.academicYear === academicYear)
               const tieneBoletaHoy = !!boletaActual
               const isGenerandoEste = generandoId === student.id
-              const pdfUrl = boletaActual ? boletaActual.pdfUrl : null
+              const pdfUrl = boletaActual?.pdfUrl || null
+              const avatarColor = AVATAR_COLORS[idx % AVATAR_COLORS.length]
+              const fullName = `${student.lastName || ''} ${student.motherLastName ? student.motherLastName + ' ' : ''}, ${student.firstName || ''}`
 
               return (
                 <tr key={student.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-5 py-4">
+                  <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-semibold text-xs flex-shrink-0">
-                        {student.firstName ? student.firstName[0] : ''}{student.lastName ? student.lastName[0] : ''}
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0 ${avatarColor}`}>
+                        {getInitials(student)}
                       </div>
-                      <p className="text-sm font-medium text-gray-900">
-                        {student.lastName} {student.motherLastName}, {student.firstName}
-                      </p>
+                      <p className="text-sm font-medium text-gray-900">{fullName}</p>
                     </div>
                   </td>
-                  <td className="px-5 py-4 text-sm text-gray-500 font-mono">{student.cui || '—'}</td>
-                  <td className="px-5 py-4 text-sm text-gray-600">{getPeriodLabel('BIMESTRE', periodNumber)} {academicYear}</td>
-                  <td className="px-5 py-4">
-                    {tieneBoletaHoy ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                        <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                        Generada
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                        Pendiente
-                      </span>
-                    )}
+                  <td className="px-5 py-3.5 text-sm text-gray-400 font-mono">{student.cui || '—'}</td>
+                  <td className="px-5 py-3.5 text-sm text-gray-500">{getPeriodLabel('BIMESTRE', periodNumber)} {academicYear}</td>
+                  <td className="px-5 py-3.5">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${tieneBoletaHoy ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-600'}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${tieneBoletaHoy ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                      {tieneBoletaHoy ? 'Generada' : 'Pendiente'}
+                    </span>
                   </td>
-                  <td className="px-5 py-4">
-                    {pdfUrl ? (
-                      <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors">
-                        <IconPDF />
-                        Ver PDF
-                      </a>
-                    ) : (
-                      <span className="text-xs text-gray-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={() => handleGenerarIndividual(student)}
                         disabled={generando}
-                        title={tieneBoletaHoy ? 'Regenerar boleta' : 'Generar boleta'}
-                        className={'p-1.5 rounded-lg transition-colors disabled:opacity-40 ' + (tieneBoletaHoy ? 'text-amber-600 hover:bg-amber-50' : 'text-green-600 hover:bg-green-50')}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 ${tieneBoletaHoy ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
                       >
-                        {isGenerandoEste ? (
-                          <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <IconGenerar />
-                        )}
+                        {isGenerandoEste
+                          ? <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          : <FileText size={12} />
+                        }
+                        {tieneBoletaHoy ? 'Regenerar' : 'Generar'}
                       </button>
                       {pdfUrl ? (
-                        <a href={pdfUrl} target="_blank" rel="noopener noreferrer" title="Ver PDF" className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors">
-                          <IconVer />
+                        <a
+                          href={pdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all"
+                        >
+                          <Eye size={12} />
+                          Ver PDF
                         </a>
                       ) : (
-                        <button disabled title="No hay PDF aun" className="p-1.5 rounded-lg text-blue-300 cursor-not-allowed opacity-30">
-                          <IconVer />
+                        <button disabled className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-50 text-gray-300 cursor-not-allowed">
+                          <Download size={12} />
+                          PDF
                         </button>
                       )}
-                      <button disabled title="Solo administrador puede editar" className="p-1.5 rounded-lg text-indigo-300 cursor-not-allowed opacity-30">
-                        <IconEditar />
-                      </button>
-                      <button disabled title="Solo administrador puede eliminar" className="p-1.5 rounded-lg text-red-300 cursor-not-allowed opacity-30">
-                        <IconEliminar />
-                      </button>
                     </div>
                   </td>
                 </tr>
@@ -380,14 +437,19 @@ export function ReportCardList() {
 
         {filtered.length > PAGE_SIZE && (
           <div className="px-5 py-3 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
-            <p className="text-xs text-gray-500">
-              Mostrando <span className="font-medium">{(currentPage - 1) * PAGE_SIZE + 1}</span> de <span className="font-medium">{filtered.length}</span> estudiantes
+            <p className="text-xs text-gray-400">
+              Mostrando {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} de {filtered.length} estudiantes
             </p>
-            <div className="flex gap-1">
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1 text-xs text-gray-500 rounded-lg hover:bg-gray-200 disabled:opacity-30 transition-colors">
+            <div className="flex gap-2">
+              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                className="px-3 py-1.5 text-xs font-medium text-gray-500 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-30 transition-colors">
                 Anterior
               </button>
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1 text-xs text-gray-500 rounded-lg hover:bg-gray-200 disabled:opacity-30 transition-colors">
+              <span className="px-3 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg">
+                {currentPage} / {totalPages}
+              </span>
+              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                className="px-3 py-1.5 text-xs font-medium text-gray-500 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-30 transition-colors">
                 Siguiente
               </button>
             </div>

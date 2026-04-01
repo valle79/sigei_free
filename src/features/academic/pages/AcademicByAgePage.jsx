@@ -5,6 +5,7 @@ import { courseService } from "../services/academicService";
 import { AGE_LEVELS, AGE_LEVEL_LABELS } from "../models/academicModel";
 import CoursesByAge from "../components/CoursesByAge";
 import CourseFormModal from "../components/CourseFormModal";
+import apiClient from "@/core/api/apiClient";
 import { ArrowLeft, Filter, Plus, Search } from "lucide-react";
 
 const BACK_ROUTE_BY_ROLE = {
@@ -33,9 +34,12 @@ export default function AcademicByAgePage() {
     "5-anos": AGE_LEVELS.CINCO_ANOS,
   };
 
-  const ageLevel  = ageMapping[age];
-  const canManage = MANAGE_ROLES.includes(role);
-  const backRoute = BACK_ROUTE_BY_ROLE[role] ?? "/docente/cursos";
+  const ageLevel      = ageMapping[age];
+  const canManage     = MANAGE_ROLES.includes(role);
+  const backRoute     = BACK_ROUTE_BY_ROLE[role] ?? "/docente/cursos";
+  // Para DOCENTE: solo puede ver el nivel de edad de su aula asignada
+  const docenteLevel  = user?.ageLevel;
+  const hasAgeAccess  = canManage || !docenteLevel || docenteLevel === ageLevel;
 
   const initialFilter = searchParams.get("filter") ?? "ACTIVE";
 
@@ -50,19 +54,28 @@ export default function AcademicByAgePage() {
   }, [ageLevel, statusFilter, user]);
 
   const loadCourses = async () => {
+    if (!hasAgeAccess) return;
     try {
       setLoading(true);
-      const data = canManage
-        ? await courseService.getAllByInstitution(user.institutionId)
-        : await courseService.getActiveByInstitution(user.institutionId);
+      let list = [];
 
-      const list = Array.isArray(data) ? data : data?.data || [];
-      let filtered = list.filter((c) => c.ageLevel === ageLevel);
+      if (canManage) {
+        const data = statusFilter === "INACTIVE"
+          ? await courseService.getAllByInstitution(user.institutionId)
+          : await courseService.getAllByInstitution(user.institutionId);
+        list = Array.isArray(data) ? data : data?.data || [];
+        list = list.filter((c) => c.ageLevel === ageLevel);
+        if (statusFilter === "ACTIVE")        list = list.filter((c) => c.status === "ACTIVE");
+        else if (statusFilter === "INACTIVE") list = list.filter((c) => c.status === "INACTIVE");
+      } else {
+        // DOCENTE: usa el endpoint filtrado por institución + ageLevel directamente
+        const { data } = await apiClient.get(
+          `/api/v1/courses/institution/${user.institutionId}/age-level/${encodeURIComponent(ageLevel)}/active`
+        );
+        list = Array.isArray(data) ? data : data?.data || [];
+      }
 
-      if (statusFilter === "ACTIVE")        filtered = filtered.filter((c) => c.status === "ACTIVE");
-      else if (statusFilter === "INACTIVE") filtered = filtered.filter((c) => c.status === "INACTIVE");
-
-      setCourses(filtered);
+      setCourses(list);
     } catch (error) {
       console.error("Error al cargar cursos:", error);
     } finally {
@@ -81,6 +94,26 @@ export default function AcademicByAgePage() {
     return (
       <div className="p-6 flex items-center justify-center min-h-screen bg-gray-50">
         <p className="text-red-500 font-medium">Nivel de edad no válido</p>
+      </div>
+    );
+  }
+
+  if (!hasAgeAccess) {
+    return (
+      <div className="p-6 flex items-center justify-center min-h-screen bg-gray-50">
+        <div className="text-center">
+          <p className="text-2xl mb-2">🔒</p>
+          <p className="text-gray-700 font-medium">No tienes acceso a este nivel</p>
+          <p className="text-gray-400 text-sm mt-1">
+            Tu aula corresponde al nivel <strong>{docenteLevel}</strong>
+          </p>
+          <button
+            onClick={() => navigate(backRoute)}
+            className="mt-4 text-sm text-blue-600 hover:underline"
+          >
+            Volver
+          </button>
+        </div>
       </div>
     );
   }
