@@ -20,8 +20,8 @@ export const dailyEvaluationService = {
   },
 
   async delete(evaluationId) {
-    const { data } = await apiClient.delete(`/api/evaluations/${evaluationId}`)
-    return data
+    // No se permite eliminar evaluaciones por transparencia del sistema y trazabilidad de datos
+    throw new Error('No se puede eliminar evaluaciones por políticas de transparencia y trazabilidad del sistema educativo. Las evaluaciones quedan registradas permanentemente.')
   },
 
   async create(payload) {
@@ -43,7 +43,7 @@ export const dailyEvaluationService = {
   },
 
   async finalize(evaluationId) {
-    const { data } = await apiClient.patch(`/api/evaluations/${evaluationId}/finalize`)
+    const { data } = await apiClient.put(`/api/evaluations/${evaluationId}/finalize`)
     return data
   },
 

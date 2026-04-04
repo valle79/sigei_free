@@ -6,14 +6,14 @@ import apiClient from '@/core/api/apiClient'
 import { courseService } from "../services/course.service"
 import { dailyEvaluationService } from "../services/DailyEvaluation.service"
 import { DAILY_EVALUATION_STATUS } from '../models/dailyEvaluation.model'
-import { DateSelector, StudentChecklist } from '../components/daily-evaluations'
+import { EvaluationSetupForm, EvaluationGradesForm } from '../components/daily-evaluations'
 
 export default function DailyEvaluationFlow() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const isInitializing = useRef(true)
 
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState('setup') // 'setup' o 'grades'
   const [classrooms, setClassrooms] = useState([])
   const [classroom, setClassroom] = useState(null)
   const [course, setCourse] = useState(null)
@@ -100,7 +100,6 @@ export default function DailyEvaluationFlow() {
       setCourse(selectedCourse)
 
       await loadCompetencies(selectedCourse.id)
-      setStep(4)
     } catch (err) {
       console.error('[DailyEval] Error general:', err)
       setError(`Error inesperado: ${err.message}`)
@@ -130,18 +129,16 @@ export default function DailyEvaluationFlow() {
     }
   }
 
-  const handleClassroomChange = async (classroomId) => {
+  const handleClassroomChange = async (selectedClassroom) => {
     if (isInitializing.current) return
-    if (!classroomId || classroomId === classroom?.id) return
+    if (!selectedClassroom || selectedClassroom.id === classroom?.id) return
 
-    const selected = classrooms.find(c => c.id === classroomId)
-    if (!selected) return
-    setClassroom(selected)
+    setClassroom(selectedClassroom)
     setCourse(null)
     setCompetency(null)
     setDetails(new Map())
 
-    const level = selected?.classroomAge
+    const level = selectedClassroom?.classroomAge
     if (!level) {
       toast.error('El aula seleccionada no tiene nivel de edad configurado')
       return
@@ -167,13 +164,12 @@ export default function DailyEvaluationFlow() {
     }
   }
 
-  const handleCourseChange = async (courseId) => {
-    const selected = courses.find(c => c.id === courseId)
-    if (!selected) return
-    setCourse(selected)
+  const handleCourseChange = async (selectedCourse) => {
+    if (!selectedCourse) return
+    setCourse(selectedCourse)
     setCompetency(null)
     setDetails(new Map())
-    await loadCompetencies(selected.id)
+    await loadCompetencies(selectedCourse.id)
   }
 
   const handleDetailUpdate = (studentId, competencyId, achievementLevel, observation) => {
@@ -187,6 +183,15 @@ export default function DailyEvaluationFlow() {
       })
       return newMap
     })
+  }
+
+  const handleContinueToGrades = () => {
+    setStep('grades')
+  }
+
+  const handleBackToSetup = () => {
+    setStep('setup')
+    setDetails(new Map())
   }
 
   const handleSave = async () => {
@@ -216,24 +221,21 @@ export default function DailyEvaluationFlow() {
       const evaluationId = await dailyEvaluationService.create(payload)
       console.log('[DailyEval] evaluationId:', evaluationId)
 
-      // ✅ Validar que evaluationId sea válido antes de continuar
       if (!evaluationId || evaluationId === 'undefined') {
         throw new Error('El servidor no devolvió un ID de evaluación válido')
       }
 
       const createdDetails = await dailyEvaluationService.getDetails(evaluationId)
       console.log('[DailyEval] createdDetails:', createdDetails)
-      console.log('[DailyEval] createdDetails RAW:', JSON.stringify(createdDetails))
 
       await Promise.all(
         detailsArray.map(d => {
           const cd = createdDetails.find(
             c => c.studentId === d.studentId && c.competencyId === d.competencyId
           )
-          // ✅ FIX: se pasa evaluationId junto con detailId, achievementLevel y observation
           return cd
             ? dailyEvaluationService.updateDetail({
-                evaluationId,          // ← era undefined antes
+                evaluationId,
                 detailId: cd.id,
                 achievementLevel: d.achievementLevel,
                 observation: d.observation
@@ -269,7 +271,6 @@ export default function DailyEvaluationFlow() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
           <span>⚠️</span>
@@ -287,147 +288,42 @@ export default function DailyEvaluationFlow() {
 
       <h1 className="text-2xl font-bold mb-6">Nueva Evaluación Diaria</h1>
 
-      <form onSubmit={e => e.preventDefault()} className="space-y-4">
+      {step === 'setup' && (
+        <EvaluationSetupForm
+          classrooms={classrooms}
+          classroom={classroom}
+          setClassroom={handleClassroomChange}
+          courses={courses}
+          course={course}
+          setCourse={handleCourseChange}
+          competencies={competencies}
+          competency={competency}
+          setCompetency={setCompetency}
+          evaluationDate={evaluationDate}
+          setEvaluationDate={setEvaluationDate}
+          institutionName={institutionName}
+          user={user}
+          loadingCompetencies={loadingCompetencies}
+          onContinue={handleContinueToGrades}
+          onBack={() => navigate('/docente/evaluaciones-diarias')}
+        />
+      )}
 
-        <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg text-sm flex flex-wrap gap-6">
-          <span>
-            👤 Profesor: <strong>{user?.firstName} {user?.lastName}</strong>
-          </span>
-          <span>
-            🏫 Institución: <strong>{institutionName || '—'}</strong>
-          </span>
-        </div>
-
-        <div className="p-4 bg-white border rounded-lg shadow-sm">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="classroom-select"
-                className="text-xs font-medium text-gray-500 uppercase tracking-wide"
-              >
-                🏫 Aula
-              </label>
-              <select
-                id="classroom-select"
-                value={classroom?.id || ''}
-                onChange={e => handleClassroomChange(e.target.value)}
-                disabled={!classrooms.length}
-                className="px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-400"
-              >
-                {!classrooms.length && (
-                  <option value="">Sin aulas disponibles</option>
-                )}
-                {classrooms.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.classroomName}{c.classroomAge ? ` (${c.classroomAge})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="course-select"
-                className="text-xs font-medium text-gray-500 uppercase tracking-wide"
-              >
-                📚 Curso
-              </label>
-              <select
-                id="course-select"
-                value={course?.id || ''}
-                onChange={e => handleCourseChange(e.target.value)}
-                disabled={!courses.length}
-                className="px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-400"
-              >
-                {!courses.length && (
-                  <option value="">Sin cursos para este nivel</option>
-                )}
-                {courses.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="competency-select"
-                className="text-xs font-medium text-gray-500 uppercase tracking-wide"
-              >
-                🎯 Competencia
-              </label>
-              <select
-                id="competency-select"
-                value={competency?.id || ''}
-                onChange={e => {
-                  const sel = competencies.find(c => c.id === e.target.value)
-                  setCompetency(sel || null)
-                }}
-                disabled={loadingCompetencies || !competencies.length}
-                className="px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-400"
-              >
-                {loadingCompetencies && <option value="">Cargando...</option>}
-                {!loadingCompetencies && !competencies.length && (
-                  <option value="">Sin competencias</option>
-                )}
-                {!loadingCompetencies &&
-                  competencies.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="evaluation-date"
-                className="text-xs font-medium text-gray-500 uppercase tracking-wide"
-              >
-                📅 Fecha de evaluación
-              </label>
-              <input
-                id="evaluation-date"
-                type="date"
-                value={evaluationDate}
-                onChange={e => setEvaluationDate(e.target.value)}
-                max={new Date().toISOString().split('T')[0]}
-                className="px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-              />
-            </div>
-
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          {step === 4 && (
-            <DateSelector
-              evaluationDate={evaluationDate}
-              status={status}
-              onConfirm={(date, newStatus) => {
-                setEvaluationDate(date)
-                setStatus(newStatus)
-                setStep(5)
-              }}
-            />
-          )}
-          {step === 5 && (
-            <StudentChecklist
-              classroom={classroom}
-              course={course}
-              competency={competency}
-              evaluationDate={evaluationDate}
-              details={details}
-              onDetailUpdate={handleDetailUpdate}
-              onSave={handleSave}
-              loading={loading}
-            />
-          )}
-        </div>
-
-      </form>
+      {step === 'grades' && (
+        <EvaluationGradesForm
+          classroom={classroom}
+          course={course}
+          competency={competency}
+          evaluationDate={evaluationDate}
+          details={details}
+          onDetailUpdate={handleDetailUpdate}
+          onSave={handleSave}
+          onBack={handleBackToSetup}
+          loading={loading}
+          user={user}
+          institutionName={institutionName}
+        />
+      )}
     </div>
   )
 }

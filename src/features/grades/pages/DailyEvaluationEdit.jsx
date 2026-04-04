@@ -140,20 +140,9 @@ export default function DailyEvaluationEdit() {
         })
       )
 
-      // Actualizar fecha de evaluación si cambió
-      const payload = {
-        classroomId: form.classroom?.id,
-        courseId: form.course?.id,
-        teacherId: user?.id || user?.sub || user?.userId || null,
-        academicPeriodId: null,
-        evaluationDate: form.evaluationDate,
-        details: detailsArray.map(d => ({
-          studentId: d.studentId,
-          competencyId: d.competencyId
-        }))
-      }
-
-      await dailyEvaluationService.update(id, payload)
+      // NOTA: No se actualiza la evaluación completa porque el endpoint tiene problemas
+      // Los detalles ya fueron actualizados arriba
+      // Si necesitas cambiar la fecha, tendrías que crear una nueva evaluación
 
       if (form.status === DAILY_EVALUATION_STATUS.FINALIZADO) {
         await dailyEvaluationService.finalize(id)
@@ -221,7 +210,7 @@ export default function DailyEvaluationEdit() {
       )}
 
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Editar Evaluación Diaria</h1>
+        <h1 className="text-2xl font-bold">Editar Notas de Evaluación</h1>
         <button
           onClick={() => navigate('/docente/evaluaciones-diarias')}
           className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 border border-gray-300 rounded-lg hover:bg-gray-50"
@@ -241,12 +230,13 @@ export default function DailyEvaluationEdit() {
         </div>
 
         <div className="p-4 bg-white border rounded-lg shadow-sm">
+          <p className="text-sm text-gray-600 mb-4">Los siguientes campos no se pueden modificar:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
                 🏫 Aula
               </label>
-              <div className="px-3 py-2 bg-gray-50 border rounded-md text-sm text-gray-700">
+              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
                 {form.classroom?.classroomName || '—'}
                 {form.classroom?.classroomAge && (
                   <span className="ml-2 text-xs text-gray-400">
@@ -257,57 +247,34 @@ export default function DailyEvaluationEdit() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="course-select" className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
                 📚 Curso
               </label>
-              <select
-                id="course-select"
-                value={form.course?.id || ''}
-                onChange={e => handleCourseChange(e.target.value)}
-                disabled={!form.courses.length}
-                className="px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-400"
-              >
-                {!form.courses.length && <option value="">Sin cursos para este nivel</option>}
-                {form.courses.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
+                {form.course?.name || '—'}
+              </div>
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="competency-select" className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
                 🎯 Competencia
               </label>
-              <select
-                id="competency-select"
-                value={form.competency?.id || ''}
-                onChange={e => {
-                  const sel = form.competencies.find(c => c.id === e.target.value)
-                  form.setCompetency(sel || null)
-                }}
-                disabled={form.loadingCompetencies || !form.competencies.length}
-                className="px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-400"
-              >
-                {form.loadingCompetencies && <option value="">Cargando...</option>}
-                {!form.loadingCompetencies && !form.competencies.length && <option value="">Sin competencias</option>}
-                {!form.loadingCompetencies && form.competencies.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
+                {form.competency?.name || '—'}
+              </div>
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="evaluation-date" className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
                 📅 Fecha de evaluación
               </label>
-              <input
-                id="evaluation-date"
-                type="date"
-                value={form.evaluationDate}
-                onChange={e => form.setEvaluationDate(e.target.value)}
-                max={new Date().toISOString().split('T')[0]}
-                className="px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-              />
+              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
+                {new Date(form.evaluationDate).toLocaleDateString('es-PE', {
+                  day: '2-digit',
+                  month: 'long',
+                  year: 'numeric'
+                })}
+              </div>
             </div>
           </div>
         </div>
