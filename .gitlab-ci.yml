@@ -5,7 +5,7 @@ stages:
 variables:
      IMAGE_NAME: "oscarochoa01/sigei-web"
      DOCKER_TLS_CERTDIR: ""
-     DEPLOY_WEBHOOK_URL: "https://lab.vallegrande.edu.pe/api/deploy/FtN4R-L7LhWu4t1OHDTeM"
+     DEPLOY_WEBHOOK_URL: "https://sigei.ddns.net/api/deploy/kivBEgk1zA_T414ZsEFAb"
 
 docker_publish:
      stage: docker
