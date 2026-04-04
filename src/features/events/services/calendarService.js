@@ -4,7 +4,6 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 // Normalizar datos del backend (snake_case a camelCase)
 function normalizeCalendar(calendar) {
      if (!calendar) return calendar;
-     console.log("[normalizeCalendar] Normalizando:", calendar);
      const normalized = {
           id: calendar.id,
           institutionId: calendar.institution_id || calendar.institutionId,
@@ -16,7 +15,6 @@ function normalizeCalendar(calendar) {
           createdAt: calendar.created_at || calendar.createdAt,
           updatedAt: calendar.updated_at || calendar.updatedAt,
      };
-     console.log("[normalizeCalendar] Resultado normalizado:", normalized);
      return normalized;
 }
 
@@ -44,16 +42,9 @@ function unwrapApiData(payload) {
 export const calendarService = {
      // Obtener todos los calendarios
      getAll: async () => {
-          console.log("[CalendarService] Obteniendo todos los calendarios");
-          try {
-               const response = await apiClient.get(ENDPOINTS.CALENDARS.BASE);
-               console.log("[CalendarService] Respuesta getAll:", response.data);
-               const calendarsData = unwrapApiData(response.data);
-               return normalizeCalendars(calendarsData);
-          } catch (error) {
-               console.error("[CalendarService] Error en getAll:", error?.response?.data);
-               throw error;
-          }
+          const response = await apiClient.get(ENDPOINTS.CALENDARS.BASE);
+          const calendarsData = unwrapApiData(response.data);
+          return normalizeCalendars(calendarsData);
      },
 
      // Obtener calendario por ID
@@ -65,30 +56,9 @@ export const calendarService = {
 
      // Obtener calendarios por institución
      getByInstitution: async (institutionId) => {
-          console.log("[CalendarService] Obteniendo calendarios para institución:", institutionId);
-          try {
-               const endpoint = ENDPOINTS.CALENDARS.BY_INSTITUTION(institutionId);
-               console.log("[CalendarService] Endpoint:", endpoint);
-               const response = await apiClient.get(endpoint);
-               console.log("[CalendarService] Respuesta completa del GET:", JSON.stringify(response.data, null, 2));
-               console.log("[CalendarService] Tipo de response.data:", typeof response.data);
-               console.log("[CalendarService] Es array?:", Array.isArray(response.data));
-               console.log("[CalendarService] response.data.data existe?:", response.data.data !== undefined);
-               
-               const calendarsData = unwrapApiData(response.data);
-               console.log("[CalendarService] Datos después de extraer wrapper:", JSON.stringify(calendarsData, null, 2));
-               console.log("[CalendarService] ¿Es array?:", Array.isArray(calendarsData));
-               console.log("[CalendarService] Cantidad de calendarios:", Array.isArray(calendarsData) ? calendarsData.length : 'N/A');
-               
-               const normalized = normalizeCalendars(calendarsData);
-               console.log("[CalendarService] Datos normalizados:", JSON.stringify(normalized, null, 2));
-               return normalized;
-          } catch (error) {
-               console.error("[CalendarService] Error al obtener calendarios:", error);
-               console.error("[CalendarService] Status:", error?.response?.status);
-               console.error("[CalendarService] Data:", error?.response?.data);
-               throw error;
-          }
+          const response = await apiClient.get(ENDPOINTS.CALENDARS.BY_INSTITUTION(institutionId));
+          const calendarsData = unwrapApiData(response.data);
+          return normalizeCalendars(calendarsData);
      },
 
      // Obtener calendario con sus eventos
@@ -103,19 +73,9 @@ export const calendarService = {
 
      // Crear calendario
      create: async (calendarData) => {
-          console.log("[CalendarService] Creando calendario con datos:", JSON.stringify(calendarData, null, 2));
-          try {
-               const response = await apiClient.post(ENDPOINTS.CALENDARS.BASE, calendarData);
-               console.log("[CalendarService] Respuesta completa:", JSON.stringify(response.data, null, 2));
-               const calendar = unwrapApiData(response.data);
-               console.log("[CalendarService] Calendario creado:", JSON.stringify(calendar, null, 2));
-               return normalizeCalendar(calendar);
-          } catch (error) {
-               console.error("[CalendarService] Error al crear calendario:", error.message);
-               console.error("[CalendarService] Status:", error?.response?.status);
-               console.error("[CalendarService] Respuesta del error:", JSON.stringify(error?.response?.data, null, 2));
-               throw error;
-          }
+          const response = await apiClient.post(ENDPOINTS.CALENDARS.BASE, calendarData);
+          const calendar = unwrapApiData(response.data);
+          return normalizeCalendar(calendar);
      },
 
      // Importar calendario (con eventos opcionales)

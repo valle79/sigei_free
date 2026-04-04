@@ -71,9 +71,7 @@ export default function EventsPage() {
      // CARGA DE CALENDARIOS
      // ============================================
      const loadCalendars = useCallback(async () => {
-          console.log("[EventsPage] Iniciando carga de calendarios");
           if (!user?.institutionId) {
-               console.error("[EventsPage] Usuario sin institutionId:", user);
                alertError(
                     "No se pudo identificar la institución del usuario. " +
                     "Por favor, cierre sesión y vuelva a iniciar sesión."
@@ -84,11 +82,8 @@ export default function EventsPage() {
 
           try {
                setLoading(true);
-               console.log("[EventsPage] Llamando calendarService.getByInstitution con ID:", user.institutionId);
                const response = await calendarService.getByInstitution(user.institutionId);
-               console.log("[EventsPage] Respuesta recibida:", response);
                const calendarsData = Array.isArray(response) ? response : [];
-               console.log("[EventsPage] Calendarios procesados:", calendarsData);
                setCalendars((previousCalendars) => {
                     // El backend actual lista solo ACTIVE; preservamos INACTIVE locales
                     // para que el usuario pueda verlos al filtrar por inactivos.
@@ -100,7 +95,6 @@ export default function EventsPage() {
                     return [...calendarsData, ...localInactiveCalendars];
                });
           } catch (error) {
-               console.error("[EventsPage] Error completo:", error);
                alertError("Error al cargar calendarios", error?.response?.data?.message || "Error desconocido");
                setCalendars([]);
           } finally {
@@ -134,7 +128,6 @@ export default function EventsPage() {
           if (!selectedCalendar) return;
           
           if (!user?.institutionId) {
-               console.error("Usuario sin institutionId:", user);
                alertError(
                     "No se pudo identificar la institución del usuario. " +
                     "Por favor, cierre sesión y vuelva a iniciar sesión."
@@ -285,7 +278,6 @@ export default function EventsPage() {
 
      const handleSubmitCalendar = async (e) => {
           e.preventDefault();
-          console.log("[EventsPage] handleSubmitCalendar - Datos del formulario:", JSON.stringify(calendarFormData, null, 2));
 
           const validation = validateCalendarDates(calendarFormData.startDate, calendarFormData.endDate);
           if (!validation.valid) {
@@ -298,16 +290,12 @@ export default function EventsPage() {
                
                if (editingCalendarId) {
                     // Modo edición
-                    console.log("[EventsPage] Modo EDICIÓN - ID:", editingCalendarId);
                     const updateData = formatCalendarForUpdate(calendarFormData);
-                    console.log("[EventsPage] Datos formateados para UPDATE:", JSON.stringify(updateData, null, 2));
                     await calendarService.update(editingCalendarId, updateData);
                     alertSuccess("Calendario actualizado correctamente");
                } else {
                     // Modo creación
-                    console.log("[EventsPage] Modo CREACIÓN - Institution ID:", user.institutionId);
                     const createData = formatCalendarForCreate(calendarFormData, user.institutionId);
-                    console.log("[EventsPage] Datos formateados para CREATE:", JSON.stringify(createData, null, 2));
                     await calendarService.create(createData);
                     alertSuccess("Calendario creado correctamente");
                }
@@ -316,7 +304,6 @@ export default function EventsPage() {
                setEditingCalendarId(null);
                loadCalendars();
           } catch (error) {
-               console.error("[EventsPage] Error en handleSubmitCalendar:", error);
                alertApiError(error);
           } finally {
                setSaving(false);
