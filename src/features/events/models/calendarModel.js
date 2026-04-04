@@ -5,6 +5,7 @@ export function createEmptyCalendar() {
      return {
           institutionId: "",
           academicYear: new Date().getFullYear(),
+          academicYearName: "",  // Se mapea desde academic_year_name del backend
           startDate: "",
           endDate: "",
      };
@@ -15,8 +16,10 @@ export function formatCalendarForCreate(calendar, institutionId) {
      return {
           institutionId: institutionId,
           academicYear: parseInt(calendar.academicYear),
+          academicYearName: calendar.academicYearName && calendar.academicYearName.trim() ? calendar.academicYearName.trim() : null,
           startDate: calendar.startDate,
           endDate: calendar.endDate,
+          status: "ACTIVE"
      };
 }
 
@@ -35,6 +38,9 @@ export function validateCalendarDates(startDate, endDate) {
 
 // Obtener el año académico del calendario
 export function getAcademicYearLabel(calendar) {
+     if (calendar.academicYearName) {
+          return `${calendar.academicYear} - ${calendar.academicYearName}`;
+     }
      return `${calendar.academicYear}`;
 }
 
@@ -53,4 +59,24 @@ export function getCalendarDuration(calendar) {
      const diffTime = Math.abs(end - start);
      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
      return diffDays;
+}
+
+// Formatear para enviar al backend (UPDATE)
+export function formatCalendarForUpdate(calendar) {
+     return {
+          academicYear: parseInt(calendar.academicYear),
+          academicYearName: calendar.academicYearName && calendar.academicYearName.trim() ? calendar.academicYearName.trim() : null,
+          startDate: calendar.startDate,
+          endDate: calendar.endDate,
+     };
+}
+
+// Verificar si el calendario está inactivo (borrado lógicamente)
+export function isCalendarInactive(calendar) {
+     return calendar.status === "INACTIVE";
+}
+
+// Verificar si el calendario está activo (estado)
+export function isCalendarActiveStatus(calendar) {
+     return calendar.status === "ACTIVE";
 }

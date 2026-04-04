@@ -19,8 +19,10 @@ import {
 import {
      createEmptyCalendar,
      formatCalendarForCreate,
+     formatCalendarForUpdate,
      validateCalendarDates,
-     isCalendarActive,
+     isCalendarInactive,
+     isCalendarActiveStatus,
      getCalendarDuration
 } from "../models/calendarModel";
 import { useAuth } from "@/core/auth/AuthContext";
@@ -45,8 +47,10 @@ export default function EventsPage() {
      const [selectedCalendar, setSelectedCalendar] = useState(null);
      const [filteredCalendars, setFilteredCalendars] = useState([]);
      const [calendarSearchTerm, setCalendarSearchTerm] = useState("");
+     const [calendarStatusFilter, setCalendarStatusFilter] = useState("ACTIVE");
      const [calendarModalOpen, setCalendarModalOpen] = useState(false);
      const [calendarFormData, setCalendarFormData] = useState(createEmptyCalendar());
+     const [editingCalendarId, setEditingCalendarId] = useState(null);
      
      // Estados para eventos
      const [events, setEvents] = useState([]);
@@ -67,8 +71,9 @@ export default function EventsPage() {
      // CARGA DE CALENDARIOS
      // ============================================
      const loadCalendars = useCallback(async () => {
+          console.log("[EventsPage] Iniciando carga de calendarios");
           if (!user?.institutionId) {
-               console.error("Usuario sin institutionId:", user);
+               console.error("[EventsPage] Usuario sin institutionId:", user);
                alertError(
                     "No se pudo identificar la institución del usuario. " +
                     "Por favor, cierre sesión y vuelva a iniciar sesión."
@@ -79,10 +84,23 @@ export default function EventsPage() {
 
           try {
                setLoading(true);
+               console.log("[EventsPage] Llamando calendarService.getByInstitution con ID:", user.institutionId);
                const response = await calendarService.getByInstitution(user.institutionId);
-               let calendarsData = Array.isArray(response) ? response.map(r => r.data) : [];
-               setCalendars(calendarsData);
+               console.log("[EventsPage] Respuesta recibida:", response);
+               const calendarsData = Array.isArray(response) ? response : [];
+               console.log("[EventsPage] Calendarios procesados:", calendarsData);
+               setCalendars((previousCalendars) => {
+                    // El backend actual lista solo ACTIVE; preservamos INACTIVE locales
+                    // para que el usuario pueda verlos al filtrar por inactivos.
+                    const activeIds = new Set(calendarsData.map((cal) => cal.id));
+                    const localInactiveCalendars = previousCalendars.filter(
+                         (cal) => isCalendarInactive(cal) && !activeIds.has(cal.id)
+                    );
+
+                    return [...calendarsData, ...localInactiveCalendars];
+               });
           } catch (error) {
+               console.error("[EventsPage] Error completo:", error);
                alertError("Error al cargar calendarios", error?.response?.data?.message || "Error desconocido");
                setCalendars([]);
           } finally {
@@ -93,14 +111,21 @@ export default function EventsPage() {
      const filterCalendars = useCallback(() => {
           let filtered = [...calendars];
 
+          if (calendarStatusFilter === "ACTIVE") {
+               filtered = filtered.filter((calendar) => isCalendarActiveStatus(calendar));
+          } else if (calendarStatusFilter === "INACTIVE") {
+               filtered = filtered.filter((calendar) => isCalendarInactive(calendar));
+          }
+
           if (calendarSearchTerm) {
                filtered = filtered.filter(calendar =>
-                    calendar.academicYear?.toString().includes(calendarSearchTerm)
+                    calendar.academicYear?.toString().includes(calendarSearchTerm) ||
+                    calendar.academicYearName?.toLowerCase().includes(calendarSearchTerm.toLowerCase())
                );
           }
 
           setFilteredCalendars(filtered);
-     }, [calendars, calendarSearchTerm]);
+     }, [calendars, calendarSearchTerm, calendarStatusFilter]);
 
      // ============================================
      // CARGA DE EVENTOS (por calendario)
@@ -122,11 +147,7 @@ export default function EventsPage() {
                setLoading(true);
                // Obtener eventos del calendario específico
                const response = await calendarService.getWithEvents(selectedCalendar.id);
-               let eventsData = response.data.events || [];
-               
-               // Filtrar por estado (ACTIVE o INACTIVE)
-               eventsData = eventsData.filter(event => event.status === statusFilter);
-               
+               const eventsData = response.events || [];
                setEvents(eventsData);
           } catch (error) {
                alertError("Error al cargar eventos", error?.response?.data?.message || "Error desconocido");
@@ -134,10 +155,15 @@ export default function EventsPage() {
           } finally {
                setLoading(false);
           }
-     }, [selectedCalendar, statusFilter, user]);
+     }, [selectedCalendar, user]);
 
      const filterEvents = useCallback(() => {
           let filtered = [...events];
+
+          // Filtro por estado
+          if (statusFilter === "ACTIVE" || statusFilter === "INACTIVE") {
+               filtered = filtered.filter((event) => event.status === statusFilter);
+          }
 
           // Filtro por búsqueda
           if (searchTerm) {
@@ -153,7 +179,7 @@ export default function EventsPage() {
           }
 
           setFilteredEvents(filtered);
-     }, [events, searchTerm, typeFilter]);
+     }, [events, searchTerm, typeFilter, statusFilter]);
 
      // ============================================
      // EFFECTS
@@ -190,13 +216,76 @@ export default function EventsPage() {
           setFilteredEvents([]);
      };
 
+     // ============================================
+     // HANDLERS DE CALENDARIOS (Editar, Eliminar, Reactivar)
+     // ============================================
+     const handleOpenEditCalendar = (calendar) => {
+          setEditingCalendarId(calendar.id);
+          setCalendarFormData({
+               ...calendar
+          });
+          setCalendarModalOpen(true);
+     };
+
+     const handleDeleteCalendar = async (calendar) => {
+          const result = await alertConfirmDelete("calendario");
+          if (!result.isConfirmed) return;
+
+          try {
+               setSaving(true);
+               await calendarService.delete(calendar.id);
+               setCalendars((previousCalendars) =>
+                    previousCalendars.map((item) =>
+                         item.id === calendar.id
+                              ? { ...item, status: "INACTIVE" }
+                              : item
+                    )
+               );
+               alertSuccess("Calendario eliminado correctamente");
+
+               // Si el calendario eliminado estaba seleccionado, volver a calendarios
+               if (selectedCalendar?.id === calendar.id) {
+                    setSelectedCalendar(null);
+               }
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setSaving(false);
+          }
+     };
+
+     const handleReactivateCalendar = async (calendar) => {
+          const result = await alertConfirmRestore("calendario");
+          if (!result.isConfirmed) return;
+
+          try {
+               setSaving(true);
+               await calendarService.reactivate(calendar.id);
+               setCalendars((previousCalendars) =>
+                    previousCalendars.map((item) =>
+                         item.id === calendar.id
+                              ? { ...item, status: "ACTIVE" }
+                              : item
+                    )
+               );
+               alertSuccess("Calendario reactivado correctamente");
+               loadCalendars();
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setSaving(false);
+          }
+     };
+
      const handleOpenCreateCalendar = () => {
+          setEditingCalendarId(null);
           setCalendarFormData(createEmptyCalendar());
           setCalendarModalOpen(true);
      };
 
      const handleSubmitCalendar = async (e) => {
           e.preventDefault();
+          console.log("[EventsPage] handleSubmitCalendar - Datos del formulario:", JSON.stringify(calendarFormData, null, 2));
 
           const validation = validateCalendarDates(calendarFormData.startDate, calendarFormData.endDate);
           if (!validation.valid) {
@@ -206,12 +295,28 @@ export default function EventsPage() {
 
           try {
                setSaving(true);
-               const calendarData = formatCalendarForCreate(calendarFormData, user.institutionId);
-               await calendarService.create(calendarData);
-               alertSuccess("Calendario creado correctamente");
+               
+               if (editingCalendarId) {
+                    // Modo edición
+                    console.log("[EventsPage] Modo EDICIÓN - ID:", editingCalendarId);
+                    const updateData = formatCalendarForUpdate(calendarFormData);
+                    console.log("[EventsPage] Datos formateados para UPDATE:", JSON.stringify(updateData, null, 2));
+                    await calendarService.update(editingCalendarId, updateData);
+                    alertSuccess("Calendario actualizado correctamente");
+               } else {
+                    // Modo creación
+                    console.log("[EventsPage] Modo CREACIÓN - Institution ID:", user.institutionId);
+                    const createData = formatCalendarForCreate(calendarFormData, user.institutionId);
+                    console.log("[EventsPage] Datos formateados para CREATE:", JSON.stringify(createData, null, 2));
+                    await calendarService.create(createData);
+                    alertSuccess("Calendario creado correctamente");
+               }
+               
                setCalendarModalOpen(false);
+               setEditingCalendarId(null);
                loadCalendars();
           } catch (error) {
+               console.error("[EventsPage] Error en handleSubmitCalendar:", error);
                alertApiError(error);
           } finally {
                setSaving(false);
@@ -454,6 +559,29 @@ export default function EventsPage() {
                                    onChange={setCalendarSearchTerm}
                                    placeholder="Buscar por año académico..."
                               />
+                              <div className="md:col-span-2 flex flex-wrap gap-2">
+                                   <Button
+                                        variant={calendarStatusFilter === "ACTIVE" ? "primary" : "outline"}
+                                        size="sm"
+                                        onClick={() => setCalendarStatusFilter("ACTIVE")}
+                                   >
+                                        Activos
+                                   </Button>
+                                   <Button
+                                        variant={calendarStatusFilter === "INACTIVE" ? "primary" : "outline"}
+                                        size="sm"
+                                        onClick={() => setCalendarStatusFilter("INACTIVE")}
+                                   >
+                                        Inactivos
+                                   </Button>
+                                   <Button
+                                        variant={calendarStatusFilter === "ALL" ? "primary" : "outline"}
+                                        size="sm"
+                                        onClick={() => setCalendarStatusFilter("ALL")}
+                                   >
+                                        Todos
+                                   </Button>
+                              </div>
                          </div>
                     </motion.div>
 
@@ -488,13 +616,20 @@ export default function EventsPage() {
                                                                  <h3 className="font-bold text-lg text-gray-900">
                                                                       Año {calendar.academicYear}
                                                                  </h3>
+                                                                 {calendar.academicYearName && (
+                                                                      <p className="text-sm text-gray-700 font-medium">
+                                                                           {calendar.academicYearName}
+                                                                      </p>
+                                                                 )}
                                                                  <p className="text-xs text-gray-500">
                                                                       {getCalendarDuration(calendar)} días
                                                                  </p>
                                                             </div>
                                                        </div>
-                                                       {isCalendarActive(calendar) && (
+                                                       {isCalendarActiveStatus(calendar) ? (
                                                             <Badge color="green" size="sm">Activo</Badge>
+                                                       ) : (
+                                                            <Badge color="red" size="sm">Inactivo</Badge>
                                                        )}
                                                   </div>
 
@@ -509,14 +644,41 @@ export default function EventsPage() {
                                                        </div>
                                                   </div>
 
-                                                  <div className="flex gap-2 pt-4 border-t border-gray-100">
+                                                  <div className="flex flex-col gap-2 pt-4 border-t border-gray-100">
                                                        <button
                                                             onClick={() => handleSelectCalendar(calendar)}
-                                                            className="flex-1 px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center justify-center gap-2"
+                                                            className="px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center justify-center gap-2"
                                                        >
                                                             <Eye className="w-4 h-4" />
                                                             Ver Eventos
                                                        </button>
+                                                       <div className="flex gap-2">
+                                                            <button
+                                                                 onClick={() => handleOpenEditCalendar(calendar)}
+                                                                 disabled={isCalendarInactive(calendar)}
+                                                                 className="flex-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            >
+                                                                 <Edit className="w-4 h-4" />
+                                                                 Editar
+                                                            </button>
+                                                            {isCalendarActiveStatus(calendar) ? (
+                                                                 <button
+                                                                      onClick={() => handleDeleteCalendar(calendar)}
+                                                                      className="flex-1 px-3 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
+                                                                 >
+                                                                      <Trash2 className="w-4 h-4" />
+                                                                      Eliminar
+                                                                 </button>
+                                                            ) : (
+                                                                 <button
+                                                                      onClick={() => handleReactivateCalendar(calendar)}
+                                                                      className="flex-1 px-3 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
+                                                                 >
+                                                                      <RotateCcw className="w-4 h-4" />
+                                                                      Reactivar
+                                                                 </button>
+                                                            )}
+                                                       </div>
                                                   </div>
                                              </div>
                                         </motion.div>
@@ -525,11 +687,11 @@ export default function EventsPage() {
                          </div>
                     )}
 
-                    {/* Modal Crear Calendario */}
+                    {/* Modal Crear/Editar Calendario */}
                     <Modal
                          isOpen={calendarModalOpen}
                          onClose={() => setCalendarModalOpen(false)}
-                         title="Nuevo Calendario Académico"
+                         title={editingCalendarId ? "Editar Calendario Académico" : "Nuevo Calendario Académico"}
                          size="md"
                     >
                          <form onSubmit={handleSubmitCalendar} className="space-y-4">
@@ -541,6 +703,13 @@ export default function EventsPage() {
                                    min={2020}
                                    max={2050}
                                    required
+                              />
+                              <Input
+                                   label="Nombre del Año (ej: Año de la Esperanza)"
+                                   type="text"
+                                   value={calendarFormData.academicYearName}
+                                   onChange={(e) => setCalendarFormData({ ...calendarFormData, academicYearName: e.target.value })}
+                                   placeholder="Nombre o tema del año académico"
                               />
                               <Input
                                    label="Fecha de Inicio *"
@@ -573,7 +742,7 @@ export default function EventsPage() {
                                         disabled={saving}
                                         className="flex-1"
                                    >
-                                        {saving ? "Guardando..." : "Crear Calendario"}
+                                        {saving ? "Guardando..." : editingCalendarId ? "Actualizar Calendario" : "Crear Calendario"}
                                    </Button>
                               </div>
                          </form>
@@ -604,7 +773,10 @@ export default function EventsPage() {
                          </button>
                          <span>/</span>
                          <span className="text-gray-800 font-medium whitespace-nowrap">
-                              Calendario {selectedCalendar.academicYear}
+                              {selectedCalendar.academicYearName 
+                                   ? `${selectedCalendar.academicYear} - ${selectedCalendar.academicYearName}`
+                                   : `Calendario ${selectedCalendar.academicYear}`
+                              }
                          </span>
                     </div>
 
@@ -658,14 +830,29 @@ export default function EventsPage() {
                                         ...EVENT_TYPE_OPTIONS
                                    ]}
                               />
-                              <Select
-                                   value={statusFilter}
-                                   onChange={(e) => setStatusFilter(e.target.value)}
-                                   options={[
-                                        { value: "ACTIVE", label: "Activos" },
-                                        { value: "INACTIVE", label: "Inactivos" }
-                                   ]}
-                              />
+                              <div className="flex flex-wrap gap-2 items-center">
+                                   <Button
+                                        onClick={() => setStatusFilter("ACTIVE")}
+                                        variant={statusFilter === "ACTIVE" ? "primary" : "outline"}
+                                        size="sm"
+                                   >
+                                        Activos
+                                   </Button>
+                                   <Button
+                                        onClick={() => setStatusFilter("INACTIVE")}
+                                        variant={statusFilter === "INACTIVE" ? "primary" : "outline"}
+                                        size="sm"
+                                   >
+                                        Inactivos
+                                   </Button>
+                                   <Button
+                                        onClick={() => setStatusFilter("ALL")}
+                                        variant={statusFilter === "ALL" ? "primary" : "outline"}
+                                        size="sm"
+                                   >
+                                        Todos
+                                   </Button>
+                              </div>
                          </div>
                          
                          {/* Controles de vista */}
