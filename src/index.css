@@ -21,19 +21,21 @@
      --color-warning-500: #f59e0b;
      --color-danger-500: #ef4444;
 
-     --color-sidebar: #0f172a;
-     --color-sidebar-hover: #1e293b;
+     --color-sidebar: #0c1222;
+     --color-sidebar-hover: #141e33;
      --color-sidebar-active: #1d4ed8;
+
+     --spacing-68: 17rem;
 }
 
 body {
-     background-color: #f1f5f9;
+     background-color: #f8fafc;
      color: #0f172a;
      min-height: 100vh;
 }
 
 ::-webkit-scrollbar {
-     width: 6px;
+     width: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -47,4 +49,31 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
      background: #94a3b8;
+}
+
+.swal2-popup .swal2-icon {
+     display: none !important;
+}
+
+.swal2-popup .swal2-title {
+     display: none !important;
+}
+
+.swal2-popup .swal2-html-container {
+     margin: 0 !important;
+     padding: 0 !important;
+     font-size: inherit !important;
+}
+
+.swal2-popup .swal2-actions {
+     margin-top: 0 !important;
+}
+
+.swal2-timer-progress-bar {
+     background: #6366f1 !important;
+}
+
+.swal2-backdrop-show {
+     background: rgba(0, 0, 0, 0.4) !important;
+     backdrop-filter: blur(2px) !important;
 }

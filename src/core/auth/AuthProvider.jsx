@@ -71,9 +71,11 @@ export function AuthProvider({ children }) {
                     localStorage.setItem("refresh_token", refresh_token);
 
                     let userRole = getTokenRole(access_token);
+                    let displayName = "";
 
                     if (profile) {
                          const normalized = normalizeProfile(profile);
+                         displayName = normalized.firstName || "";
                          try {
                               const meRes = await authService.getMe();
                               const meData = meRes?.success ? meRes.data : meRes;
@@ -93,7 +95,7 @@ export function AuthProvider({ children }) {
                          setRole(userRole);
                     }
 
-                    return { success: true, role: userRole };
+                    return { success: true, role: userRole, displayName };
                }
 
                return { success: false, message: response.message };

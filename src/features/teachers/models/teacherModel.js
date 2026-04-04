@@ -35,13 +35,11 @@ export const SESSION_TYPE_OPTIONS = [
 ];
 
 export const DAY_OF_WEEK_OPTIONS = [
-     { value: "MONDAY", label: "Lunes" },
-     { value: "TUESDAY", label: "Martes" },
-     { value: "WEDNESDAY", label: "Miercoles" },
-     { value: "THURSDAY", label: "Jueves" },
-     { value: "FRIDAY", label: "Viernes" },
-     { value: "SATURDAY", label: "Sabado" },
-     { value: "SUNDAY", label: "Domingo" },
+     { value: "MONDAY", label: "Lunes", short: "Lun" },
+     { value: "TUESDAY", label: "Martes", short: "Mar" },
+     { value: "WEDNESDAY", label: "Miércoles", short: "Mié" },
+     { value: "THURSDAY", label: "Jueves", short: "Jue" },
+     { value: "FRIDAY", label: "Viernes", short: "Vie" },
 ];
 
 export function createEmptyTeacherUser(institutionId = "") {

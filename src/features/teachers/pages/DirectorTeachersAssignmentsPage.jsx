@@ -367,6 +367,17 @@ function hasTimeOverlap(startA, endA, startB, endB) {
      return bStart < aEnd && bEnd > aStart;
 }
 
+function generateTimeOptions(minTime, maxTime, stepMinutes = 30, excludeLast = false) {
+     const start = toMinutes(minTime) ?? 480;
+     const end = toMinutes(maxTime) ?? 1080;
+     const options = [];
+     const limit = excludeLast ? end - stepMinutes : end;
+     for (let m = start; m <= limit; m += stepMinutes) {
+          options.push(toHourMinuteFromMinutes(m));
+     }
+     return options;
+}
+
 function getAcademicYearBounds(academicYear) {
      if (!/^\d{4}$/.test(String(academicYear || ""))) {
           return null;
@@ -1534,54 +1545,88 @@ export default function DirectorTeachersAssignmentsPage() {
                                              )}
                                         </div>
 
-                                        <form className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end" onSubmit={handleAddSchedule}>
-                                             <Select
-                                                  label="Dia"
-                                                  value={scheduleForm.dayOfWeek}
-                                                  onChange={(event) =>
-                                                       setScheduleForm((prev) => ({ ...prev, dayOfWeek: event.target.value }))
-                                                  }
-                                                  options={DAY_OF_WEEK_OPTIONS}
-                                             />
-                                             <Input
-                                                  label="Hora inicio"
-                                                  type="time"
-                                                  value={scheduleForm.startTime}
-                                                  min={institutionTimeLimits.min}
-                                                  max={institutionTimeLimits.max}
-                                                  onChange={(event) =>
-                                                       setScheduleForm((prev) => ({ ...prev, startTime: event.target.value }))
-                                                  }
-                                             />
-                                             <Input
-                                                  label="Hora fin"
-                                                  type="time"
-                                                  value={scheduleForm.endTime}
-                                                  min={institutionTimeLimits.min}
-                                                  max={institutionTimeLimits.max}
-                                                  onChange={(event) =>
-                                                       setScheduleForm((prev) => ({ ...prev, endTime: event.target.value }))
-                                                  }
-                                             />
-                                             <Select
-                                                  label="Sesion"
-                                                  value={scheduleForm.sessionType}
-                                                  onChange={(event) =>
-                                                       setScheduleForm((prev) => ({ ...prev, sessionType: event.target.value }))
-                                                  }
-                                                  options={SESSION_TYPE_OPTIONS}
-                                             />
-                                             <div className="col-span-2 md:col-span-4 flex items-center gap-2">
-                                                  <Button type="submit" variant="primary" disabled={!canSubmitSchedule}>
+                                        <form className="space-y-4" onSubmit={handleAddSchedule}>
+                                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                                  <div className="space-y-1.5">
+                                                       <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Día</label>
+                                                       <div className="flex gap-1">
+                                                            {DAY_OF_WEEK_OPTIONS.map((day) => (
+                                                                 <button
+                                                                      key={day.value}
+                                                                      type="button"
+                                                                      onClick={() => setScheduleForm((prev) => ({ ...prev, dayOfWeek: day.value }))}
+                                                                      className={[
+                                                                           "flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer",
+                                                                           scheduleForm.dayOfWeek === day.value
+                                                                                ? "bg-indigo-600 text-white shadow-sm"
+                                                                                : "bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 border border-gray-200",
+                                                                      ].join(" ")}
+                                                                      title={day.label}
+                                                                 >
+                                                                      {day.short}
+                                                                 </button>
+                                                            ))}
+                                                       </div>
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Hora inicio</label>
+                                                       <select
+                                                            value={scheduleForm.startTime}
+                                                            onChange={(e) => setScheduleForm((prev) => {
+                                                                 const newStart = e.target.value;
+                                                                 const startMins = toMinutes(newStart);
+                                                                 const endMins = toMinutes(prev.endTime);
+                                                                 const nextEnd = startMins !== null && endMins !== null && startMins >= endMins
+                                                                      ? toHourMinuteFromMinutes(Math.min(startMins + 30, toMinutes(institutionTimeLimits.max) || startMins + 60))
+                                                                      : prev.endTime;
+                                                                 return { ...prev, startTime: newStart, endTime: nextEnd };
+                                                            })}
+                                                            className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 hover:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent appearance-none cursor-pointer font-medium text-gray-700"
+                                                       >
+                                                            {generateTimeOptions(institutionTimeLimits.min, institutionTimeLimits.max, 30, true).map((t) => (
+                                                                 <option key={t} value={t}>{t}</option>
+                                                            ))}
+                                                       </select>
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Hora fin</label>
+                                                       <select
+                                                            value={scheduleForm.endTime}
+                                                            onChange={(e) => setScheduleForm((prev) => ({ ...prev, endTime: e.target.value }))}
+                                                            className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 hover:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent appearance-none cursor-pointer font-medium text-gray-700"
+                                                       >
+                                                            {generateTimeOptions(scheduleForm.startTime, institutionTimeLimits.max, 30, false).map((t) => (
+                                                                 <option key={t} value={t}>{t}</option>
+                                                            ))}
+                                                       </select>
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Sesión</label>
+                                                       <select
+                                                            value={scheduleForm.sessionType}
+                                                            onChange={(e) => setScheduleForm((prev) => ({ ...prev, sessionType: e.target.value }))}
+                                                            className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 hover:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent appearance-none cursor-pointer font-medium text-gray-700"
+                                                       >
+                                                            {SESSION_TYPE_OPTIONS.map((opt) => (
+                                                                 <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                                            ))}
+                                                       </select>
+                                                  </div>
+                                             </div>
+                                             {scheduleValidationError && (
+                                                  <p className="text-xs text-red-500 flex items-center gap-1.5 bg-red-50 px-3 py-2 rounded-lg">
+                                                       <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
+                                                       {scheduleValidationError}
+                                                  </p>
+                                             )}
+                                             <div className="flex items-center gap-2">
+                                                  <Button type="submit" variant="primary" disabled={!canSubmitSchedule} size="sm">
                                                        {editingScheduleId ? "Guardar cambios" : "Agregar horario"}
                                                   </Button>
                                                   {editingScheduleId && (
-                                                       <Button type="button" variant="ghost" onClick={handleCancelEditSchedule}>
+                                                       <Button type="button" variant="ghost" size="sm" onClick={handleCancelEditSchedule}>
                                                             Cancelar
                                                        </Button>
-                                                  )}
-                                                  {scheduleValidationError && (
-                                                       <p className="text-xs text-red-500 ml-2">{scheduleValidationError}</p>
                                                   )}
                                              </div>
                                         </form>

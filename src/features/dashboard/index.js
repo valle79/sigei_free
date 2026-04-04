@@ -6,3 +6,4 @@ export { default as AuxiliarDashboard } from "./pages/AuxiliarDashboard";
 export { default as PsicologoDashboard } from "./pages/PsicologoDashboard";
 export { default as FamiliaDashboard } from "./pages/FamiliaDashboard";
 export { default as StatCard } from "./components/StatCard";
+export { useAdminStats, useDireccionStats } from "./hooks/useDashboardStats";

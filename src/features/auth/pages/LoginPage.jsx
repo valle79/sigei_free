@@ -24,7 +24,7 @@ export default function LoginPage() {
           try {
                const result = await login(username, password);
                if (result.success) {
-                    await alertLoginSuccess(username);
+                    await alertLoginSuccess(result.displayName || username);
                     navigate(getRouteByRole(result.role), { replace: true });
                } else {
                     alertLoginError(result.message || "Credenciales incorrectas");
