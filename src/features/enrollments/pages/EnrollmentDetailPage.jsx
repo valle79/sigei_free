@@ -287,6 +287,18 @@ export default function EnrollmentDetailPage() {
           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Estudiante</h2>
             <dl className="space-y-3">
+              {enrollment.studentFullName && (
+                <div>
+                  <dt className="text-sm font-medium text-gray-500">Nombre</dt>
+                  <dd className="mt-1 text-sm font-medium text-gray-900">{enrollment.studentFullName}</dd>
+                </div>
+              )}
+              {enrollment.studentDocumentNumber && (
+                <div>
+                  <dt className="text-sm font-medium text-gray-500">Documento</dt>
+                  <dd className="mt-1 text-sm text-gray-900">{enrollment.studentDocumentNumber}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-sm font-medium text-gray-500">ID</dt>
                 <dd className="mt-1 text-sm text-gray-900">{enrollment.studentId}</dd>
@@ -294,6 +306,45 @@ export default function EnrollmentDetailPage() {
               <div>
                 <dt className="text-sm font-medium text-gray-500">Edad</dt>
                 <dd className="mt-1 text-sm text-gray-900">{enrollment.studentAge || "N/A"} años</dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Información de Institución y Aula */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Institución y Aula</h2>
+            <dl className="space-y-3">
+              {enrollment.institutionName && (
+                <div>
+                  <dt className="text-sm font-medium text-gray-500">Institución</dt>
+                  <dd className="mt-1 text-sm font-medium text-gray-900">{enrollment.institutionName}</dd>
+                </div>
+              )}
+              {enrollment.institutionCode && (
+                <div>
+                  <dt className="text-sm font-medium text-gray-500">Código Institución</dt>
+                  <dd className="mt-1 text-sm text-gray-900">{enrollment.institutionCode}</dd>
+                </div>
+              )}
+              {enrollment.classroomName && (
+                <div>
+                  <dt className="text-sm font-medium text-gray-500">Aula</dt>
+                  <dd className="mt-1 text-sm font-medium text-gray-900">{enrollment.classroomName}</dd>
+                </div>
+              )}
+              {enrollment.classroomGrade && (
+                <div>
+                  <dt className="text-sm font-medium text-gray-500">Grado</dt>
+                  <dd className="mt-1 text-sm text-gray-900">{enrollment.classroomGrade}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-sm font-medium text-gray-500">ID Institución</dt>
+                <dd className="mt-1 text-sm text-gray-900">{enrollment.institutionId}</dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-gray-500">ID Aula</dt>
+                <dd className="mt-1 text-sm text-gray-900">{enrollment.classroomId}</dd>
               </div>
             </dl>
           </div>
