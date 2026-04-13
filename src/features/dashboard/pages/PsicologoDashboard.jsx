@@ -5,7 +5,7 @@ import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../../psychology/hooks/usePsychology";
 import PsychologyCharts from "../../psychology/components/PsychologyCharts";
 import FollowUpPanel from "../../psychology/components/FollowUpPanel";
-import { calcRiskLevel } from "../../psychology/components/RiskBadge";
+import { calcRiskLevel } from "../../psychology/components/Badges";
 
 const MONTHS_ES    = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const MONTHS_SHORT = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
