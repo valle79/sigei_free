@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
-import { useTokenValidation } from "../hooks/useTokenValidation";
 import { useEnrollments } from "../hooks/useEnrollments";
 import { EnrollmentList } from "../components/enrollment-forms/EnrollmentList";
 
@@ -12,7 +11,6 @@ import { EnrollmentList } from "../components/enrollment-forms/EnrollmentList";
 export default function EnrollmentsListPage() {
   const navigate = useNavigate();
   const { role } = useAuth();
-  useTokenValidation(); // Validar que tenemos token disponible
   const { enrollments, loading, fetchAll, deleteEnrollment, activateEnrollment, setPendingEnrollment } = useEnrollments();
   const hasFetched = useRef(false);
 

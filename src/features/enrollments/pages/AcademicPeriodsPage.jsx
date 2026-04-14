@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
-import { useTokenValidation } from "../hooks/useTokenValidation";
+import { useAuth } from "@/core/auth/AuthContext";
 import { useAcademicPeriods } from "../hooks/useAcademicPeriods";
 import { AcademicPeriodList } from "../components/academic-periods/AcademicPeriodList";
 import { AcademicPeriodForm } from "../components/academic-periods/AcademicPeriodForm";
@@ -11,7 +11,7 @@ import { formatAcademicPeriodForApi, formatAcademicPeriodUpdateForApi } from "..
  * Página de gestión de períodos académicos
  */
 export default function AcademicPeriodsPage() {
-  useTokenValidation(); // Validar que tenemos token disponible
+  useAuth();
   const {
     periods,
     loading,
