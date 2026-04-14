@@ -1,18 +1,26 @@
 import { useState, useEffect, useMemo } from "react";
-import { Plus, AlertTriangle, RefreshCw, FileDown } from "lucide-react";
-import { Button, Card } from "@/shared/components/ui";
+import { AlertTriangle, RefreshCw, FileDown, Plus, Eye, Pencil, PlayCircle, CheckCircle, Lock, Trash2, ClipboardList, ShieldAlert, UserPlus } from "lucide-react";
+import { Badge, Button, Card, PaginatedTable } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
-import { LoadingScreen, alertConfirmUpdate, alertSuccess, alertError, alertApiError } from "@/shared/components/feedback";
+import { LoadingScreen, alertConfirmUpdate, alertSuccess, alertError, alertApiError, alertConfirmAction, alertConfirmWithInput } from "@/shared/components/feedback";
 import { useIncidents } from "../hooks/useIncidents";
-import IncidentTable from "../components/IncidentTable";
 import IncidentModal from "../components/IncidentModal";
 import IncidentDetailModal from "../components/IncidentDetailModal";
-import Swal from "sweetalert2";
+
 import { useAuth } from "@/core/auth/AuthContext";
 import { studentService } from "@/features/students/services/studentService";
 import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
-import { incidentReportService } from "../services/incidentReportService";
-import { INCIDENT_STATUS } from "../models/disciplineModel";
+import { generateIncidentsListReport, generateIncidentsCsvReport } from "../services/incidentReportService";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
+import {
+     INCIDENT_STATUS,
+     INCIDENT_STATUS_LABELS,
+     INCIDENT_TYPE_LABELS,
+     SEVERITY_LEVEL_LABELS,
+     SEVERITY_VARIANT,
+     STATUS_VARIANT,
+} from "../models/disciplineModel";
 
 function normalizeText(value) {
      return String(value || "")
@@ -21,6 +29,13 @@ function normalizeText(value) {
           .trim()
           .toLowerCase();
 }
+
+const INCIDENT_TABS = [
+     { key: "mine", label: "Mis incidencias" },
+     { key: "available", label: "Por asumir" },
+     { key: "assumed", label: "Asumidas" },
+     { key: "invalidated", label: "Invalidadas" },
+];
 
 export default function IncidentsPage() {
      const { user } = useAuth();
@@ -40,24 +55,12 @@ export default function IncidentsPage() {
      const [modalOpen, setModalOpen] = useState(false);
      const [detailModalOpen, setDetailModalOpen] = useState(false);
      const [selectedIncident, setSelectedIncident] = useState(null);
-     const [reporting, setReporting] = useState(false);
+     const [reporting, setReporting] = useState({ loading: false, format: null });
      const [activeTab, setActiveTab] = useState("mine");
 
      useEffect(() => {
           fetchAll();
      }, [fetchAll]);
-
-     const filteredIncidents = incidents.filter((inc) => {
-          if (!search) return true;
-          const term = search.toLowerCase();
-          return (
-               inc.description?.toLowerCase().includes(term) ||
-               inc.studentId?.toLowerCase().includes(term) ||
-               inc.reportedBy?.toLowerCase().includes(term) ||
-               inc.location?.toLowerCase().includes(term) ||
-               inc.incidentType?.toLowerCase().includes(term)
-          );
-     });
 
      const loggedUserName = useMemo(
           () => (user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() : ""),
@@ -67,21 +70,17 @@ export default function IncidentsPage() {
 
      function isMyIncident(incident) {
           if (incident?.invalidated) return false;
-
           const reportedBy = normalizeText(incident?.reportedBy);
           const myName = normalizeText(loggedUserName);
           const myUsername = normalizeText(loggedUsername);
-
           return !!reportedBy && (reportedBy === myName || reportedBy === myUsername);
      }
 
      function isResponsibleIncident(incident) {
           if (incident?.invalidated) return false;
-
           const responsible = normalizeText(incident?.resolvedBy);
           const myName = normalizeText(loggedUserName);
           const myUsername = normalizeText(loggedUsername);
-
           return !!responsible && (responsible === myName || responsible === myUsername);
      }
 
@@ -98,6 +97,20 @@ export default function IncidentsPage() {
      function isInvalidatedIncident(incident) {
           return Boolean(incident?.invalidated);
      }
+
+     // --- Filtering ---
+
+     const filteredIncidents = incidents.filter((inc) => {
+          if (!search) return true;
+          const term = search.toLowerCase();
+          return (
+               inc.description?.toLowerCase().includes(term) ||
+               inc.studentId?.toLowerCase().includes(term) ||
+               inc.reportedBy?.toLowerCase().includes(term) ||
+               inc.location?.toLowerCase().includes(term) ||
+               inc.incidentType?.toLowerCase().includes(term)
+          );
+     });
 
      const myIncidents = useMemo(
           () => filteredIncidents.filter((inc) => isMyIncident(inc)),
@@ -130,6 +143,8 @@ export default function IncidentsPage() {
      };
 
      const activeIncidents = activeIncidentsByTab[activeTab] || myIncidents;
+
+     // --- Actions ---
 
      function handleCreate() {
           setSelectedIncident(null);
@@ -164,15 +179,13 @@ export default function IncidentsPage() {
                return;
           }
 
-          const { isConfirmed } = await Swal.fire({
+          const { isConfirmed } = await alertConfirmAction({
                title: "Asumir Incidencia",
-               text: "¿Desea asumir esta incidencia y pasarla a En Proceso?",
+               message: "¿Desea asumir esta incidencia y pasarla a En Proceso?",
                icon: "question",
-               showCancelButton: true,
-               confirmButtonText: "Sí, asumir incidencia",
-               cancelButtonText: "Cancelar",
-               confirmButtonColor: "#3b82f6",
-               cancelButtonColor: "#6b7280",
+               confirmText: "Sí, asumir incidencia",
+               cancelText: "Cancelar",
+               confirmColor: "blue",
           });
 
           if (isConfirmed) {
@@ -188,15 +201,13 @@ export default function IncidentsPage() {
                return;
           }
 
-          const { isConfirmed } = await Swal.fire({
+          const { isConfirmed } = await alertConfirmAction({
                title: "Resolver Incidencia",
-               html: `<p>¿Confirmar que la incidencia fue resuelta?</p><p class="text-sm text-gray-500 mt-1">Responsable: <strong>${incident.resolvedBy || "—"}</strong></p>`,
+               html: `¿Confirmar que la incidencia fue resuelta?<br/><span class="text-xs text-gray-400 mt-1 block">Responsable: <strong>${incident.resolvedBy || "—"}</strong></span>`,
                icon: "question",
-               showCancelButton: true,
-               confirmButtonText: "Resolver",
-               cancelButtonText: "Cancelar",
-               confirmButtonColor: "#22c55e",
-               cancelButtonColor: "#6b7280",
+               confirmText: "Resolver",
+               cancelText: "Cancelar",
+               confirmColor: "emerald",
           });
 
           if (isConfirmed) {
@@ -211,15 +222,13 @@ export default function IncidentsPage() {
                return;
           }
 
-          const { isConfirmed } = await Swal.fire({
+          const { isConfirmed } = await alertConfirmAction({
                title: "Cerrar Incidencia",
-               text: "¿Está seguro de cerrar esta incidencia? Esta acción es definitiva.",
+               message: "¿Está seguro de cerrar esta incidencia? Esta acción es definitiva.",
                icon: "warning",
-               showCancelButton: true,
-               confirmButtonText: "Cerrar incidencia",
-               cancelButtonText: "Cancelar",
-               confirmButtonColor: "#6b7280",
-               cancelButtonColor: "#3b82f6",
+               confirmText: "Cerrar incidencia",
+               cancelText: "Cancelar",
+               confirmColor: "gray",
           });
 
           if (isConfirmed) {
@@ -229,22 +238,15 @@ export default function IncidentsPage() {
      }
 
      async function handleInvalidate(incident) {
-          const { value: reason, isConfirmed } = await Swal.fire({
+          const { value: reason, isConfirmed } = await alertConfirmWithInput({
                title: "Invalidar incidencia",
-               text: "Indique el motivo por el cual se invalida este registro:",
-               input: "textarea",
+               message: "Indique el motivo por el cual se invalida este registro:",
                inputPlaceholder: "Ej: registro duplicado o error de digitación",
-               inputAttributes: {
-                    maxlength: 500,
-               },
-               showCancelButton: true,
-               confirmButtonText: "Invalidar",
-               cancelButtonText: "Cancelar",
-               confirmButtonColor: "#dc2626",
-               cancelButtonColor: "#6b7280",
-               inputValidator: (value) => {
-                    if (!value || !value.trim()) return "El motivo de invalidación es obligatorio";
-               },
+               confirmText: "Invalidar",
+               cancelText: "Cancelar",
+               icon: "delete",
+               confirmColor: "red",
+               maxLength: 500,
           });
 
           if (!isConfirmed) return;
@@ -264,8 +266,9 @@ export default function IncidentsPage() {
           }
 
           try {
-               setReporting(true);
+               setReporting({ loading: true, format });
 
+               // Fetch student names
                let studentsById = {};
                if (user?.institutionId) {
                     const response = await studentService.getByInstitution(user.institutionId);
@@ -286,28 +289,218 @@ export default function IncidentsPage() {
                     studentName: studentsById[incident.studentId] || incident.studentId || "",
                }));
 
-               const reportPayload = {
-                    incidents: incidentsWithStudentName,
-                    filters: {
-                         search,
-                    },
-                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
-               };
+               // Fetch institution data (same pattern as DirectorTeachersAssignmentsPage)
+               let institution = {};
+               if (user?.institutionId) {
+                    try {
+                         const instRes = await institutionService.getById(user.institutionId);
+                         const rawInst = isSuccessResponse(instRes) ? extractData(instRes) : instRes;
+                         institution = parseInstitutionFromApi(rawInst || {});
+                    } catch {
+                         // Continue with empty institution
+                    }
+               }
 
                if (format === "pdf") {
-                    incidentReportService.generatePdfReport(reportPayload);
+                    await generateIncidentsListReport(incidentsWithStudentName, institution);
                     alertSuccess("Reporte PDF generado correctamente");
                     return;
                }
 
-               incidentReportService.generateCsvReport(reportPayload);
+               generateIncidentsCsvReport(incidentsWithStudentName);
                alertSuccess("Reporte CSV generado correctamente");
           } catch (error) {
                alertApiError(error);
           } finally {
-               setReporting(false);
+               setReporting({ loading: false, format: null });
           }
      }
+
+     // --- Inline column helpers (same pattern as UsersListPage) ---
+
+     function isOwnIncident(row) {
+          const reportedBy = normalizeText(row?.reportedBy);
+          const myName = normalizeText(loggedUserName);
+          const myUsername = normalizeText(loggedUsername);
+          return !!reportedBy && (reportedBy === myName || reportedBy === myUsername);
+     }
+
+     function isResponsibleForRow(row) {
+          const responsible = normalizeText(row?.resolvedBy);
+          const myName = normalizeText(loggedUserName);
+          const myUsername = normalizeText(loggedUsername);
+          return !!responsible && (responsible === myName || responsible === myUsername);
+     }
+
+     const columns = [
+          {
+               key: "incidentDate",
+               label: "Fecha",
+               width: "110px",
+               render: (row) => (
+                    <div>
+                         <p className="font-medium text-gray-900">
+                              {row.incidentDate
+                                   ? new Date(row.incidentDate + "T00:00:00").toLocaleDateString("es-PE")
+                                   : "—"}
+                         </p>
+                         <p className="text-xs text-gray-500">{row.incidentTime || ""}</p>
+                    </div>
+               ),
+          },
+          {
+               key: "incidentType",
+               label: "Tipo",
+               width: "120px",
+               render: (row) => (
+                    <Badge variant={getTypeBadgeVariant(row.incidentType)} size="sm">
+                         {INCIDENT_TYPE_LABELS[row.incidentType] || row.incidentType}
+                    </Badge>
+               ),
+          },
+          {
+               key: "description",
+               label: "Descripción",
+               render: (row) => (
+                    <div>
+                         <p className="font-medium text-gray-900 line-clamp-1 max-w-xs">
+                              {row.description || "—"}
+                         </p>
+                         <p className="text-xs text-gray-500">{row.location || "Sin ubicación"}</p>
+                    </div>
+               ),
+          },
+          {
+               key: "severityLevel",
+               label: "Severidad",
+               width: "110px",
+               render: (row) => (
+                    <Badge variant={SEVERITY_VARIANT[row.severityLevel] || "gray"} size="sm" dot>
+                         {SEVERITY_LEVEL_LABELS[row.severityLevel] || row.severityLevel}
+                    </Badge>
+               ),
+          },
+          {
+               key: "status",
+               label: "Estado",
+               width: "120px",
+               render: (row) => (
+                    <Badge variant={row.invalidated ? "gray" : STATUS_VARIANT[row.status] || "gray"} size="sm" dot>
+                         {row.invalidated ? "Invalidada" : INCIDENT_STATUS_LABELS[row.status] || row.status}
+                    </Badge>
+               ),
+          },
+          {
+               key: "reportedBy",
+               label: "Reportado por",
+               width: "140px",
+               render: (row) => (
+                    <div>
+                         <p className="font-medium text-gray-900">{row.reportedBy || "—"}</p>
+                         <p className="text-xs text-gray-500">
+                              {row.resolvedBy ? `Resp: ${row.resolvedBy}` : "Sin responsable"}
+                         </p>
+                    </div>
+               ),
+          },
+          {
+               key: "actions",
+               label: "Acciones",
+               width: "150px",
+               render: (row) => {
+                    const ownIncident = isOwnIncident(row);
+                    const responsibleIncident = isResponsibleForRow(row);
+
+                    return (
+                         <div className="flex items-center gap-1">
+                              {/* Ver detalles - siempre visible */}
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleView(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition-colors cursor-pointer"
+                                   title="Ver detalles"
+                              >
+                                   <Eye className="w-4 h-4" />
+                              </button>
+
+                              {/* Editar - solo cuando está Abierto y es incidencia propia */}
+                              {ownIncident && row.status === INCIDENT_STATUS.OPEN && (
+                                   <button
+                                        onClick={(e) => {
+                                             e.stopPropagation();
+                                             handleEdit(row);
+                                        }}
+                                        className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                                        title="Editar"
+                                   >
+                                        <Pencil className="w-4 h-4" />
+                                   </button>
+                              )}
+
+                              {/* Pasar a En Proceso - solo cuando está Abierto y no es incidencia propia */}
+                              {!ownIncident && row.status === INCIDENT_STATUS.OPEN && (
+                                   <button
+                                        onClick={(e) => {
+                                             e.stopPropagation();
+                                             handleAssignResponsible(row);
+                                        }}
+                                        className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                        title="Pasar a En Proceso"
+                                   >
+                                        <PlayCircle className="w-4 h-4" />
+                                   </button>
+                              )}
+
+                              {/* Resolver - solo responsable cuando está En Proceso */}
+                              {responsibleIncident && row.status === INCIDENT_STATUS.IN_PROGRESS && (
+                                   <button
+                                        onClick={(e) => {
+                                             e.stopPropagation();
+                                             handleResolve(row);
+                                        }}
+                                        className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                        title="Resolver"
+                                   >
+                                        <CheckCircle className="w-4 h-4" />
+                                   </button>
+                              )}
+
+                              {/* Cerrar - solo responsable cuando está Resuelto */}
+                              {responsibleIncident && row.status === INCIDENT_STATUS.RESOLVED && (
+                                   <button
+                                        onClick={(e) => {
+                                             e.stopPropagation();
+                                             handleClose(row);
+                                        }}
+                                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                                        title="Cerrar incidencia"
+                                   >
+                                        <Lock className="w-4 h-4" />
+                                   </button>
+                              )}
+
+                              {/* Invalidar - solo incidencia propia */}
+                              {ownIncident && (
+                                   <button
+                                        onClick={(e) => {
+                                             e.stopPropagation();
+                                             handleInvalidate(row);
+                                        }}
+                                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                        title="Invalidar incidencia"
+                                   >
+                                        <Trash2 className="w-4 h-4" />
+                                   </button>
+                              )}
+                         </div>
+                    );
+               },
+          },
+     ];
+
+     // --- Render ---
 
      if (loading && incidents.length === 0) {
           return <LoadingScreen />;
@@ -315,132 +508,137 @@ export default function IncidentsPage() {
 
      return (
           <div className="space-y-6">
-               {/* Header */}
-               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                         <div className="p-2.5 bg-red-100 rounded-xl">
-                              <AlertTriangle className="w-6 h-6 text-red-600" />
+               {/* Header - gradient banner like DirectorTeachersAssignmentsPage */}
+               <div className="bg-red-700 rounded-2xl p-6 shadow-lg shadow-red-700/20">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                         <div className="flex items-center gap-4">
+                              <div className="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                                   <AlertTriangle className="w-7 h-7 text-white" />
+                              </div>
+                              <div>
+                                   <h1 className="text-xl font-bold text-white">Gestión de incidencias</h1>
+                                   <p className="text-sm text-red-100">Registro y seguimiento disciplinario</p>
+                              </div>
                          </div>
-                         <div>
-                              <h1 className="text-xl font-bold text-gray-900">Incidencias Disciplinarias</h1>
-                              <p className="text-sm text-gray-500">
-                                   Registro y seguimiento de incidentes disciplinarios
-                              </p>
+                         <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                   onClick={fetchAll}
+                                   className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                              >
+                                   <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                                   Actualizar
+                              </button>
+                              <button
+                                   onClick={() => handleGenerateReport("pdf")}
+                                   disabled={reporting.loading || !activeIncidents.length}
+                                   className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                   <FileDown className="w-4 h-4" />
+                                   Exportar
+                              </button>
+                              {activeTab === "mine" && (
+                                   <button
+                                        onClick={handleCreate}
+                                        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-white text-red-700 hover:bg-red-50 rounded-xl shadow-sm transition-colors cursor-pointer"
+                                   >
+                                        <Plus className="w-4 h-4" />
+                                        Nueva Incidencia
+                                   </button>
+                              )}
                          </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                         <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={RefreshCw}
-                              onClick={fetchAll}
-                              loading={loading}
-                         >
-                              Actualizar
-                         </Button>
-                         <Button
-                              variant="outline"
-                              size="sm"
-                              icon={FileDown}
-                              onClick={() => handleGenerateReport("csv")}
-                              loading={reporting}
-                              disabled={reporting || !activeIncidents.length}
-                         >
-                              Reporte CSV
-                         </Button>
-                         <Button
-                              variant="outline"
-                              size="sm"
-                              icon={FileDown}
-                              onClick={() => handleGenerateReport("pdf")}
-                              loading={reporting}
-                              disabled={reporting || !activeIncidents.length}
-                         >
-                              Reporte PDF
-                         </Button>
-                         {activeTab === "mine" && (
-                              <Button variant="primary" icon={Plus} onClick={handleCreate}>
-                                   Nueva Incidencia
-                              </Button>
-                         )}
                     </div>
                </div>
 
-               <div className="border-b border-gray-200">
-                    <nav className="flex gap-6">
-                         <button
-                              onClick={() => setActiveTab("mine")}
-                              className={`pb-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
-                                   activeTab === "mine"
-                                        ? "border-primary-600 text-primary-600"
-                                        : "border-transparent text-gray-500 hover:text-gray-700"
-                              }`}
-                         >
-                              Mis incidencias ({myIncidents.length})
-                         </button>
-                         <button
-                              onClick={() => setActiveTab("available")}
-                              className={`pb-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
-                                   activeTab === "available"
-                                        ? "border-primary-600 text-primary-600"
-                                        : "border-transparent text-gray-500 hover:text-gray-700"
-                              }`}
-                         >
-                              Incidencias por asumir ({availableToAssumeIncidents.length})
-                         </button>
-                         <button
-                              onClick={() => setActiveTab("assumed")}
-                              className={`pb-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
-                                   activeTab === "assumed"
-                                        ? "border-primary-600 text-primary-600"
-                                        : "border-transparent text-gray-500 hover:text-gray-700"
-                              }`}
-                         >
-                              Incidencias asumidas ({assumedIncidents.length})
-                         </button>
-                         <button
-                              onClick={() => setActiveTab("invalidated")}
-                              className={`pb-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
-                                   activeTab === "invalidated"
-                                        ? "border-primary-600 text-primary-600"
-                                        : "border-transparent text-gray-500 hover:text-gray-700"
-                              }`}
-                         >
-                              Incidencias invalidadas ({invalidatedIncidents.length})
-                         </button>
+               {/* Tabs - pill style in white card like DirectorTeachersAssignmentsPage */}
+               <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-2">
+                    <nav className="flex gap-1 overflow-x-auto py-1.5">
+                         {INCIDENT_TABS.map((tab) => (
+                              <button
+                                   key={tab.key}
+                                   onClick={() => setActiveTab(tab.key)}
+                                   className={`px-4 py-2.5 text-sm font-medium rounded-lg transition-all cursor-pointer whitespace-nowrap ${activeTab === tab.key
+                                        ? "bg-red-50 text-red-700 shadow-sm"
+                                        : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
+                                        }`}
+                              >
+                                   {tab.label}
+                              </button>
+                         ))}
                     </nav>
                </div>
 
-               {/* Search */}
-               <Card padding="p-4">
-                    <SearchInput
-                         value={search}
-                         onChange={setSearch}
-                         placeholder="Buscar por descripción, estudiante, ubicación o tipo..."
-                    />
-               </Card>
+               {/* Stats cards */}
+               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                         <div className="shrink-0 w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center">
+                              <AlertTriangle className="w-6 h-6 text-red-600" />
+                         </div>
+                         <div>
+                              <p className="text-2xl font-bold text-gray-900">{activeIncidents.length}</p>
+                              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Incidencias</p>
+                         </div>
+                    </div>
+                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                         <div className="shrink-0 w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center">
+                              <ShieldAlert className="w-6 h-6 text-amber-600" />
+                         </div>
+                         <div>
+                              <p className="text-2xl font-bold text-gray-900">
+                                   {activeIncidents.filter(i => i.status === INCIDENT_STATUS.OPEN || i.status === INCIDENT_STATUS.IN_PROGRESS).length}
+                              </p>
+                              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Pendientes</p>
+                         </div>
+                    </div>
+                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+                         <div className="shrink-0 w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center">
+                              <CheckCircle className="w-6 h-6 text-emerald-600" />
+                         </div>
+                         <div>
+                              <p className="text-2xl font-bold text-gray-900">
+                                   {activeIncidents.filter(i => i.status === INCIDENT_STATUS.RESOLVED || i.status === INCIDENT_STATUS.CLOSED).length}
+                              </p>
+                              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Resueltas</p>
+                         </div>
+                    </div>
+               </div>
 
-               {/* Table */}
-               <IncidentTable
-                    incidents={activeIncidents}
-                    onView={handleView}
-                    onEdit={handleEdit}
-                    onAssignResponsible={handleAssignResponsible}
-                    onResolve={handleResolve}
-                    onClose={handleClose}
-                    onInvalidate={handleInvalidate}
-                    currentUserName={loggedUserName}
-                    currentUsername={loggedUsername}
-                    emptyMessage={
-                         activeTab === "mine"
-                              ? "No se encontraron incidencias registradas por usted"
-                              : activeTab === "available"
-                                   ? "No hay incidencias de otros usuarios disponibles para asumir"
-                                   : activeTab === "assumed"
-                                        ? "No hay incidencias asumidas por usted"
-                                        : "No hay incidencias invalidadas"
-                    }
-               />
+               {/* Table card with section header like DirectorTeachersAssignmentsPage */}
+               <Card padding="p-0" className="overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                         <div className="flex items-center gap-3">
+                              <div className="p-2 rounded-lg bg-red-50">
+                                   <ClipboardList className="w-4 h-4 text-red-600" />
+                              </div>
+                              <h2 className="text-base font-semibold text-gray-900">
+                                   {activeTab === "mine" ? "Mis incidencias" : activeTab === "available" ? "Incidencias por asumir" : activeTab === "assumed" ? "Incidencias asumidas" : "Incidencias invalidadas"}
+                              </h2>
+                         </div>
+                         <Badge variant="danger" size="sm">{activeIncidents.length} registros</Badge>
+                    </div>
+                    <div className="p-4 space-y-3">
+                         <SearchInput
+                              value={search}
+                              onChange={setSearch}
+                              placeholder="Buscar por descripción, estudiante, ubicación o tipo..."
+                         />
+                         <PaginatedTable
+                              columns={columns}
+                              data={activeIncidents}
+                              emptyMessage={
+                                   activeTab === "mine"
+                                        ? "No se encontraron incidencias registradas por usted."
+                                        : activeTab === "available"
+                                             ? "No hay incidencias de otros usuarios disponibles para asumir."
+                                             : activeTab === "assumed"
+                                                  ? "No hay incidencias asumidas por usted."
+                                                  : "No hay incidencias invalidadas."
+                              }
+                              pageSize={5}
+                              pageSizeOptions={[5, 10]}
+                              showStatusFilter={false}
+                         />
+                    </div>
+               </Card>
 
                {/* Create/Edit Modal */}
                <IncidentModal
@@ -458,4 +656,16 @@ export default function IncidentsPage() {
                />
           </div>
      );
+}
+
+function getTypeBadgeVariant(type) {
+     const map = {
+          PHYSICAL: "danger",
+          VERBAL: "warning",
+          BULLYING: "purple",
+          DISRUPTION: "info",
+          VANDALISM: "gray",
+          OTHER: "gray",
+     };
+     return map[type] || "gray";
 }

@@ -14,6 +14,8 @@ export {
      alertConfirmDelete,
      alertConfirmRestore,
      alertConfirmLogout,
+     alertConfirmAction,
+     alertConfirmWithInput,
      alertLoginSuccess,
      alertLoginError,
      alertCreated,
