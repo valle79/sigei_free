@@ -7,6 +7,15 @@ export function formatDate(dateString) {
      }).format(new Date(dateString));
 }
 
+export function formatDateShortMonth(dateString) {
+     if (!dateString) return "";
+     return new Intl.DateTimeFormat("es-PE", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+     }).format(new Date(dateString));
+}
+
 export function formatDateTime(dateString) {
      if (!dateString) return "";
      return new Intl.DateTimeFormat("es-PE", {

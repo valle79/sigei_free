@@ -8,6 +8,7 @@ export function createEmptyCalendar() {
           academicYearName: "",  // Se mapea desde academic_year_name del backend
           startDate: "",
           endDate: "",
+          includeCivicDates: false,  // Campo local para agregar fechas cívicas automáticamente
      };
 }
 
