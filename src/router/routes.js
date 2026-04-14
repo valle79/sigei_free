@@ -28,6 +28,7 @@ export const ROUTES = {
           MATRICULAS_DETAIL: "/secretaria/matriculas/:id",
           PERIODOS_ACADEMICOS: "/secretaria/periodos-academicos",
           ESTUDIANTES: "/secretaria/estudiantes",
+          REPORTES: "/secretaria/reportes",
           DOCUMENTOS: "/secretaria/documentos",
           HORARIOS: "/secretaria/horarios",
           EVENTOS: "/secretaria/eventos",
@@ -39,6 +40,7 @@ export const ROUTES = {
           CURSO_DETAIL: "/docente/cursos/:courseId",
           ASISTENCIA: "/docente/asistencia",
           CALIFICACIONES: "/docente/calificaciones",
+          REPORTES: "/docente/reportes",
           HORARIO: "/docente/horario",
      },
 
@@ -46,6 +48,7 @@ export const ROUTES = {
           ROOT: "/auxiliar",
           ASISTENCIA: "/auxiliar/asistencia",
           INCIDENCIAS: "/auxiliar/incidencias",
+          REPORTES: "/auxiliar/reportes",
           ESTUDIANTES: "/auxiliar/estudiantes",
      },
 
@@ -53,6 +56,7 @@ export const ROUTES = {
           ROOT: "/psicologo",
           ATENCIONES: "/psicologo/atenciones",
           EVALUACIONES: "/psicologo/evaluaciones",
+              REPORTES: "/psicologo/reportes",
           INFORMES: "/psicologo/informes",
      },
 

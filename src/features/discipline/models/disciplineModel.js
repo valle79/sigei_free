@@ -82,6 +82,10 @@ export function createEmptyIncident() {
           followUpRequired: false,
           reportedBy: "",
           status: INCIDENT_STATUS.OPEN,
+          invalidated: false,
+          invalidatedBy: "",
+          invalidatedAt: null,
+          invalidationReason: "",
      };
 }
 
@@ -143,5 +147,9 @@ export function parseIncidentFromApi(apiData) {
           reportedAt: apiData.reportedAt || null,
           resolvedBy: apiData.resolvedBy || null,
           resolvedAt: apiData.resolvedAt || null,
+          invalidated: apiData.invalidated ?? false,
+          invalidatedBy: apiData.invalidatedBy || "",
+          invalidatedAt: apiData.invalidatedAt || null,
+          invalidationReason: apiData.invalidationReason || "",
      };
 }

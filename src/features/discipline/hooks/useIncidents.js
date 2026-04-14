@@ -6,8 +6,6 @@ import {
      alertCreated,
      alertUpdated,
      alertSuccess,
-     alertConfirmDelete,
-     alertDeleted,
 } from "@/shared/components/feedback";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
@@ -74,11 +72,9 @@ export function useIncidents() {
           }
      }, []);
 
-     const deleteIncident = useCallback(async (id) => {
-          const confirm = await alertConfirmDelete("incidencia");
-          if (!confirm.isConfirmed) return null;
-          await incidentService.delete(id);
-          alertDeleted("Incidencia");
+     const invalidateIncident = useCallback(async (id, invalidatedBy, invalidationReason) => {
+          await incidentService.invalidate(id, invalidatedBy, invalidationReason);
+          alertSuccess("Incidencia invalidada correctamente");
      }, []);
 
      return {
@@ -91,6 +87,6 @@ export function useIncidents() {
           assignResponsible,
           resolveIncident,
           closeIncident,
-          deleteIncident,
+          invalidateIncident,
      };
 }
