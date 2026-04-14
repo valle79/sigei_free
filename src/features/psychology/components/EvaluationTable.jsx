@@ -2,11 +2,9 @@ import React, { useState as useStateLocal, useRef, useEffect } from "react";
 import ReactDOM from "react-dom";
 import { Eye, Pencil, Trash2, RotateCcw, History, FileDown, MoreHorizontal, Play } from "lucide-react";
 import { formatDateToSpanish } from "../utils/dateFormatter";
-import RiskBadge, { calcRiskLevel } from "./RiskBadge";
-import StatusBadge from "./StatusBadge";
+import { RiskBadge, calcRiskLevel, StatusBadge, InfoTooltip } from "./Badges";
 import StudentTimelineModal from "./StudentTimelineModal";
 import { exportStudentPDF } from "../utils/studentPdfExport";
-import InfoTooltip from "./InfoTooltip";
 
 const EVAL_TYPE_INFO = {
      INICIAL:     { label: "Inicial",     color: "bg-blue-100 text-blue-800",     desc: "Primera evaluación del estudiante. Establece una línea base de su estado psicológico." },
@@ -422,10 +420,16 @@ export default function EvaluationTable({ evaluations, onView, onEdit, onDelete,
                                                        <td className={`py-3 whitespace-nowrap ${showGroupHeader ? 'pl-12 pr-4' : 'px-4'}`}>
                                                             <div className="flex items-center gap-2">
                                                                  {(() => {
-                                                                      const sessionColor = getSessionColor(evaluation.sessionNumber || 1);
+                                                                      const studentEvs = evaluations
+                                                                           .filter(e => String(e.studentId) === String(evaluation.studentId))
+                                                                           .sort((a, b) => new Date(a.evaluationDate) - new Date(b.evaluationDate));
+                                                                      const totalSessions = studentEvs.length;
+                                                                      const currentIndex = studentEvs.findIndex(e => e.id === evaluation.id);
+                                                                      const currentSession = currentIndex >= 0 ? currentIndex + 1 : 1;
+                                                                      const sessionColor = getSessionColor(currentSession);
                                                                       return (
                                                                            <div className={`px-2 py-1 ${sessionColor.bg} ${sessionColor.text} rounded-full text-xs font-bold`}>
-                                                                                Sesión #{evaluation.sessionNumber || 1}
+                                                                                {currentSession}/{totalSessions} sesión{totalSessions !== 1 ? 'es' : ''}
                                                                            </div>
                                                                       );
                                                                  })()}

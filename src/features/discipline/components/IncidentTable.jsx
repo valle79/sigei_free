@@ -9,6 +9,14 @@ import {
 } from "../models/disciplineModel";
 import { Eye, Pencil, PlayCircle, CheckCircle, Lock, Trash2 } from "lucide-react";
 
+function normalizeText(value) {
+     return String(value || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLowerCase();
+}
+
 const STATUS_FILTERS = [
      { value: "all", label: "Todos" },
      { value: INCIDENT_STATUS.OPEN, label: "Abiertos" },
@@ -24,8 +32,27 @@ export default function IncidentTable({
      onAssignResponsible,
      onResolve,
      onClose,
-     onDelete,
+     onInvalidate,
+     currentUserName,
+     currentUsername,
+     emptyMessage,
 }) {
+     function isOwnIncident(row) {
+          const reportedBy = normalizeText(row?.reportedBy);
+          const myName = normalizeText(currentUserName);
+          const myUsername = normalizeText(currentUsername);
+
+          return !!reportedBy && (reportedBy === myName || reportedBy === myUsername);
+     }
+
+     function isResponsibleIncident(row) {
+          const responsible = normalizeText(row?.resolvedBy);
+          const myName = normalizeText(currentUserName);
+          const myUsername = normalizeText(currentUsername);
+
+          return !!responsible && (responsible === myName || responsible === myUsername);
+     }
+
      const columns = [
           {
                key: "incidentDate",
@@ -76,8 +103,8 @@ export default function IncidentTable({
                label: "Estado",
                width: "120px",
                render: (row) => (
-                    <Badge variant={STATUS_VARIANT[row.status] || "gray"} size="sm" dot>
-                         {INCIDENT_STATUS_LABELS[row.status] || row.status}
+                    <Badge variant={row.invalidated ? "gray" : STATUS_VARIANT[row.status] || "gray"} size="sm" dot>
+                         {row.invalidated ? "Invalidada" : INCIDENT_STATUS_LABELS[row.status] || row.status}
                     </Badge>
                ),
           },
@@ -93,7 +120,11 @@ export default function IncidentTable({
                key: "actions",
                label: "Acciones",
                width: "150px",
-               render: (row) => (
+               render: (row) => {
+                    const ownIncident = isOwnIncident(row);
+                    const responsibleIncident = isResponsibleIncident(row);
+
+                    return (
                     <div className="flex items-center gap-1">
                          {/* Ver detalles - siempre visible */}
                          <button
@@ -107,8 +138,8 @@ export default function IncidentTable({
                               <Eye className="w-4 h-4" />
                          </button>
 
-                         {/* Editar - solo cuando está Abierto */}
-                         {row.status === INCIDENT_STATUS.OPEN && (
+                         {/* Editar - solo cuando está Abierto y es incidencia propia */}
+                         {ownIncident && row.status === INCIDENT_STATUS.OPEN && (
                               <button
                                    onClick={(e) => {
                                         e.stopPropagation();
@@ -121,8 +152,8 @@ export default function IncidentTable({
                               </button>
                          )}
 
-                         {/* Pasar a En Proceso - solo cuando está Abierto */}
-                         {row.status === INCIDENT_STATUS.OPEN && (
+                         {/* Pasar a En Proceso - solo cuando está Abierto y no es incidencia propia */}
+                         {!ownIncident && row.status === INCIDENT_STATUS.OPEN && (
                               <button
                                    onClick={(e) => {
                                         e.stopPropagation();
@@ -135,8 +166,8 @@ export default function IncidentTable({
                               </button>
                          )}
 
-                         {/* Resolver - solo cuando está En Proceso */}
-                         {row.status === INCIDENT_STATUS.IN_PROGRESS && (
+                         {/* Resolver - solo responsable cuando está En Proceso */}
+                         {responsibleIncident && row.status === INCIDENT_STATUS.IN_PROGRESS && (
                               <button
                                    onClick={(e) => {
                                         e.stopPropagation();
@@ -149,8 +180,8 @@ export default function IncidentTable({
                               </button>
                          )}
 
-                         {/* Cerrar - solo cuando está Resuelto */}
-                         {row.status === INCIDENT_STATUS.RESOLVED && (
+                         {/* Cerrar - solo responsable cuando está Resuelto */}
+                         {responsibleIncident && row.status === INCIDENT_STATUS.RESOLVED && (
                               <button
                                    onClick={(e) => {
                                         e.stopPropagation();
@@ -163,19 +194,22 @@ export default function IncidentTable({
                               </button>
                          )}
 
-                         {/* Eliminar - siempre visible */}
-                         <button
-                              onClick={(e) => {
-                                   e.stopPropagation();
-                                   onDelete(row);
-                              }}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                              title="Eliminar"
-                         >
-                              <Trash2 className="w-4 h-4" />
-                         </button>
+                         {/* Invalidar - solo incidencia propia */}
+                         {ownIncident && (
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        onInvalidate(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                   title="Invalidar incidencia"
+                              >
+                                   <Trash2 className="w-4 h-4" />
+                              </button>
+                         )}
                     </div>
-               ),
+                    );
+               },
           },
      ];
 
@@ -186,7 +220,7 @@ export default function IncidentTable({
                statusField="status"
                statusFilters={STATUS_FILTERS}
                showStatusFilter={true}
-               emptyMessage="No se encontraron incidencias"
+               emptyMessage={emptyMessage || "No se encontraron incidencias"}
                pageSize={10}
           />
      );

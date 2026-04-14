@@ -154,6 +154,7 @@ export default function AppRouter() {
                     <Route path="matriculas/:id/edit" element={<EnrollmentEditPage />} />
                     <Route path="periodos-academicos" element={<AcademicPeriodsPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
+                    <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="documentos" element={<EnDesarrollo titulo="Documentos" />} />
                     <Route path="horarios" element={<EnDesarrollo titulo="Horarios" />} />
                     <Route path="eventos" element={<EventsPage />} />
@@ -177,6 +178,7 @@ export default function AppRouter() {
 
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="calificaciones" element={<GradesPage />} />
+                    <Route path="reportes" element={<IncidentsPage />} />
                     {notesRoutes}
                     
                     <Route path="evaluaciones-diarias" element={<DailyEvaluationList />} />
@@ -198,6 +200,7 @@ export default function AppRouter() {
                     <Route index element={<AuxiliarDashboard />} />
                     <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
                     <Route path="incidencias" element={<EnDesarrollo titulo="Incidencias" />} />
+                    <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
                </Route>
 
@@ -212,6 +215,7 @@ export default function AppRouter() {
                     <Route index element={<PsicologoDashboard />} />
                     <Route path="atenciones" element={<EnDesarrollo titulo="Atenciones" />} />
                     <Route path="evaluaciones" element={<PsychologyPage />} />
+                    <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="evaluaciones/new" element={<NewEvaluationPage />} />
                     <Route path="evaluaciones/edit/:id" element={<EditEvaluationPage />} />
                     <Route path="evaluaciones/view/:id" element={<ViewEvaluationPage />} />

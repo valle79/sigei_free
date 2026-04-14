@@ -18,12 +18,22 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
   // Filtrar enrollments
   const filteredEnrollments = useMemo(() => {
     return enrollments.filter((enrollment) => {
-      // Filtro de búsqueda
+      // Filtro de búsqueda - buscar en nombre de estudiante, ID, documento y código
       if (searchTerm) {
         const term = searchTerm.toLowerCase();
         const studentId = enrollment.studentId?.toLowerCase() || "";
+        const studentName = enrollment.studentFullName?.toLowerCase() || "";
+        const studentDoc = enrollment.studentDocumentNumber?.toLowerCase() || "";
         const enrollmentCode = enrollment.enrollmentCode?.toLowerCase() || "";
-        if (!studentId.includes(term) && !enrollmentCode.includes(term)) {
+        const institutionName = enrollment.institutionName?.toLowerCase() || "";
+        
+        const matches = studentId.includes(term) || 
+                       studentName.includes(term) || 
+                       studentDoc.includes(term) ||
+                       enrollmentCode.includes(term) ||
+                       institutionName.includes(term);
+        
+        if (!matches) {
           return false;
         }
       }
@@ -144,7 +154,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="ID estudiante o código..."
+              placeholder="Nombre, DNI, código de matrícula..."
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -203,7 +213,10 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                   Estudiante
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Año
+                  Institución
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Aula
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Turno
@@ -223,10 +236,28 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                     {enrollment.enrollmentCode || enrollment.id}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {enrollment.studentId}
+                    <div>
+                      <p className="font-medium">{enrollment.studentFullName || enrollment.studentId}</p>
+                      {enrollment.studentDocumentNumber && (
+                        <p className="text-xs text-gray-500">DNI: {enrollment.studentDocumentNumber}</p>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {enrollment.academicYear}
+                    <div>
+                      <p className="font-medium">{enrollment.institutionName || enrollment.institutionId}</p>
+                      {enrollment.institutionCode && (
+                        <p className="text-xs text-gray-500">{enrollment.institutionCode}</p>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <div>
+                      <p className="font-medium">{enrollment.classroomName || enrollment.classroomId}</p>
+                      {enrollment.classroomGrade && (
+                        <p className="text-xs text-gray-500">Grado: {enrollment.classroomGrade}</p>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {enrollment.shift}

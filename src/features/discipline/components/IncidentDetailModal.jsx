@@ -74,8 +74,8 @@ export default function IncidentDetailModal({ isOpen, onClose, incident }) {
                <div className="space-y-6">
                     {/* Status & severity badges */}
                     <div className="flex items-center gap-3">
-                         <Badge variant={STATUS_VARIANT[incident.status] || "gray"} size="md" dot>
-                              {INCIDENT_STATUS_LABELS[incident.status] || incident.status}
+                         <Badge variant={incident.invalidated ? "danger" : STATUS_VARIANT[incident.status] || "gray"} size="md" dot>
+                              {incident.invalidated ? "Invalidada" : INCIDENT_STATUS_LABELS[incident.status] || incident.status}
                          </Badge>
                          <Badge variant={SEVERITY_VARIANT[incident.severityLevel] || "gray"} size="md" dot>
                               {SEVERITY_LEVEL_LABELS[incident.severityLevel] || incident.severityLevel}
@@ -166,15 +166,37 @@ export default function IncidentDetailModal({ isOpen, onClose, incident }) {
 
                     {incident.resolvedBy && (
                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                              <DetailRow label="Resuelto por" value={incident.resolvedBy} />
+                              <DetailRow label="Asumido por" value={incident.resolvedBy} />
                               <DetailRow
-                                   label="Fecha de resolución"
+                                   label={incident.status === "IN_PROGRESS" ? "Fecha de asunción" : "Fecha de resolución"}
                                    value={
                                         incident.resolvedAt
                                              ? new Date(incident.resolvedAt).toLocaleString("es-PE")
                                              : null
                                    }
                               />
+                         </div>
+                    )}
+
+                    {incident.invalidated && (
+                         <div className="space-y-3 pt-4 border-t border-gray-100">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                   <DetailRow label="Invalidado por" value={incident.invalidatedBy} />
+                                   <DetailRow
+                                        label="Fecha de invalidación"
+                                        value={
+                                             incident.invalidatedAt
+                                                  ? new Date(incident.invalidatedAt).toLocaleString("es-PE")
+                                                  : null
+                                        }
+                                   />
+                              </div>
+                              <div>
+                                   <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Motivo de invalidación</p>
+                                   <p className="text-sm text-gray-800 mt-1 bg-red-50 rounded-xl p-3 border border-red-100">
+                                        {incident.invalidationReason || "—"}
+                                   </p>
+                              </div>
                          </div>
                     )}
                </div>

@@ -1,6 +1,5 @@
 import { X, Brain, Calendar, User, AlertCircle, CheckCircle2, Clock, FileText } from "lucide-react";
-import { calcRiskLevel } from "./RiskBadge";
-import RiskBadge from "./RiskBadge";
+import { calcRiskLevel, RiskBadge } from "./Badges";
 
 const TYPE_COLORS = {
      INICIAL:      { bg: "bg-blue-100",   text: "text-blue-700",   border: "border-blue-300"   },

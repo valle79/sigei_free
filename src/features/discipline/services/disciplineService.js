@@ -48,7 +48,22 @@ export const incidentService = {
           return data;
      },
 
-     delete: async (id) => {
-          await apiClient.delete(ENDPOINTS.DISCIPLINE.INCIDENTS.BY_ID(id));
+     invalidate: async (id, invalidatedBy, invalidationReason) => {
+          let url = ENDPOINTS.DISCIPLINE.INCIDENTS.BY_ID(id);
+          const params = [];
+
+          if (invalidatedBy) {
+               params.push(`invalidatedBy=${encodeURIComponent(invalidatedBy)}`);
+          }
+
+          if (invalidationReason) {
+               params.push(`invalidationReason=${encodeURIComponent(invalidationReason)}`);
+          }
+
+          if (params.length) {
+               url += `?${params.join("&")}`;
+          }
+
+          await apiClient.delete(url);
      },
 };

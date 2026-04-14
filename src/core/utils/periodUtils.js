@@ -46,14 +46,14 @@ export function getPeriodDateRange(periodType, periodNumber) {
 const DIAS_HABILITACION_BOLETAS = 5
 
 // Ventana temporal especial habilitada por solicitud del docente
-const VENTANA_ESPECIAL_START = new Date(2026, 3, 9)  // 9 de abril 2026
-const VENTANA_ESPECIAL_END   = new Date(2026, 3, 11, 23, 59, 59) // 11 de abril 2026
+const VENTANA_ESPECIAL_START = new Date(2026, 3, 14)  // 14 de abril 2026
+const VENTANA_ESPECIAL_END   = new Date(2026, 3, 16, 23, 59, 59) // 16 de abril 2026
 
 /**
  * Retorna si hoy está dentro de la ventana permitida para generar boletas.
  * Se habilita DIAS_HABILITACION_BOLETAS días antes del fin del bimestre
  * y hasta el último día del mismo.
- * También se habilita durante la ventana especial del 9 al 11 de abril 2026.
+ * También se habilita durante la ventana especial del 14 al 16 de abril 2026.
  */
 export function isBoletaGenerationAllowed(periodType, periodNumber, year = new Date().getFullYear()) {
   const now = new Date()

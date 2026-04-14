@@ -258,6 +258,21 @@ export default function NewEvaluationPage() {
                return;
           }
           if (field === "studentId") {
+               // Verificar si el estudiante tiene una sesión PROGRAMADA
+               const scheduledSession = evaluations.find(e => 
+                    String(e.studentId) === String(value) && 
+                    e.status === "SCHEDULED"
+               );
+               
+               if (scheduledSession) {
+                    alertWarning(
+                         "Este estudiante ya tiene una sesión programada. Debes iniciar esa sesión antes de crear una nueva evaluación.",
+                         "Sesión programada pendiente"
+                    );
+                    setFormData(prev => ({ ...prev, studentId: "" }));
+                    return;
+               }
+
                // Calcular sesiones previas y sugerir tipo
                const prevSessions = evaluations.filter(e => String(e.studentId) === String(value)).length;
                let suggestedType = "INICIAL";

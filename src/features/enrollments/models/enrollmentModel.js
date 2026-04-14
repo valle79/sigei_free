@@ -189,6 +189,15 @@ export function parseEnrollmentFromApi(data) {
     healthRecord: data.healthRecord || false,
     signedEnrollmentForm: data.signedEnrollmentForm || false,
     dniVerification: data.dniVerification || false,
+    // Datos enriquecidos del estudiante (desde servicio externo de estudiantes)
+    studentFullName: data.studentFullName || null,
+    studentDocumentNumber: data.studentDocumentNumber || null,
+    // Datos enriquecidos de la institución (desde servicio externo de instituciones)
+    institutionName: data.institutionName || null,
+    institutionCode: data.institutionCode || null,
+    // Datos enriquecidos del aula (desde servicio externo de instituciones)
+    classroomName: data.classroomName || null,
+    classroomGrade: data.classroomGrade || null,
     // Relaciones
     student: data.student || null,
     academicPeriod: data.academicPeriod || null,
