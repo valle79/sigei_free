@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
+import { useAuth } from "@/core/auth/AuthContext";
 import { useAcademicPeriods } from "../hooks/useAcademicPeriods";
 import { AcademicPeriodList } from "../components/academic-periods/AcademicPeriodList";
 import { AcademicPeriodForm } from "../components/academic-periods/AcademicPeriodForm";
@@ -10,6 +11,7 @@ import { formatAcademicPeriodForApi, formatAcademicPeriodUpdateForApi } from "..
  * Página de gestión de períodos académicos
  */
 export default function AcademicPeriodsPage() {
+  useAuth();
   const {
     periods,
     loading,

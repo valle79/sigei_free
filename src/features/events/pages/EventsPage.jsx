@@ -8,13 +8,16 @@ import { eventService } from "../services/eventService";
 import { calendarService } from "../services/calendarService";
 import { eventReportService } from "../services/eventReportService";
 import { 
-     createEmptyEvent, 
+     createEmptyEvent,
+     createEmptyEventWithYear,
      formatEventForCreate, 
      formatEventForUpdate,
      EVENT_TYPE_LABELS,
      EVENT_TYPE_OPTIONS,
      EVENT_STATUS,
-     EVENT_STATUS_LABELS
+     EVENT_STATUS_LABELS,
+     generatePeruCivicEventsForYear,
+     hasPeruCivicDatesIncluded,
 } from "../models/eventModel";
 import {
      createEmptyCalendar,
@@ -35,7 +38,7 @@ import {
      alertConfirmRestore,
      alertApiError
 } from "@/shared/components/feedback";
-import { formatDate } from "@/core/utils/formatters";
+import { formatDate, formatDateShortMonth } from "@/core/utils/formatters";
 import CalendarView from "../components/CalendarView";
 import YearCardsView from "../components/YearCardsView";
 
@@ -212,12 +215,28 @@ export default function EventsPage() {
      // ============================================
      // HANDLERS DE CALENDARIOS (Editar, Eliminar, Reactivar)
      // ============================================
-     const handleOpenEditCalendar = (calendar) => {
-          setEditingCalendarId(calendar.id);
-          setCalendarFormData({
-               ...calendar
-          });
-          setCalendarModalOpen(true);
+     const handleOpenEditCalendar = async (calendar) => {
+          try {
+               // Cargar eventos del calendario para verificar si tiene fechas cívicas
+               const calendarWithEvents = await calendarService.getWithEvents(calendar.id);
+               const hasCivicDates = hasPeruCivicDatesIncluded(calendarWithEvents?.events || []);
+
+               setEditingCalendarId(calendar.id);
+               setCalendarFormData({
+                    ...calendar,
+                    includeCivicDates: hasCivicDates, // Marcar si ya tiene fechas cívicas
+               });
+               setCalendarModalOpen(true);
+          } catch (error) {
+               console.error("Error al cargar datos del calendario:", error);
+               // Fallback: abrir modal sin verificar fechas cívicas
+               setEditingCalendarId(calendar.id);
+               setCalendarFormData({
+                    ...calendar,
+                    includeCivicDates: false,
+               });
+               setCalendarModalOpen(true);
+          }
      };
 
      const handleDeleteCalendar = async (calendar) => {
@@ -287,16 +306,55 @@ export default function EventsPage() {
 
           try {
                setSaving(true);
+               let newCalendarId = null;
                
                if (editingCalendarId) {
                     // Modo edición
                     const updateData = formatCalendarForUpdate(calendarFormData);
                     await calendarService.update(editingCalendarId, updateData);
+                    newCalendarId = editingCalendarId;
                     alertSuccess("Calendario actualizado correctamente");
                } else {
                     // Modo creación
                     const createData = formatCalendarForCreate(calendarFormData, user.institutionId);
-                    await calendarService.create(createData);
+                    const newCalendarResponse = await calendarService.create(createData);
+                    newCalendarId = newCalendarResponse?.data?.id || newCalendarResponse?.id;
+               }
+               
+               // ✨ Si el usuario seleccionó incluir fechas cívicas, crearlas automáticamente
+               if (calendarFormData.includeCivicDates && newCalendarId) {
+                    try {
+                         const civicEvents = generatePeruCivicEventsForYear(calendarFormData.academicYear);
+                         
+                         // Crear todos los eventos cívicos
+                         const createdEventIds = [];
+                         for (const event of civicEvents) {
+                              const eventPayload = {
+                                   ...event,
+                                   institutionId: user.institutionId,
+                                   createdBy: user?.username || "system"
+                              };
+                              const createdEvent = await eventService.create(eventPayload);
+                              createdEventIds.push(createdEvent?.data?.id || createdEvent?.id);
+                         }
+                         
+                         // Asignar todos los eventos al calendario
+                         if (createdEventIds.length > 0) {
+                              await calendarService.addEvents(newCalendarId, createdEventIds);
+                         }
+                         
+                         const message = editingCalendarId
+                              ? `Calendarios actualizado y se agregaron ${civicEvents.length} fechas cívicas peruanas`
+                              : `Calendario creado con ${civicEvents.length} fechas cívicas peruanas`;
+                         alertSuccess(message);
+                    } catch (civicError) {
+                         console.error("Error al crear fechas cívicas:", civicError);
+                         const message = editingCalendarId
+                              ? "Calendario actualizado, pero hubo un error al agregar fechas cívicas"
+                              : "Calendario creado, pero hubo un error al agregar fechas cívicas";
+                         alertSuccess(message);
+                    }
+               } else if (!editingCalendarId) {
                     alertSuccess("Calendario creado correctamente");
                }
                
@@ -314,7 +372,12 @@ export default function EventsPage() {
      // HANDLERS DE EVENTOS
      // ============================================
      const handleOpenCreate = () => {
-          setFormData(createEmptyEvent());
+          // Si hay un calendario seleccionado, usar el año del calendario en la fecha inicial
+          if (selectedCalendar) {
+               setFormData(createEmptyEventWithYear(selectedCalendar.academicYear));
+          } else {
+               setFormData(createEmptyEvent());
+          }
           setSelectedEvent(null);
           setModalOpen(true);
      };
@@ -623,11 +686,11 @@ export default function EventsPage() {
                                                   <div className="space-y-2 mb-4">
                                                        <div className="flex items-center text-sm text-gray-600">
                                                             <span className="font-medium mr-2">Inicio:</span>
-                                                            {formatDate(calendar.startDate)}
+                                                            {formatDateShortMonth(calendar.startDate)}
                                                        </div>
                                                        <div className="flex items-center text-sm text-gray-600">
                                                             <span className="font-medium mr-2">Fin:</span>
-                                                            {formatDate(calendar.endDate)}
+                                                            {formatDateShortMonth(calendar.endDate)}
                                                        </div>
                                                   </div>
 
@@ -713,6 +776,46 @@ export default function EventsPage() {
                                    required
                               />
 
+                              {/* Checkbox para agregar fechas cívicas peruanas */}
+                              <div className={`flex items-center gap-3 p-3 rounded-lg border ${
+                                   editingCalendarId && calendarFormData.includeCivicDates
+                                        ? "bg-green-50 border-green-200"
+                                        : "bg-blue-50 border-blue-200"
+                              }`}>
+                                   <input
+                                        type="checkbox"
+                                        id="includeCivicDates"
+                                        checked={calendarFormData.includeCivicDates || false}
+                                        onChange={(e) => setCalendarFormData({ ...calendarFormData, includeCivicDates: e.target.checked })}
+                                        disabled={editingCalendarId && calendarFormData.includeCivicDates}
+                                        className="w-4 h-4 text-blue-600 rounded cursor-pointer disabled:cursor-not-allowed"
+                                   />
+                                   <label htmlFor="includeCivicDates" className={`flex-1 text-sm font-medium ${
+                                        editingCalendarId && calendarFormData.includeCivicDates
+                                             ? "text-green-700 cursor-default"
+                                             : "text-gray-700 cursor-pointer"
+                                   }`}>
+                                        {editingCalendarId && calendarFormData.includeCivicDates
+                                             ? "✓ Fechas cívicas peruanas incluidas"
+                                             : editingCalendarId
+                                                  ? "Agregar fechas cívicas peruanas que falten"
+                                                  : "Incluir fechas cívicas peruanas automáticamente"
+                                        }
+                                        <p className={`text-xs font-normal mt-1 ${
+                                             editingCalendarId && calendarFormData.includeCivicDates
+                                                  ? "text-green-600"
+                                                  : "text-gray-500"
+                                        }`}>
+                                             {editingCalendarId && calendarFormData.includeCivicDates
+                                                  ? "Este calendario contiene las 10 fechas cívicas peruanas"
+                                                  : editingCalendarId
+                                                       ? "Se agregarán las 10 fechas cívicas que no existan aún en este calendario"
+                                                       : "Se agregarán 10 fechas cívicas (Año Nuevo, Navidad, Independencia, etc.)"
+                                             }
+                                        </p>
+                                   </label>
+                              </div>
+
                               <div className="flex gap-2 pt-4">
                                    <Button
                                         type="button"
@@ -774,7 +877,7 @@ export default function EventsPage() {
                                    <span className="truncate">Eventos del Calendario {selectedCalendar.academicYear}</span>
                               </h1>
                               <p className="text-gray-500 text-xs md:text-sm mt-1">
-                                   {formatDate(selectedCalendar.startDate)} - {formatDate(selectedCalendar.endDate)}
+                                   {formatDateShortMonth(selectedCalendar.startDate)} - {formatDateShortMonth(selectedCalendar.endDate)}
                               </p>
                          </div>
                          <div className="flex gap-2 w-full md:w-auto">
@@ -963,9 +1066,9 @@ export default function EventsPage() {
                                                        </td>
                                                        <td className="px-6 py-4">
                                                             <div className="text-sm">
-                                                                 <p className="text-gray-900">{formatDate(event.startDate)}</p>
+                                                                 <p className="text-gray-900">{formatDateShortMonth(event.startDate)}</p>
                                                                  {event.endDate && event.endDate !== event.startDate && (
-                                                                      <p className="text-gray-500">{formatDate(event.endDate)}</p>
+                                                                      <p className="text-gray-500">{formatDateShortMonth(event.endDate)}</p>
                                                                  )}
                                                             </div>
                                                        </td>
@@ -1164,12 +1267,12 @@ export default function EventsPage() {
                               <div className="grid grid-cols-2 gap-4">
                                    <div>
                                         <p className="text-sm font-medium text-gray-700">Fecha de inicio</p>
-                                        <p className="text-gray-900">{formatDate(selectedEvent.startDate)}</p>
+                                        <p className="text-gray-900">{formatDateShortMonth(selectedEvent.startDate)}</p>
                                    </div>
                                    {selectedEvent.endDate && (
                                         <div>
                                              <p className="text-sm font-medium text-gray-700">Fecha de fin</p>
-                                             <p className="text-gray-900">{formatDate(selectedEvent.endDate)}</p>
+                                             <p className="text-gray-900">{formatDateShortMonth(selectedEvent.endDate)}</p>
                                         </div>
                                    )}
                               </div>

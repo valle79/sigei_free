@@ -8,13 +8,17 @@ import { pdfExportService } from "../../services/pdfExportService";
  * @param {Object} props - Props del componente
  * @param {Object} props.enrollment - Enrollment individual a exportar
  * @param {Array} props.enrollments - Array de enrollments a exportar
- * @param {string} props.variant - Tipo de exportación: 'single' o 'multiple'
+ * @param {Array} props.period - Período académico a reportar
+ * @param {Object} props.institution - Datos de la institución
+ * @param {string} props.variant - Tipo de exportación: 'single', 'multiple' o 'period'
  * @param {string} props.label - Texto del botón
  * @param {string} props.className - Clases CSS adicionales
  */
 export function PdfExportButton({
   enrollment,
   enrollments = [],
+  period,
+  institution = {},
   variant = "single",
   label,
   className = "",
@@ -29,7 +33,7 @@ export function PdfExportButton({
     setExportError(null);
 
     try {
-      await pdfExportService.exportEnrollment(enrollment);
+      await pdfExportService.exportEnrollment(enrollment, institution);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Error al exportar PDF";
       setExportError(errorMessage);
@@ -46,9 +50,26 @@ export function PdfExportButton({
     setExportError(null);
 
     try {
-      await pdfExportService.exportEnrollmentList(enrollments);
+      await pdfExportService.exportEnrollmentList(enrollments, institution);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Error al exportar PDFs";
+      setExportError(errorMessage);
+      console.error("Export error:", error);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportPeriodReport = async () => {
+    if (!period || enrollments.length === 0) return;
+
+    setIsExporting(true);
+    setExportError(null);
+
+    try {
+      await pdfExportService.exportAcademicPeriodReport(period, enrollments, institution);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Error al exportar reporte";
       setExportError(errorMessage);
       console.error("Export error:", error);
     } finally {
@@ -59,6 +80,8 @@ export function PdfExportButton({
   const handleExport = () => {
     if (variant === "single") {
       handleExportSingle();
+    } else if (variant === "period") {
+      handleExportPeriodReport();
     } else {
       handleExportMultiple();
     }
@@ -67,7 +90,8 @@ export function PdfExportButton({
   const isDisabled =
     isExporting ||
     (variant === "single" && !enrollment) ||
-    (variant !== "single" && enrollments.length === 0);
+    (variant === "period" && (!period || enrollments.length === 0)) ||
+    (variant !== "single" && variant !== "period" && enrollments.length === 0);
 
   return (
     <div className="pdf-export-container">
@@ -113,7 +137,9 @@ export function PdfExportButton({
 PdfExportButton.propTypes = {
   enrollment: PropTypes.object,
   enrollments: PropTypes.array,
-  variant: PropTypes.oneOf(["single", "multiple"]),
+  period: PropTypes.object,
+  institution: PropTypes.object,
+  variant: PropTypes.oneOf(["single", "multiple", "period"]),
   label: PropTypes.string,
   className: PropTypes.string,
 };

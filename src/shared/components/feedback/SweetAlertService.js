@@ -354,6 +354,46 @@ export function alertCloseLoading() {
      Swal.close();
 }
 
+export function alertConfirmAction({ title, message, html, confirmText = "Confirmar", cancelText = "Cancelar", icon = "question", confirmColor = "indigo" }) {
+     const iconHtml = ICONS[icon] || ICONS.question;
+     const content = html
+          ? buildContentHtml(iconHtml, title, html)
+          : buildContent(iconHtml, title, message);
+
+     return Swal.fire({
+          ...CONFIRM_BASE,
+          html: content,
+          confirmButtonText: confirmText,
+          cancelButtonText: cancelText,
+          customClass: {
+               ...CONFIRM_BASE.customClass,
+               confirmButton: BTN_CONFIRM + ` !bg-${confirmColor}-600 hover:!bg-${confirmColor}-700`,
+          },
+     });
+}
+
+export function alertConfirmWithInput({ title, message, inputPlaceholder = "", confirmText = "Confirmar", cancelText = "Cancelar", icon = "warning", confirmColor = "red", maxLength = 500 }) {
+     const iconHtml = ICONS[icon] || ICONS.warning;
+
+     return Swal.fire({
+          ...CONFIRM_BASE,
+          html: buildContent(iconHtml, title, message),
+          input: "textarea",
+          inputPlaceholder,
+          inputAttributes: { maxlength: maxLength },
+          confirmButtonText: confirmText,
+          cancelButtonText: cancelText,
+          inputValidator: (value) => {
+               if (!value || !value.trim()) return "Este campo es obligatorio";
+          },
+          customClass: {
+               ...CONFIRM_BASE.customClass,
+               confirmButton: BTN_CONFIRM + ` !bg-${confirmColor}-600 hover:!bg-${confirmColor}-700`,
+               input: "!rounded-xl !border-gray-200 !text-sm !shadow-sm focus:!ring-2 focus:!ring-indigo-500/20 focus:!border-indigo-300 !mt-2",
+          },
+     });
+}
+
 const SweetAlertService = {
      success: alertSuccess,
      error: alertError,
@@ -364,6 +404,8 @@ const SweetAlertService = {
      confirmDelete: alertConfirmDelete,
      confirmRestore: alertConfirmRestore,
      confirmLogout: alertConfirmLogout,
+     confirmAction: alertConfirmAction,
+     confirmWithInput: alertConfirmWithInput,
      loginSuccess: alertLoginSuccess,
      loginError: alertLoginError,
      created: alertCreated,

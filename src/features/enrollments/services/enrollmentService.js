@@ -1,12 +1,18 @@
 import apiClient from "@/core/api/apiClient";
 import { ENDPOINTS } from "@/core/api/endpoints";
+import { authTokenManager } from "../utils/authTokenManager";
 
 export const enrollmentService = {
   /**
    * Obtiene todos los enrollments
+   * ✓ Valida que el token exista antes de hacer la request
    * @returns {Promise} Respuesta de la API
    */
   getAll: async () => {
+    // VALIDACIÓN: Asegurar que hay token disponible
+    authTokenManager.validateTokenAvailable();
+    console.debug("[ENROLLMENTS-SERVICE] Making request to GET /api/v1/enrollments");
+    
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BASE);
     return data;
   },
@@ -17,6 +23,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getById: async (id) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_ID(id));
     return data;
   },
@@ -27,6 +34,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getByStudent: async (studentId) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_STUDENT(studentId));
     return data;
   },
@@ -37,6 +45,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getByAcademicPeriod: async (periodId) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_PERIOD(periodId));
     return data;
   },
@@ -47,6 +56,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getByInstitution: async (institutionId) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_INSTITUTION(institutionId));
     return data;
   },
@@ -57,6 +67,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   create: async (payload) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.post(ENDPOINTS.ENROLLMENTS.BASE, payload);
     return data;
   },
@@ -68,6 +79,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   update: async (id, payload) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.put(ENDPOINTS.ENROLLMENTS.BY_ID(id), payload);
     return data;
   },
@@ -78,6 +90,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   delete: async (id) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.delete(ENDPOINTS.ENROLLMENTS.BY_ID(id));
     return data;
   },
@@ -88,6 +101,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   restore: async (id) => {
+    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.patch(ENDPOINTS.ENROLLMENTS.RESTORE(id));
     return data;
   },

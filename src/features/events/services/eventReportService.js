@@ -1,11 +1,24 @@
 import { jsPDF } from "jspdf";
 import { EVENT_TYPE_LABELS, EVENT_STATUS_LABELS } from "../models/eventModel";
+import {
+     loadLogoBase64,
+     drawHeader,
+     drawFooter,
+     drawTable,
+     drawSectionTitle,
+     drawField,
+     drawBadge,
+} from "@/core/utils/reportGenerator";
 
 function formatDateValue(value) {
      if (!value) return "";
      const date = new Date(value);
      if (Number.isNaN(date.getTime())) return "";
-     return date.toLocaleDateString("es-PE");
+     return new Intl.DateTimeFormat("es-PE", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+     }).format(date);
 }
 
 function sanitizeCsvValue(value) {
@@ -157,7 +170,91 @@ export const eventReportService = {
           downloadBlob(blob, fileName);
      },
 
-     generatePdfReport({ events, calendar, filters, generatedBy }) {
+     generatePdfReport({ events, calendar, institution, generatedBy }) {
+          const rows = events.map(mapEventRow);
+          const summary = buildSummary(events);
+
+          (async () => {
+               try {
+                    // Cargar logo si existe
+                    let logoBase64 = null;
+                    if (institution?.logoUrl) {
+                         logoBase64 = await loadLogoBase64(institution.logoUrl);
+                    }
+
+                    // Crear documento
+                    const doc = new jsPDF({ unit: "mm", format: "a4" });
+
+                    // Dibujar encabezado
+                    let y = drawHeader(
+                         doc,
+                         institution || {},
+                         "Reporte de Eventos",
+                         `Calendario Académico: ${calendar?.academicYear || "N/A"}`,
+                         logoBase64
+                    );
+
+                    // Sección de metadatos
+                    y = drawSectionTitle(doc, "INFORMACIÓN DEL REPORTE", y, institution);
+                    y += 2;
+
+                    drawField(doc, "Rango", `${formatDateValue(calendar?.startDate)} - ${formatDateValue(calendar?.endDate)}`, 15, y);
+                    y += 6;
+                    drawField(doc, "Generado por", generatedBy || "Sistema", 15, y);
+                    y += 6;
+                    drawField(doc, "Total eventos", String(summary.total), 15, y);
+                    y += 10;
+
+                    // Resumen por tipo
+                    if (Object.keys(summary.byType).length > 0) {
+                         y = drawSectionTitle(doc, "RESUMEN POR TIPO", y, institution);
+                         Object.entries(summary.byType).forEach(([type, count]) => {
+                              drawField(doc, type, String(count), 15, y);
+                              y += 5;
+                         });
+                         y += 5;
+                    }
+
+                    // Tabla de eventos
+                    const headers = ["#", "Título", "Fechas", "Tipo", "Estado", "Características"];
+                    const colWidths = [8, 50, 40, 30, 25, 40];
+
+                    const tableRows = rows.map((row, idx) => [
+                         String(idx + 1),
+                         row.title,
+                         row.dateRange,
+                         row.type,
+                         row.status,
+                         row.flags || "-",
+                    ]);
+
+                    y = drawSectionTitle(doc, "DETALLE DE EVENTOS", y, institution);
+
+                    drawTable(
+                         doc,
+                         headers,
+                         colWidths,
+                         tableRows,
+                         y,
+                         institution || {},
+                         "Reporte de Eventos",
+                         `Calendario Académico: ${calendar?.academicYear || "N/A"}`,
+                         logoBase64
+                    );
+
+                    // Guardar PDF
+                    const fileName = `reporte_eventos_${calendar?.academicYear || "general"}_${buildFileStamp()}.pdf`;
+                    doc.save(fileName);
+               } catch (error) {
+                    console.error("Error al generar PDF avanzado:", error);
+                    // Fallback al método anterior
+                    generatePdfReportFallback({ events, calendar, generatedBy });
+               }
+          })();
+     },
+
+     // Método fallback por si falla el avanzado
+     generatePdfReportFallback({ events, calendar, generatedBy }) {
           const rows = events.map(mapEventRow);
           const summary = buildSummary(events);
           const generatedAt = new Date().toLocaleString("es-PE");
@@ -175,9 +272,6 @@ export const eventReportService = {
           addPdfLine(doc, `Rango: ${formatDateValue(calendar?.startDate)} - ${formatDateValue(calendar?.endDate)}`, yRef);
           addPdfLine(doc, `Generado por: ${generatedBy || "Sistema"}`, yRef);
           addPdfLine(doc, `Fecha de generacion: ${generatedAt}`, yRef);
-          addPdfLine(doc, `Filtro estado: ${filters?.statusFilter || "Todos"}`, yRef);
-          addPdfLine(doc, `Filtro tipo: ${filters?.typeFilter || "Todos"}`, yRef);
-          addPdfLine(doc, `Busqueda: ${filters?.searchTerm || "Sin busqueda"}`, yRef);
           addPdfLine(doc, `Total eventos: ${summary.total}`, yRef);
 
           addPdfLine(doc, "", yRef);

@@ -25,6 +25,30 @@ const FONT = {
 
 const MARGIN = { left: 15, right: 15 };
 
+function hexToRgb(hex) {
+     if (!hex || !/^#([0-9A-Fa-f]{6})$/.test(hex)) return null;
+     const r = parseInt(hex.slice(1, 3), 16);
+     const g = parseInt(hex.slice(3, 5), 16);
+     const b = parseInt(hex.slice(5, 7), 16);
+     return [r, g, b];
+}
+
+function darken([r, g, b], factor = 0.3) {
+     return [Math.round(r * (1 - factor)), Math.round(g * (1 - factor)), Math.round(b * (1 - factor))];
+}
+
+function getColors(institution = {}) {
+     const base = hexToRgb(institution.colorInstitution);
+     if (!base) return COLOR;
+     return {
+          ...COLOR,
+          PRIMARY: darken(base, 0.15),
+          PRIMARY_DARK: darken(base, 0.35),
+          SECONDARY: base,
+          ACCENT: base,
+          TABLE_HDR: darken(base, 0.15),
+     };
+}
 
 function drawRect(doc, x, y, w, h, color) {
      doc.setFillColor(...color);
@@ -51,9 +75,10 @@ export async function loadLogoBase64(url) {
 export function drawHeader(doc, institution = {}, reportTitle = "", reportSubtitle = "", logoBase64 = null) {
      const pageW = doc.internal.pageSize.getWidth();
      const hdrH = 30;
+     const C = getColors(institution);
 
-     drawRect(doc, 0, 0, pageW, hdrH, COLOR.PRIMARY_DARK);
-     drawRect(doc, 0, hdrH, pageW, 1.2, COLOR.SECONDARY);
+     drawRect(doc, 0, 0, pageW, hdrH, C.PRIMARY_DARK);
+     drawRect(doc, 0, hdrH, pageW, 1.2, C.SECONDARY);
 
      const logoSize = 20;
      const textX = MARGIN.left + (logoBase64 ? logoSize + 5 : 0);
@@ -113,7 +138,7 @@ export function drawHeader(doc, institution = {}, reportTitle = "", reportSubtit
      const titleY = 39;
      doc.setFont("helvetica", "bold");
      doc.setFontSize(FONT.TITLE);
-     doc.setTextColor(...COLOR.PRIMARY_DARK);
+     doc.setTextColor(...C.PRIMARY_DARK);
      doc.text(reportTitle.toUpperCase(), MARGIN.left, titleY);
 
      const now = new Date().toLocaleString("es-PE", { dateStyle: "long", timeStyle: "short" });
@@ -162,9 +187,10 @@ export function drawTable(doc, headers, colWidths, rows, startY, institution, re
      let pageNum = 1;
      const tableW = colWidths.reduce((s, w) => s + w, 0);
      const tableX = MARGIN.left;
+     const C = getColors(institution);
 
      function renderHeader(yPos) {
-          drawRect(doc, tableX, yPos, tableW, hdrH, COLOR.TABLE_HDR);
+          drawRect(doc, tableX, yPos, tableW, hdrH, C.TABLE_HDR);
           doc.setFont("helvetica", "bold");
           doc.setFontSize(FONT.BODY);
           doc.setTextColor(...COLOR.WHITE);
@@ -210,7 +236,7 @@ export function drawTable(doc, headers, colWidths, rows, startY, institution, re
           y += rowH;
      });
 
-     doc.setDrawColor(...COLOR.PRIMARY);
+     doc.setDrawColor(...C.PRIMARY);
      doc.setLineWidth(0.3);
      doc.rect(tableX, startY, tableW, y - startY, "S");
 
@@ -234,14 +260,15 @@ export function drawField(doc, label, value, x, y, labelW = 38) {
      doc.text(lines[0], x + labelW, y);
 }
 
-export function drawSectionTitle(doc, title, y) {
+export function drawSectionTitle(doc, title, y, institution = {}) {
      const pageW = doc.internal.pageSize.getWidth();
+     const C = getColors(institution);
      drawRect(doc, MARGIN.left, y - 4, pageW - MARGIN.left - MARGIN.right, 7, COLOR.LIGHT_GRAY);
-     doc.setFillColor(...COLOR.PRIMARY);
+     doc.setFillColor(...C.PRIMARY);
      doc.rect(MARGIN.left, y - 4, 2.5, 7, "F");
      doc.setFont("helvetica", "bold");
      doc.setFontSize(FONT.SECTION);
-     doc.setTextColor(...COLOR.PRIMARY_DARK);
+     doc.setTextColor(...C.PRIMARY_DARK);
      doc.text(title, MARGIN.left + 6, y + 0.5);
      return y + 8;
 }
