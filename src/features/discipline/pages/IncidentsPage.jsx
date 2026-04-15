@@ -120,7 +120,7 @@ export default function IncidentsPage() {
      const availableToAssumeIncidents = useMemo(
           () =>
                filteredIncidents.filter(
-                    (inc) => !isMyIncident(inc) && inc.status === INCIDENT_STATUS.OPEN
+                    (inc) => !inc?.invalidated && !isMyIncident(inc) && inc.status === INCIDENT_STATUS.OPEN
                ),
           [filteredIncidents, loggedUserName, loggedUsername]
      );
@@ -410,6 +410,7 @@ export default function IncidentsPage() {
                render: (row) => {
                     const ownIncident = isOwnIncident(row);
                     const responsibleIncident = isResponsibleForRow(row);
+                    const isInvalidatedTab = activeTab === "invalidated";
 
                     return (
                          <div className="flex items-center gap-1">
@@ -425,74 +426,79 @@ export default function IncidentsPage() {
                                    <Eye className="w-4 h-4" />
                               </button>
 
-                              {/* Editar - solo cuando está Abierto y es incidencia propia */}
-                              {ownIncident && row.status === INCIDENT_STATUS.OPEN && (
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             handleEdit(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                                        title="Editar"
-                                   >
-                                        <Pencil className="w-4 h-4" />
-                                   </button>
-                              )}
+                              {/* Solo mostrar más acciones si NO está en la pestaña Invalidadas */}
+                              {!isInvalidatedTab && (
+                                   <>
+                                        {/* Editar - solo cuando está Abierto y es incidencia propia */}
+                                        {ownIncident && row.status === INCIDENT_STATUS.OPEN && (
+                                             <button
+                                                  onClick={(e) => {
+                                                       e.stopPropagation();
+                                                       handleEdit(row);
+                                                  }}
+                                                  className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                                                  title="Editar"
+                                             >
+                                                  <Pencil className="w-4 h-4" />
+                                             </button>
+                                        )}
 
-                              {/* Pasar a En Proceso - solo cuando está Abierto y no es incidencia propia */}
-                              {!ownIncident && row.status === INCIDENT_STATUS.OPEN && (
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             handleAssignResponsible(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                                        title="Pasar a En Proceso"
-                                   >
-                                        <PlayCircle className="w-4 h-4" />
-                                   </button>
-                              )}
+                                        {/* Pasar a En Proceso - solo cuando está Abierto y no es incidencia propia */}
+                                        {!ownIncident && row.status === INCIDENT_STATUS.OPEN && (
+                                             <button
+                                                  onClick={(e) => {
+                                                       e.stopPropagation();
+                                                       handleAssignResponsible(row);
+                                                  }}
+                                                  className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                                  title="Pasar a En Proceso"
+                                             >
+                                                  <PlayCircle className="w-4 h-4" />
+                                             </button>
+                                        )}
 
-                              {/* Resolver - solo responsable cuando está En Proceso */}
-                              {responsibleIncident && row.status === INCIDENT_STATUS.IN_PROGRESS && (
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             handleResolve(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
-                                        title="Resolver"
-                                   >
-                                        <CheckCircle className="w-4 h-4" />
-                                   </button>
-                              )}
+                                        {/* Resolver - solo responsable cuando está En Proceso */}
+                                        {responsibleIncident && row.status === INCIDENT_STATUS.IN_PROGRESS && (
+                                             <button
+                                                  onClick={(e) => {
+                                                       e.stopPropagation();
+                                                       handleResolve(row);
+                                                  }}
+                                                  className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                                  title="Resolver"
+                                             >
+                                                  <CheckCircle className="w-4 h-4" />
+                                             </button>
+                                        )}
 
-                              {/* Cerrar - solo responsable cuando está Resuelto */}
-                              {responsibleIncident && row.status === INCIDENT_STATUS.RESOLVED && (
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             handleClose(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
-                                        title="Cerrar incidencia"
-                                   >
-                                        <Lock className="w-4 h-4" />
-                                   </button>
-                              )}
+                                        {/* Cerrar - solo responsable cuando está Resuelto */}
+                                        {responsibleIncident && row.status === INCIDENT_STATUS.RESOLVED && (
+                                             <button
+                                                  onClick={(e) => {
+                                                       e.stopPropagation();
+                                                       handleClose(row);
+                                                  }}
+                                                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                                                  title="Cerrar incidencia"
+                                             >
+                                                  <Lock className="w-4 h-4" />
+                                             </button>
+                                        )}
 
-                              {/* Invalidar - solo incidencia propia */}
-                              {ownIncident && (
-                                   <button
-                                        onClick={(e) => {
-                                             e.stopPropagation();
-                                             handleInvalidate(row);
-                                        }}
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                                        title="Invalidar incidencia"
-                                   >
-                                        <Trash2 className="w-4 h-4" />
-                                   </button>
+                                        {/* Invalidar - solo incidencia propia */}
+                                        {ownIncident && (
+                                             <button
+                                                  onClick={(e) => {
+                                                       e.stopPropagation();
+                                                       handleInvalidate(row);
+                                                  }}
+                                                  className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                                  title="Invalidar incidencia"
+                                             >
+                                                  <Trash2 className="w-4 h-4" />
+                                             </button>
+                                        )}
+                                   </>
                               )}
                          </div>
                     );
