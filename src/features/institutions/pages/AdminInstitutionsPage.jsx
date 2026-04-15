@@ -77,7 +77,7 @@ export default function AdminInstitutionsPage() {
           fetchAll();
      }
 
-     async function handleGenerateReport(format) {
+     async function handleGenerateReport() {
           if (!filteredInstitutions.length) {
                alertError("No hay instituciones para generar reporte con los filtros actuales");
                return;
@@ -88,20 +88,10 @@ export default function AdminInstitutionsPage() {
 
                const reportPayload = {
                     institutions: filteredInstitutions,
-                    filters: {
-                         search,
-                    },
-                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
                };
 
-               if (format === "pdf") {
-                    institutionReportService.generatePdfReport(reportPayload);
-                    alertSuccess("Reporte PDF generado correctamente");
-                    return;
-               }
-
-               institutionReportService.generateCsvReport(reportPayload);
-               alertSuccess("Reporte CSV generado correctamente");
+               await institutionReportService.generatePdfReport(reportPayload);
+               alertSuccess("Reporte de instituciones generado correctamente");
           } catch (error) {
                alertApiError(error);
           } finally {
@@ -142,21 +132,11 @@ export default function AdminInstitutionsPage() {
                               variant="outline"
                               size="sm"
                               icon={FileDown}
-                              onClick={() => handleGenerateReport("csv")}
+                              onClick={handleGenerateReport}
                               loading={reporting}
                               disabled={reporting || !filteredInstitutions.length}
                          >
-                              Reporte CSV
-                         </Button>
-                         <Button
-                              variant="outline"
-                              size="sm"
-                              icon={FileDown}
-                              onClick={() => handleGenerateReport("pdf")}
-                              loading={reporting}
-                              disabled={reporting || !filteredInstitutions.length}
-                         >
-                              Reporte PDF
+                              Reporte
                          </Button>
                          <Button
                               variant="primary"

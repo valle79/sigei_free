@@ -83,7 +83,7 @@ export default function DirectorInstitutionPage() {
           fetchById(institutionId);
      }
 
-     async function handleGenerateClassroomReport(format) {
+     async function handleGenerateClassroomReport() {
           if (!filteredClassrooms.length) {
                alertError("No hay aulas para generar reporte con los filtros actuales");
                return;
@@ -95,20 +95,10 @@ export default function DirectorInstitutionPage() {
                const reportPayload = {
                     classrooms: filteredClassrooms,
                     institution,
-                    filters: {
-                         search: classroomSearch,
-                    },
-                    generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
                };
 
-               if (format === "pdf") {
-                    classroomReportService.generatePdfReport(reportPayload);
-                    alertSuccess("Reporte PDF de aulas generado correctamente");
-                    return;
-               }
-
-               classroomReportService.generateCsvReport(reportPayload);
-               alertSuccess("Reporte CSV de aulas generado correctamente");
+               await classroomReportService.generatePdfReport(reportPayload);
+               alertSuccess("Reporte de aulas generado correctamente");
           } catch (error) {
                alertApiError(error);
           } finally {
@@ -197,21 +187,11 @@ export default function DirectorInstitutionPage() {
                                         variant="outline"
                                         size="sm"
                                         icon={FileDown}
-                                        onClick={() => handleGenerateClassroomReport("csv")}
+                                        onClick={handleGenerateClassroomReport}
                                         loading={reporting}
                                         disabled={reporting || !filteredClassrooms.length}
                                    >
-                                        Reporte CSV
-                                   </Button>
-                                   <Button
-                                        variant="outline"
-                                        size="sm"
-                                        icon={FileDown}
-                                        onClick={() => handleGenerateClassroomReport("pdf")}
-                                        loading={reporting}
-                                        disabled={reporting || !filteredClassrooms.length}
-                                   >
-                                        Reporte PDF
+                                        Reporte
                                    </Button>
                                    <Button
                                         variant="primary"
