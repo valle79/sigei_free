@@ -12,12 +12,12 @@ import GuardianTable from "../shared/GuardianTable";
 import StudentModal from "./StudentModal";
 import GuardianModal from "./GuardianModal";
 import { parseStudentFromApi } from "../../models/studentModel";
-import { formatGuardianForApi } from "../../models/guardianModel";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { classroomService } from "../../services/classroomService";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
 import { generateStudentsListReport, generateStudentDetailReport } from "../../services/studentReportService";
+import { userService } from "@/features/users/services/userService";
 
 function getClassroomLabel(classroom) {
      const name = classroom?.classroomName || classroom?.name || "Aula";
@@ -36,7 +36,6 @@ export default function SecretariaStudentsPage() {
           fetchAll,
           createStudent,
           updateStudent,
-          deleteStudent,
           restoreStudent,
      } = useStudents();
 
@@ -191,11 +190,6 @@ export default function SecretariaStudentsPage() {
           refreshList();
      }
 
-     async function handleDelete(student) {
-          const result = await deleteStudent(student.id);
-          if (result) refreshList();
-     }
-
      async function handleRestore(student) {
           const result = await restoreStudent(student.id);
           if (result) refreshList();
@@ -220,15 +214,47 @@ export default function SecretariaStudentsPage() {
      }
 
      async function handleSaveGuardian(id, data) {
-          if (id) {
-               await updateGuardian(id, data);
-          } else {
-               await createGuardian(data);
+          try {
+               let guardianResult;
+               if (id) {
+                    await updateGuardian(id, data);
+               } else {
+                    guardianResult = await createGuardian(data);
+
+                    if (guardianResult && detailStudent?.id) {
+                         const userPayload = {
+                              institutionId: detailStudent.institutionId,
+                              firstName: data.firstName,
+                              lastName: data.lastName,
+                              motherLastName: data.motherLastName || data.lastName,
+                              documentType: data.documentType,
+                              documentNumber: data.documentNumber,
+                              phone: data.phone,
+                              email: data.email || "",
+                              role: mapRelationshipToUserRole(data.relationship),
+                         };
+
+                         try {
+                              await userService.create(userPayload);
+                              console.log("Usuario creado exitosamente para el apoderado");
+                         } catch (userError) {
+                              console.error("Error creando usuario para apoderado:", userError);
+                              console.log("El apoderado se guardó en la BD pero el usuario NO fue creado");
+                         }
+                    }
+               }
+               setGuardianModalOpen(false);
+               if (detailStudent?.id) {
+                    fetchByStudent(detailStudent.id);
+               }
+          } catch (error) {
+               console.error("Error guardando apoderado:", error);
           }
-          setGuardianModalOpen(false);
-          if (detailStudent?.id) {
-               fetchByStudent(detailStudent.id);
-          }
+     }
+
+     function mapRelationshipToUserRole(relationship) {
+          if (!relationship) return "APODERADO";
+          return relationship.toUpperCase();
      }
 
      async function handleDeleteGuardian(guardian) {

@@ -59,6 +59,7 @@ import {
      formatAssignmentType,
      formatDayOfWeek,
      formatSessionType,
+     isTemporalAssignmentType,
      parseTeacherUserFromApi,
 } from "../models/teacherModel";
 import { generateTeachersListReport, generateTeacherScheduleReport } from "../services/teacherReportService";
@@ -246,6 +247,10 @@ function formatClassroomLabel(classroom) {
      return age ? `${name} (${age})` : name;
 }
 
+function isActiveAssignment(assignment) {
+     return assignment.status === ASSIGNMENT_STATUS.ACTIVE;
+}
+
 function toMinutes(timeValue) {
      const [hours, minutes] = String(timeValue || "").split(":").map(Number);
      if (Number.isNaN(hours) || Number.isNaN(minutes)) {
@@ -410,6 +415,7 @@ export default function DirectorTeachersAssignmentsPage() {
           deleteAssignment,
           restoreAssignment,
           addSchedule,
+          addSchedules,
           updateSchedule,
           removeSchedule,
      } = useTeacherAssignments(institutionId);
@@ -430,6 +436,7 @@ export default function DirectorTeachersAssignmentsPage() {
 
      const [scheduleForm, setScheduleForm] = useState({
           dayOfWeek: "MONDAY",
+          selectedDays: ["MONDAY"],
           startTime: "08:00",
           endTime: "09:00",
           sessionType: "REGULAR",
@@ -482,7 +489,7 @@ export default function DirectorTeachersAssignmentsPage() {
                fetchInstitutionClassrooms(),
                fetchAllStaffRoles(),
           ]);
-     }, [institutionId]);
+     }, [institutionId, fetchTeachers, fetchAssignments, fetchInstitutionClassrooms, fetchAllStaffRoles]);
 
      useEffect(() => {
           if (!institutionId) return;
@@ -537,6 +544,19 @@ export default function DirectorTeachersAssignmentsPage() {
      const activeTeachers = useMemo(() => {
           return teachers.filter((teacher) => isUserActive(teacher.status));
      }, [teachers]);
+
+     const assignedTeacherIds = useMemo(() => {
+          return new Set(
+               assignments
+                    .filter((assignment) => isActiveAssignment(assignment) && assignment.academicYear === assignmentForm.academicYear)
+                    .map((assignment) => assignment.teacherUserId)
+                    .filter(Boolean)
+          );
+     }, [assignments, assignmentForm.academicYear]);
+
+     const availableTeachersForAssignment = useMemo(() => {
+          return activeTeachers.filter((teacher) => !assignedTeacherIds.has(teacher.id));
+     }, [activeTeachers, assignedTeacherIds]);
 
      const filteredAssignments = useMemo(() => {
           const term = assignmentSearch.trim().toLowerCase();
@@ -593,6 +613,9 @@ export default function DirectorTeachersAssignmentsPage() {
      const scheduleValidationError = useMemo(() => {
           const start = toMinutes(scheduleForm.startTime);
           const end = toMinutes(scheduleForm.endTime);
+          const selectedDays = Array.isArray(scheduleForm.selectedDays) && scheduleForm.selectedDays.length > 0
+               ? scheduleForm.selectedDays
+               : [scheduleForm.dayOfWeek];
 
           if (start === null || end === null) {
                return "Formato de hora invalido";
@@ -609,7 +632,7 @@ export default function DirectorTeachersAssignmentsPage() {
           const hasLocalConflict = assignmentSchedules.some((existing) => {
                return (
                     existing.id !== editingScheduleId &&
-                    existing.dayOfWeek === scheduleForm.dayOfWeek &&
+                    selectedDays.includes(existing.dayOfWeek) &&
                     hasTimeOverlap(existing.startTime, existing.endTime, scheduleForm.startTime, scheduleForm.endTime)
                );
           });
@@ -626,20 +649,26 @@ export default function DirectorTeachersAssignmentsPage() {
      const takenClassroomIds = useMemo(() => {
           return new Set(
                assignments
-                    .filter((a) => a.status === ASSIGNMENT_STATUS.ACTIVE && a.academicYear === assignmentForm.academicYear)
+                    .filter((a) => isActiveAssignment(a) && a.academicYear === assignmentForm.academicYear)
                     .map((a) => a.classroomId)
                     .filter(Boolean)
           );
      }, [assignments, assignmentForm.academicYear]);
 
      const availableClassroomOptionsForAssignment = useMemo(() => {
-          return institutionClassrooms
-               .filter((classroom) => (classroom.status === "ACTIVE" || classroom.status === "A") && !takenClassroomIds.has(classroom.id))
-               .map((classroom) => ({
-                    value: classroom.id,
-                    label: formatClassroomLabel(classroom),
-               }));
-     }, [institutionClassrooms, takenClassroomIds]);
+          const activeClassrooms = institutionClassrooms.filter(
+               (classroom) => classroom.status === "ACTIVE" || classroom.status === "A"
+          );
+
+          const classroomsForAssignment = isTemporalAssignmentType(assignmentForm.assignmentType)
+               ? activeClassrooms
+               : activeClassrooms.filter((classroom) => !takenClassroomIds.has(classroom.id));
+
+          return classroomsForAssignment.map((classroom) => ({
+               value: classroom.id,
+               label: formatClassroomLabel(classroom),
+          }));
+     }, [institutionClassrooms, takenClassroomIds, assignmentForm.assignmentType]);
 
      const teacherColumns = [
           {
@@ -687,6 +716,31 @@ export default function DirectorTeachersAssignmentsPage() {
                          >
                               Editar
                          </Button>
+                         {isUserInactive(row.status) ? (
+                              <Button
+                                   size="sm"
+                                   variant="ghost"
+                                   icon={RotateCcw}
+                                   onClick={(event) => {
+                                        event.stopPropagation();
+                                        handleRestoreTeacher(row);
+                                   }}
+                              >
+                                   Restaurar
+                              </Button>
+                         ) : (
+                              <Button
+                                   size="sm"
+                                   variant="ghost"
+                                   icon={Trash2}
+                                   onClick={(event) => {
+                                        event.stopPropagation();
+                                        handleDeactivateTeacher(row);
+                                   }}
+                              >
+                                   Desactivar
+                              </Button>
+                         )}
                     </div>
                ),
           },
@@ -989,6 +1043,32 @@ export default function DirectorTeachersAssignmentsPage() {
           }
      }
 
+     async function handleDeactivateTeacher(teacher) {
+          const confirm = await alertConfirmDelete("docente");
+          if (!confirm.isConfirmed) return;
+
+          try {
+               await userService.delete(teacher.id);
+               alertDeleted("Docente");
+               await fetchTeachers();
+          } catch (error) {
+               alertApiError(error);
+          }
+     }
+
+     async function handleRestoreTeacher(teacher) {
+          const confirm = await alertConfirmRestore("docente");
+          if (!confirm.isConfirmed) return;
+
+          try {
+               await userService.restore(teacher.id);
+               alertRestored("Docente");
+               await fetchTeachers();
+          } catch (error) {
+               alertApiError(error);
+          }
+     }
+
      function openTeacherModal() {
           setTeacherModalMode("create");
           setSelectedTeacher(null);
@@ -1050,6 +1130,15 @@ export default function DirectorTeachersAssignmentsPage() {
      function handleAssignmentFieldChange(field, value) {
           setAssignmentForm((prev) => ({ ...prev, [field]: value }));
           setAssignmentErrors((prev) => {
+               if (field === "assignmentType") {
+                    return {
+                         ...prev,
+                         startDate: undefined,
+                         endDate: undefined,
+                         notes: undefined,
+                    };
+               }
+
                if (field === "startDate" || field === "endDate" || field === "academicYear") {
                     return {
                          ...prev,
@@ -1065,6 +1154,14 @@ export default function DirectorTeachersAssignmentsPage() {
 
                return prev;
           });
+
+          if (field === "assignmentType" && value === "REGULAR") {
+               setAssignmentForm((prev) => ({
+                    ...prev,
+                    startDate: "",
+                    endDate: "",
+               }));
+          }
      }
 
      function validateTeacherForm() {
@@ -1114,25 +1211,28 @@ export default function DirectorTeachersAssignmentsPage() {
 
      function validateAssignmentForm() {
           const newErrors = {};
+          const isTemporal = isTemporalAssignmentType(assignmentForm.assignmentType);
 
           if (!isRequired(assignmentForm.teacherUserId)) {
                newErrors.teacherUserId = "Debe seleccionar un docente";
           }
 
-          if (!isRequired(assignmentForm.startDate)) {
-               newErrors.startDate = "Fecha de inicio requerida";
-          }
+          if (isTemporal) {
+               if (!isRequired(assignmentForm.startDate)) {
+                    newErrors.startDate = "Fecha de inicio requerida";
+               }
 
-          if (!isRequired(assignmentForm.endDate)) {
-               newErrors.endDate = "Fecha de fin requerida";
-          }
+               if (!isRequired(assignmentForm.endDate)) {
+                    newErrors.endDate = "Fecha de fin requerida";
+               }
 
-          if (
-               assignmentForm.startDate &&
-               assignmentForm.endDate &&
-               assignmentForm.startDate > assignmentForm.endDate
-          ) {
-               newErrors.endDate = "La fecha de fin debe ser mayor o igual a la fecha de inicio";
+               if (
+                    assignmentForm.startDate &&
+                    assignmentForm.endDate &&
+                    assignmentForm.startDate > assignmentForm.endDate
+               ) {
+                    newErrors.endDate = "La fecha de fin debe ser mayor o igual a la fecha de inicio";
+               }
           }
 
           if (!isRequired(assignmentForm.academicYear)) {
@@ -1143,22 +1243,33 @@ export default function DirectorTeachersAssignmentsPage() {
 
           const academicYearBounds = getAcademicYearBounds(assignmentForm.academicYear);
 
-          const startYear = assignmentForm.startDate?.split("-")[0];
-          const endYear = assignmentForm.endDate?.split("-")[0];
-          if (assignmentForm.academicYear && startYear && startYear !== assignmentForm.academicYear) {
-               newErrors.startDate = "La fecha de inicio debe pertenecer al año académico";
-          }
+          if (isTemporal) {
+               const startYear = assignmentForm.startDate?.split("-")[0];
+               const endYear = assignmentForm.endDate?.split("-")[0];
+               if (assignmentForm.academicYear && startYear && startYear !== assignmentForm.academicYear) {
+                    newErrors.startDate = "La fecha de inicio debe pertenecer al año académico";
+               }
 
-          if (assignmentForm.academicYear && endYear && endYear !== assignmentForm.academicYear) {
-               newErrors.endDate = "La fecha de fin debe pertenecer al año académico";
-          }
+               if (assignmentForm.academicYear && endYear && endYear !== assignmentForm.academicYear) {
+                    newErrors.endDate = "La fecha de fin debe pertenecer al año académico";
+               }
 
-          if (academicYearBounds && assignmentForm.startDate && assignmentForm.startDate < academicYearBounds.minDate) {
-               newErrors.startDate = "En inicial, el periodo lectivo inicia en marzo";
+               if (academicYearBounds && assignmentForm.startDate && assignmentForm.startDate < academicYearBounds.minDate) {
+                    newErrors.startDate = "En inicial, el periodo lectivo inicia en marzo";
+               }
           }
 
           if (!isRequired(assignmentForm.classroomId)) {
                newErrors.classroomId = "Debe seleccionar un aula";
+          } else if (
+               assignmentForm.assignmentType === "REGULAR" &&
+               !availableClassroomOptionsForAssignment.some((option) => option.value === assignmentForm.classroomId)
+          ) {
+               newErrors.classroomId = "El aula ya tiene un docente asignado";
+          }
+
+          if (isTemporal && !isRequired(assignmentForm.notes)) {
+               newErrors.notes = "Las notas son requeridas para suplencia y apoyo";
           }
 
           setAssignmentErrors(newErrors);
@@ -1200,12 +1311,14 @@ export default function DirectorTeachersAssignmentsPage() {
 
           if (!validateAssignmentForm()) return;
 
-          if (assignmentForm.startDate && assignmentForm.endDate && assignmentForm.startDate > assignmentForm.endDate) {
-               alertWarning("La fecha de inicio no puede ser mayor a la fecha de fin");
-               return;
-          }
+          const payload = {
+               ...assignmentForm,
+               startDate: isTemporalAssignmentType(assignmentForm.assignmentType) ? assignmentForm.startDate : null,
+               endDate: isTemporalAssignmentType(assignmentForm.assignmentType) ? assignmentForm.endDate : null,
+               notes: assignmentForm.notes?.trim() || null,
+          };
 
-          await createAssignment(assignmentForm);
+          await createAssignment(payload);
           setAssignmentModalOpen(false);
           setAssignmentForm(createEmptyAssignment("", institutionId, defaultAcademicYear));
           setAssignmentErrors({});
@@ -1216,6 +1329,9 @@ export default function DirectorTeachersAssignmentsPage() {
           if (!selectedAssignmentId) return;
 
           const defaultTimes = getDefaultScheduleTimes(institutionTimeLimits);
+          const selectedDays = Array.isArray(scheduleForm.selectedDays) && scheduleForm.selectedDays.length > 0
+               ? scheduleForm.selectedDays
+               : [scheduleForm.dayOfWeek];
 
           if (scheduleValidationError) {
                alertWarning(scheduleValidationError);
@@ -1225,13 +1341,24 @@ export default function DirectorTeachersAssignmentsPage() {
           if (editingScheduleId) {
                await updateSchedule(selectedAssignmentId, editingScheduleId, scheduleForm);
           } else {
-               await addSchedule(selectedAssignmentId, scheduleForm);
+               const schedulePayloads = selectedDays.map((dayOfWeek) => ({
+                    ...scheduleForm,
+                    dayOfWeek,
+                    selectedDays: undefined,
+               }));
+
+               if (selectedDays.length > 1) {
+                    await addSchedules(selectedAssignmentId, schedulePayloads);
+               } else {
+                    await addSchedule(selectedAssignmentId, schedulePayloads[0]);
+               }
           }
 
           setEditingScheduleId("");
           setScheduleForm((prev) => ({
                ...prev,
                dayOfWeek: "MONDAY",
+               selectedDays: ["MONDAY"],
                startTime: defaultTimes.startTime,
                endTime: defaultTimes.endTime,
                sessionType: "REGULAR",
@@ -1242,6 +1369,7 @@ export default function DirectorTeachersAssignmentsPage() {
           setEditingScheduleId(schedule.id || "");
           setScheduleForm({
                dayOfWeek: schedule.dayOfWeek || "MONDAY",
+               selectedDays: [schedule.dayOfWeek || "MONDAY"],
                startTime: toHourMinute(schedule.startTime) || "08:00",
                endTime: toHourMinute(schedule.endTime) || "09:00",
                sessionType: schedule.sessionType || "REGULAR",
@@ -1253,9 +1381,22 @@ export default function DirectorTeachersAssignmentsPage() {
           setEditingScheduleId("");
           setScheduleForm({
                dayOfWeek: "MONDAY",
+               selectedDays: ["MONDAY"],
                startTime: defaultTimes.startTime,
                endTime: defaultTimes.endTime,
                sessionType: "REGULAR",
+          });
+     }
+
+     function handleSelectAllDays() {
+          const allDays = DAY_OF_WEEK_OPTIONS.map((day) => day.value);
+          setScheduleForm((prev) => {
+               const nextSelectedDays = prev.selectedDays?.length === allDays.length ? ["MONDAY"] : allDays;
+               return {
+                    ...prev,
+                    dayOfWeek: nextSelectedDays[0],
+                    selectedDays: nextSelectedDays,
+               };
           });
      }
 
@@ -1548,16 +1689,33 @@ export default function DirectorTeachersAssignmentsPage() {
                                         <form className="space-y-4" onSubmit={handleAddSchedule}>
                                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                                   <div className="space-y-1.5">
-                                                       <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Día</label>
+                                                       <div className="flex items-center justify-between gap-2">
+                                                            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Día</label>
+                                                            {!editingScheduleId && (
+                                                                 <Button
+                                                                      type="button"
+                                                                      variant="ghost"
+                                                                      size="sm"
+                                                                      onClick={handleSelectAllDays}
+                                                                      className="h-8 px-3 text-xs"
+                                                                 >
+                                                                      Todos los días
+                                                                 </Button>
+                                                            )}
+                                                       </div>
                                                        <div className="flex gap-1">
                                                             {DAY_OF_WEEK_OPTIONS.map((day) => (
                                                                  <button
                                                                       key={day.value}
                                                                       type="button"
-                                                                      onClick={() => setScheduleForm((prev) => ({ ...prev, dayOfWeek: day.value }))}
+                                                                      onClick={() => setScheduleForm((prev) => ({
+                                                                           ...prev,
+                                                                           dayOfWeek: day.value,
+                                                                           selectedDays: [day.value],
+                                                                      }))}
                                                                       className={[
                                                                            "flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer",
-                                                                           scheduleForm.dayOfWeek === day.value
+                                                                           Array.isArray(scheduleForm.selectedDays) && scheduleForm.selectedDays.includes(day.value)
                                                                                 ? "bg-indigo-600 text-white shadow-sm"
                                                                                 : "bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 border border-gray-200",
                                                                       ].join(" ")}
@@ -1617,6 +1775,12 @@ export default function DirectorTeachersAssignmentsPage() {
                                                   <p className="text-xs text-red-500 flex items-center gap-1.5 bg-red-50 px-3 py-2 rounded-lg">
                                                        <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
                                                        {scheduleValidationError}
+                                                  </p>
+                                             )}
+                                             {!editingScheduleId && Array.isArray(scheduleForm.selectedDays) && scheduleForm.selectedDays.length > 1 && (
+                                                  <p className="text-xs text-indigo-700 flex items-center gap-1.5 bg-indigo-50 px-3 py-2 rounded-lg">
+                                                       <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0" />
+                                                       Se registrará el mismo horario en {scheduleForm.selectedDays.length} días.
                                                   </p>
                                              )}
                                              <div className="flex items-center gap-2">
@@ -1947,7 +2111,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               label="Docente"
                               value={assignmentForm.teacherUserId}
                               onChange={(event) => handleAssignmentFieldChange("teacherUserId", event.target.value)}
-                              options={activeTeachers.map((teacher) => ({
+                              options={availableTeachersForAssignment.map((teacher) => ({
                                    value: teacher.id,
                                    label: teacher.fullName,
                               }))}
@@ -1966,28 +2130,40 @@ export default function DirectorTeachersAssignmentsPage() {
                               value={assignmentForm.classroomId}
                               onChange={(event) => handleAssignmentFieldChange("classroomId", event.target.value)}
                               options={availableClassroomOptionsForAssignment}
-                              placeholder="Seleccione aula"
+                              placeholder={
+                                   isTemporalAssignmentType(assignmentForm.assignmentType)
+                                        ? "Seleccione aula"
+                                        : "Seleccione aula disponible"
+                              }
                               error={assignmentErrors.classroomId}
                               required
                          />
-                         <Input
-                              label="Fecha inicio"
-                              type="date"
-                              value={assignmentForm.startDate}
-                              onChange={(event) => handleAssignmentFieldChange("startDate", event.target.value)}
-                              min={academicYearBounds?.minDate}
-                              max={academicYearBounds?.maxDate}
-                              error={assignmentErrors.startDate}
-                         />
-                         <Input
-                              label="Fecha fin"
-                              type="date"
-                              value={assignmentForm.endDate}
-                              onChange={(event) => handleAssignmentFieldChange("endDate", event.target.value)}
-                              min={assignmentForm.startDate || academicYearBounds?.minDate}
-                              max={academicYearBounds?.maxDate}
-                              error={assignmentErrors.endDate}
-                         />
+                         {isTemporalAssignmentType(assignmentForm.assignmentType) ? (
+                              <>
+                                   <Input
+                                        label="Fecha inicio"
+                                        type="date"
+                                        value={assignmentForm.startDate}
+                                        onChange={(event) => handleAssignmentFieldChange("startDate", event.target.value)}
+                                        min={academicYearBounds?.minDate}
+                                        max={academicYearBounds?.maxDate}
+                                        error={assignmentErrors.startDate}
+                                   />
+                                   <Input
+                                        label="Fecha fin"
+                                        type="date"
+                                        value={assignmentForm.endDate}
+                                        onChange={(event) => handleAssignmentFieldChange("endDate", event.target.value)}
+                                        min={assignmentForm.startDate || academicYearBounds?.minDate}
+                                        max={academicYearBounds?.maxDate}
+                                        error={assignmentErrors.endDate}
+                                   />
+                              </>
+                         ) : (
+                              <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                                   La asignación regular cubre todo el año académico. No requiere fechas de inicio ni fin.
+                              </div>
+                         )}
                          <Input
                               label="Año académico"
                               value={assignmentForm.academicYear}
@@ -1997,13 +2173,22 @@ export default function DirectorTeachersAssignmentsPage() {
                               placeholder="2026"
                          />
                          <div className="md:col-span-2">
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                   Notas {isTemporalAssignmentType(assignmentForm.assignmentType) ? <span className="text-red-500">*</span> : null}
+                              </label>
                               <textarea
                                    className="w-full border border-gray-200 rounded-xl bg-gray-50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                                    rows={3}
                                    value={assignmentForm.notes}
                                    onChange={(event) => handleAssignmentFieldChange("notes", event.target.value)}
+                                   placeholder={
+                                        isTemporalAssignmentType(assignmentForm.assignmentType)
+                                             ? "Describe la razón o alcance de la suplencia / apoyo"
+                                             : "Opcional"
+                                   }
+                                   required={isTemporalAssignmentType(assignmentForm.assignmentType)}
                               />
+                              {assignmentErrors.notes ? <p className="mt-1 text-xs text-red-500">{assignmentErrors.notes}</p> : null}
                          </div>
                          <div className="md:col-span-2 flex justify-end gap-2 mt-2">
                               <Button type="button" variant="ghost" onClick={closeAssignmentModal}>
