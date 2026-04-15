@@ -91,6 +91,10 @@ export function createEmptyAssignment(teacherUserId = "", institutionId = "", ac
      };
 }
 
+export function isTemporalAssignmentType(assignmentType) {
+     return assignmentType === "SUBSTITUTE" || assignmentType === "SUPPORT";
+}
+
 export function parseAssignmentFromApi(apiData = {}) {
      return {
           id: apiData.id || "",

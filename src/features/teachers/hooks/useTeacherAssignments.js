@@ -164,6 +164,19 @@ export function useTeacherAssignments(institutionId) {
           }
      }, [fetchAssignmentDetails]);
 
+     const addSchedules = useCallback(async (assignmentId, payloads) => {
+          try {
+               for (const payload of payloads) {
+                    await teacherAssignmentService.addSchedule(assignmentId, payload);
+               }
+               alertCreated("Horarios agregados");
+               await fetchAssignmentDetails(assignmentId);
+          } catch (error) {
+               alertApiError(error);
+               throw error;
+          }
+     }, [fetchAssignmentDetails]);
+
      const updateSchedule = useCallback(async (assignmentId, scheduleId, payload) => {
           try {
                await teacherAssignmentService.updateSchedule(assignmentId, scheduleId, payload);
@@ -201,6 +214,7 @@ export function useTeacherAssignments(institutionId) {
           deleteAssignment,
           restoreAssignment,
           addSchedule,
+          addSchedules,
           updateSchedule,
           removeSchedule,
      };
