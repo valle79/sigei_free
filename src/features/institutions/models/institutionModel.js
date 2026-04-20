@@ -9,9 +9,9 @@ export const INSTITUTION_STATUS_LABELS = {
 };
 
 export const INSTITUTION_LEVELS = [
-     "INICIAL",
-     "PRIMARIA",
-     "SECUNDARIA",
+     "Inicial",
+     "Inicial-primaria",
+     "Inicial-Primaria-Secundaria",
 ];
 
 export const INSTITUTION_TYPES = [

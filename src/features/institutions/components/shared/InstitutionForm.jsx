@@ -12,7 +12,7 @@ import {
      createEmptySchedule,
 } from "../../models/institutionModel";
 import { ROLES } from "@/core/utils/constants";
-import { Plus, Trash2, UploadCloud } from "lucide-react";
+import { Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { institutionService } from "../../services/institutionService";
 import { toast } from "react-hot-toast";
 
@@ -85,6 +85,10 @@ export default function InstitutionForm({
      }
 
      function handleChange(field, value) {
+          if (["codeInstitution", "modularCode"].includes(field)) {
+               if (value !== "" && !/^\d+$/.test(value)) return;
+          }
+
           if (field === "isChangingDirector") {
                if (value === true) {
                     setForm((prev) => ({
@@ -151,6 +155,10 @@ export default function InstitutionForm({
      }
 
      function handleAddSchedule() {
+          if ((form.schedules || []).length >= 2) {
+               toast.error("Máximo 2 horarios permitidos");
+               return;
+          }
           setForm((prev) => {
                const schedules = [...(prev.schedules || []), createEmptySchedule()];
                return { ...prev, schedules };
@@ -183,7 +191,8 @@ export default function InstitutionForm({
                               onChange={(e) => handleChange("codeInstitution", e.target.value)}
                               disabled={getFieldDisabled("codeInstitution")}
                               error={errors.codeInstitution}
-                              placeholder="Ej: IE-001"
+                              placeholder="8 dígitos (Ej: 12345678)"
+                              maxLength={8}
                          />
                          <Input
                               label="Código Modular"
@@ -191,7 +200,8 @@ export default function InstitutionForm({
                               onChange={(e) => handleChange("modularCode", e.target.value)}
                               disabled={getFieldDisabled("modularCode")}
                               error={errors.modularCode}
-                              placeholder="Ej: 0123456"
+                              placeholder="7 dígitos (Ej: 1234567)"
+                              maxLength={7}
                          />
                          <Input
                               label="Nombre de la Institución"
@@ -238,7 +248,36 @@ export default function InstitutionForm({
                          />
                          <div className="space-y-1.5">
                               <label className="block text-sm font-medium text-gray-700">Logo de la Institución</label>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-col gap-3">
+                                   {form.logoUrl && (
+                                        <div className="relative flex items-center gap-3 p-2 border border-gray-100 rounded-xl bg-gray-50/50">
+                                             <div className="relative w-16 h-16 flex-shrink-0 bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
+                                                  <img 
+                                                       src={form.logoUrl} 
+                                                       alt="Vista previa del logo" 
+                                                       className="w-full h-full object-contain"
+                                                  />
+                                             </div>
+                                             <div className="flex-1 min-w-0">
+                                                  <p className="text-xs font-medium text-gray-500 truncate">Vista previa del logo</p>
+                                                  <p className="text-[10px] text-gray-400">Este es el logo que se mostrará en el sistema</p>
+                                             </div>
+                                             {!getFieldDisabled("logoUrl") && (
+                                                  <button
+                                                       type="button"
+                                                       onClick={() => {
+                                                            handleChange("logoUrl", null);
+                                                            handleChange("logoFile", null);
+                                                       }}
+                                                       className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                       title="Eliminar logo"
+                                                  >
+                                                       <X className="w-4 h-4" />
+                                                  </button>
+                                             )}
+                                        </div>
+                                   )}
+                                   
                                    {!getFieldDisabled("logoUrl") ? (
                                         <div className="relative w-full">
                                              <input
@@ -254,13 +293,15 @@ export default function InstitutionForm({
                                                   className={`flex w-full items-center justify-center gap-2 px-4 py-3 bg-primary-50 text-primary-600 border ${errors.logoUrl ? "border-red-300" : "border-primary-200"} hover:bg-primary-100 hover:border-primary-300 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium`}
                                              >
                                                   <UploadCloud className="w-5 h-5" />
-                                                  {isUploading ? "Subiendo..." : (form.logoUrl ? "Logo subido (Clic para cambiar)" : "Subir logo de la institución")}
+                                                  {isUploading ? "Subiendo..." : (form.logoUrl ? "Cambiar logo de la institución" : "Subir logo de la institución")}
                                              </button>
                                         </div>
                                    ) : (
-                                        <div className="flex-1 px-4 py-3 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500">
-                                            {form.logoUrl ? "Logo subido" : "Sin logo"}
-                                        </div>
+                                        !form.logoUrl && (
+                                             <div className="flex-1 px-4 py-3 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500">
+                                                 Sin logo
+                                             </div>
+                                        )
                                    )}
                               </div>
                               {errors.logoUrl && <p className="text-xs text-red-500">{errors.logoUrl}</p>}
@@ -496,8 +537,9 @@ export default function InstitutionForm({
 
                {/* Horarios */}
                <FormSection title="Horarios" description="Turnos y horarios de atención">
+                    {errors.schedules && <p className="text-sm text-red-500 mb-3">{errors.schedules}</p>}
                     {(form.schedules || []).map((schedule, index) => (
-                         <div key={index} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-3">
+                         <div key={index} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start mb-3">
                               <Select
                                    label={index === 0 ? "Turno" : ""}
                                    value={schedule.shift}
@@ -505,6 +547,7 @@ export default function InstitutionForm({
                                    disabled={readOnly}
                                    options={SCHEDULE_SHIFTS}
                                    placeholder="Turno"
+                                   error={errors[`schedules.${index}.shift`]}
                               />
                               <Input
                                    label={index === 0 ? "Hora Inicio" : ""}
@@ -512,6 +555,7 @@ export default function InstitutionForm({
                                    value={schedule.startTime}
                                    onChange={(e) => handleScheduleChange(index, "startTime", e.target.value)}
                                    disabled={readOnly}
+                                   error={errors[`schedules.${index}.startTime`]}
                               />
                               <Input
                                    label={index === 0 ? "Hora Fin" : ""}
@@ -519,12 +563,13 @@ export default function InstitutionForm({
                                    value={schedule.endTime}
                                    onChange={(e) => handleScheduleChange(index, "endTime", e.target.value)}
                                    disabled={readOnly}
+                                   error={errors[`schedules.${index}.endTime`]}
                               />
                               {!readOnly && (
                                    <button
                                         type="button"
                                         onClick={() => handleRemoveSchedule(index)}
-                                        className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors self-end mb-1"
+                                        className={`p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors self-start ${index === 0 ? "mt-7" : "mt-0"}`}
                                         title="Eliminar horario"
                                    >
                                         <Trash2 className="w-4 h-4" />
@@ -532,7 +577,7 @@ export default function InstitutionForm({
                               )}
                          </div>
                     ))}
-                    {!readOnly && (
+                    {!readOnly && (form.schedules || []).length < 2 && (
                          <button
                               type="button"
                               onClick={handleAddSchedule}

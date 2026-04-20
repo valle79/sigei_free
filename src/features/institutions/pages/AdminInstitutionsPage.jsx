@@ -171,6 +171,7 @@ export default function AdminInstitutionsPage() {
                     onClose={() => setModalOpen(false)}
                     institution={selectedInstitution}
                     onSave={handleSave}
+                    institutions={institutions}
                />
 
                {/* Detail View Modal */}
