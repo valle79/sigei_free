@@ -55,7 +55,6 @@ export function formatStudentForApi(student) {
           gender: student.gender,
           dateOfBirth: student.dateOfBirth,
           institutionId: student.institutionId,
-          classroomId: student.classroomId || null,
      };
 
      if (student.motherLastName) payload.motherLastName = student.motherLastName;
@@ -79,7 +78,7 @@ export function formatStudentUpdateForApi(student) {
      const fields = [
           "cui", "firstName", "lastName", "motherLastName", "documentType",
           "documentNumber", "gender", "dateOfBirth", "address", "photoUrl",
-          "institutionId", "classroomId", "motorDevelopment", "languageDevelopment",
+          "institutionId", "motorDevelopment", "languageDevelopment",
           "socialDevelopment", "developmentObservations", "bloodType", "allergies",
           "medications", "conditions", "emergencyNotes",
      ];

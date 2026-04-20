@@ -167,38 +167,15 @@ export default function StudentForm({
                     />
                </FormSection>
 
-               <FormSection title="Ubicación Escolar" description="Aula asignada en la institución">
-                    {readOnly ? (
+               {readOnly && (
+                    <FormSection title="Ubicación Escolar" description="Aula asignada en la institución">
                          <Input
                               label="Aula"
                               value={readOnlyClassroomValue}
                               disabled
                          />
-                    ) : (
-                         <div className="space-y-2">
-                              <Select
-                                   label="Aula"
-                                   value={form.classroomId}
-                                   onChange={(e) => handleChange("classroomId", e.target.value)}
-                                   disabled={readOnly || loadingClassrooms || classroomOptionsWithSelected.length === 0}
-                                   options={classroomOptionsWithSelected}
-                                   placeholder={
-                                        loadingClassrooms
-                                             ? "Cargando aulas activas..."
-                                             : classroomOptionsWithSelected.length > 0
-                                                  ? "Seleccione aula activa"
-                                                  : "No hay aulas activas disponibles"
-                                   }
-                                   error={errors.classroomId}
-                              />
-                              {!loadingClassrooms && classroomOptionsWithSelected.length === 0 && (
-                                   <p className="text-xs text-amber-600">
-                                        No hay aulas activas para la institución actual.
-                                   </p>
-                              )}
-                         </div>
-                    )}
-               </FormSection>
+                    </FormSection>
+               )}
 
                <FormSection title="Información Médica" description="Datos de salud relevantes">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
