@@ -13,6 +13,7 @@ export default function AdminInstitutionModal({
      onClose,
      institution = null,
      onSave,
+     institutions = []
 }) {
      const isEditing = !!institution?.id;
      const [formData, setFormData] = useState({ ...createEmptyInstitution(), directorAction: "NEW" });
@@ -73,8 +74,33 @@ export default function AdminInstitutionModal({
           const current = formDataRef.current;
           const newErrors = {};
 
+          // Validación de Código de Institución (8 dígitos numéricos)
+          if (current.codeInstitution) {
+               if (!/^\d{8}$/.test(current.codeInstitution)) {
+                    newErrors.codeInstitution = "Debe tener exactamente 8 dígitos numéricos";
+               } else {
+                    const isDuplicate = institutions.some(
+                         (inst) => inst.codeInstitution === current.codeInstitution && inst.id !== institution?.id
+                    );
+                    if (isDuplicate) newErrors.codeInstitution = "Este código ya está registrado";
+               }
+          }
+
+          // Validación de Código Modular (7 dígitos numéricos)
+          if (current.modularCode) {
+               if (!/^\d{7}$/.test(current.modularCode)) {
+                    newErrors.modularCode = "Debe tener exactamente 7 dígitos numéricos";
+               } else {
+                    const isDuplicate = institutions.some(
+                         (inst) => inst.modularCode === current.modularCode && inst.id !== institution?.id
+                    );
+                    if (isDuplicate) newErrors.modularCode = "Este código modular ya está registrado";
+               }
+          }
+
           if (!isEditing) {
                if (!current.codeInstitution?.trim()) newErrors.codeInstitution = "Código de institución requerido";
+               if (!current.modularCode?.trim()) newErrors.modularCode = "Código modular requerido";
                if (!current.name?.trim()) newErrors.name = "Nombre requerido";
                if (!current.institutionType) newErrors.institutionType = "Tipo de institución requerido";
                if (!current.level) newErrors.level = "Nivel requerido";
@@ -92,6 +118,42 @@ export default function AdminInstitutionModal({
                } else if (current.directorAction === "EXISTING" && !current.director) {
                     newErrors.director = "Seleccione un director existente";
                }
+          }
+
+          // Validación de Horarios
+          if (current.schedules?.length > 0) {
+               const shifts = current.schedules.filter(s => s.shift).map(s => s.shift);
+               if (new Set(shifts).size !== shifts.length) {
+                    newErrors.schedules = "No se pueden repetir turnos (máximo uno de mañana y uno de tarde)";
+               }
+
+               current.schedules.forEach((s, index) => {
+                    if (!s.shift) newErrors[`schedules.${index}.shift`] = "Requerido";
+                    if (!s.startTime) newErrors[`schedules.${index}.startTime`] = "Requerido";
+                    if (!s.endTime) newErrors[`schedules.${index}.endTime`] = "Requerido";
+                    
+                    if (s.startTime && s.endTime) {
+                         if (s.startTime >= s.endTime) {
+                              newErrors[`schedules.${index}.endTime`] = "Debe ser posterior al inicio";
+                         }
+
+                         if (s.shift === "MAÑANA") {
+                              if (s.startTime < "07:00") {
+                                   newErrors[`schedules.${index}.startTime`] = "Mínimo 07:00 AM";
+                              }
+                              if (s.endTime > "13:00") {
+                                   newErrors[`schedules.${index}.endTime`] = "Máximo 13:00 (1:00 PM)";
+                              }
+                         } else if (s.shift === "TARDE") {
+                              if (s.startTime < "12:00") {
+                                   newErrors[`schedules.${index}.startTime`] = "Mínimo 12:00 PM";
+                              }
+                              if (s.endTime > "18:00") {
+                                   newErrors[`schedules.${index}.endTime`] = "Máximo 18:00 (6:00 PM)";
+                              }
+                         }
+                    }
+               });
           }
 
           setErrors(newErrors);
