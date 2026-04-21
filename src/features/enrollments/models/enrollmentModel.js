@@ -18,13 +18,6 @@ export const ENROLLMENT_STATUS_LABELS = {
   [ENROLLMENT_STATUS.CANCELLED]: "Cancelado",
 };
 
-export const ENROLLMENT_STATUS_LABELS = {
-  [ENROLLMENT_STATUS.ACTIVE]: "Activo",
-  [ENROLLMENT_STATUS.INACTIVE]: "Inactivo",
-  [ENROLLMENT_STATUS.PENDING]: "Pendiente",
-  [ENROLLMENT_STATUS.CANCELLED]: "Cancelado",
-};
-
 // Constantes de tipo de matrícula
 export const ENROLLMENT_TYPE = {
   NUEVA: "NUEVA",
