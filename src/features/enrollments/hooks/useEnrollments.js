@@ -6,8 +6,6 @@ import {
   alertUpdated,
   alertConfirmDelete,
   alertDeleted,
-  alertConfirmRestore,
-  alertRestored,
 } from "@/shared/components/feedback";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
@@ -52,9 +50,14 @@ export function useEnrollments() {
     setLoading(true);
     setError(null);
     try {
-      const response = await enrollmentService.getByAcademicPeriod(periodId);
+      // Nota: El endpoint BY_PERIOD no existe en el backend actual
+      // Se debe filtrar del lado del cliente o agregar el endpoint al backend
+      const response = await enrollmentService.getAll();
       const data = isSuccessResponse(response) ? extractData(response) : response;
-      setEnrollments(Array.isArray(data) ? data : []);
+      const filtered = Array.isArray(data) 
+        ? data.filter(enrollment => enrollment.academicPeriodId === periodId)
+        : [];
+      setEnrollments(filtered);
     } catch (err) {
       setError(err);
       alertApiError(err);
@@ -141,11 +144,11 @@ export function useEnrollments() {
   }, []);
 
   const restoreEnrollment = useCallback(async (id) => {
-    const confirm = await alertConfirmRestore("matrícula");
-    if (!confirm.isConfirmed) return null;
-    await enrollmentService.restore(id);
-    alertRestored("Matrícula");
-    return true;
+    // Nota: El endpoint RESTORE no existe en el backend actual
+    // El backend solo soporta soft delete, no restore
+    console.warn("Restore functionality not implemented in backend");
+    alertApiError(new Error("La funcionalidad de restaurar no está implementada en el backend"));
+    return false;
   }, []);
 
   const activateEnrollment = useCallback(async (id) => {

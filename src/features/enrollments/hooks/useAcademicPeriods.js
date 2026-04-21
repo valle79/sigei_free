@@ -36,9 +36,12 @@ export function useAcademicPeriods() {
     setLoading(true);
     setError(null);
     try {
-      const response = await academicPeriodService.getByInstitution(institutionId);
+      // Nota: El endpoint BY_INSTITUTION no existe en el backend actual
+      // Se debe filtrar del lado del cliente o agregar el endpoint al backend
+      const response = await academicPeriodService.getAll();
       const data = Array.isArray(response) ? response : [];
-      const parsedData = data.map(parseAcademicPeriodFromApi);
+      const filtered = data.filter(period => period.institutionId === institutionId);
+      const parsedData = filtered.map(parseAcademicPeriodFromApi);
       setPeriods(parsedData);
     } catch (err) {
       setError(err);
@@ -53,7 +56,7 @@ export function useAcademicPeriods() {
     setLoading(true);
     setError(null);
     try {
-      const response = await academicPeriodService.getActive();
+      const response = await academicPeriodService.getByStatus("ACTIVE");
       const data = Array.isArray(response) ? response : [];
       const parsedData = data.map(parseAcademicPeriodFromApi);
       setPeriods(parsedData);
@@ -123,8 +126,10 @@ export function useAcademicPeriods() {
   }, []);
 
   const closePeriod = useCallback(async (id) => {
+    // Nota: El endpoint CLOSE no existe en el backend actual
+    // Se debe actualizar el estado manualmente o agregar el endpoint al backend
     try {
-      const response = await academicPeriodService.close(id);
+      const response = await academicPeriodService.update(id, { status: "CLOSED" });
       alertUpdated("Período Académico cerrado");
       return parseAcademicPeriodFromApi(response);
     } catch (err) {

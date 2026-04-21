@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { ChevronDown, Building } from "lucide-react";
-import { classroomService } from "../../services/classroomService";
+import { classroomService } from "@/features/institutions/services/classroomService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
 /**
