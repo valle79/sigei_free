@@ -132,14 +132,27 @@ export function useEnrollmentValidation() {
 function validateDates(enrollmentData) {
   const errors = {};
 
-  // Validar que la fecha de matrícula no sea futura
+  // Validar que la fecha de matrícula no sea muy futura (permitir hasta 1 año adelante)
+  // Esto permite flexibilidad para matrículas anticipadas y edición de registros existentes
   if (enrollmentData.enrollmentDate) {
     const enrollmentDate = new Date(enrollmentData.enrollmentDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    
+    // Permitir fechas hasta 1 año en el futuro
+    const oneYearFromNow = new Date(today);
+    oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
 
-    if (enrollmentDate > today) {
-      errors.enrollmentDate = "La fecha de matrícula no puede ser futura";
+    if (enrollmentDate > oneYearFromNow) {
+      errors.enrollmentDate = "La fecha de matrícula no puede ser mayor a un año en el futuro";
+    }
+    
+    // Validar que no sea muy antigua (más de 5 años atrás)
+    const fiveYearsAgo = new Date(today);
+    fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
+    
+    if (enrollmentDate < fiveYearsAgo) {
+      errors.enrollmentDate = "La fecha de matrícula no puede ser mayor a 5 años en el pasado";
     }
   }
 

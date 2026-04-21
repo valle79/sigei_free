@@ -131,7 +131,13 @@ export const ENDPOINTS = {
      },
      ATTENDANCE: {
           BASE: "/api/attendance",
+          BY_ID: (id) => `/api/attendance/${id}`,
+          BY_STUDENT: (studentId) => `/api/attendance/student/${studentId}`,
+          BY_CLASSROOM: (classroomId) => `/api/attendance/classroom/${classroomId}`,
           BY_DATE: (date) => `/api/attendance/date/${date}`,
+          BULK: "/api/attendance/bulk",
+          JUSTIFY: (id) => `/api/attendance/${id}/justify`,
+          PICKUP: (id) => `/api/attendance/${id}/pickup`,
      },
      DISCIPLINE: {
           INCIDENTS: {

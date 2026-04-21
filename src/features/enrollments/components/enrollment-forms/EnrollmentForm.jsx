@@ -6,6 +6,7 @@ import { UserInstitutionInfo } from "../shared/UserInstitutionInfo";
 import { ClassroomSelector } from "../shared/ClassroomSelector";
 import { AcademicPeriodSelector } from "../shared/AcademicPeriodSelector";
 import { useEnrollmentValidation } from "../../hooks/useEnrollmentValidation";
+import { useInstitutionSchedules } from "../../hooks/useInstitutionSchedules";
 import { createEmptyEnrollment, ENROLLMENT_STATUS, ENROLLMENT_TYPE } from "../../models/enrollmentModel";
 import { useAuth } from "@/core/auth/AuthContext";
 
@@ -16,6 +17,9 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
   const { user } = useAuth(); // Obtener usuario autenticado
   const [formData, setFormData] = useState(enrollment || createEmptyEnrollment(user?.institutionId));
   const { validationErrors, validateBasicFields, clearFieldError } = useEnrollmentValidation();
+  
+  // Obtener horarios de la institución
+  const { schedules } = useInstitutionSchedules(formData.institutionId);
 
   // Determinar si el usuario tiene institución asignada Y estamos creando (no editando)
   const hasUserInstitution = user?.institutionId && !enrollment?.id;
@@ -221,11 +225,26 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
               disabled={isLoading}
             >
               <option value="">Seleccione un turno</option>
-              <option value="MAÑANA">Mañana</option>
-              <option value="TARDE">Tarde</option>
+              {schedules.length > 0 ? (
+                schedules.map((schedule, index) => (
+                  <option key={index} value={schedule.shift}>
+                    {schedule.shift} ({schedule.startTime} - {schedule.endTime})
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="MAÑANA">Mañana</option>
+                  <option value="TARDE">Tarde</option>
+                </>
+              )}
             </select>
             {validationErrors.shift && (
               <p className="mt-1 text-sm text-red-600">{validationErrors.shift}</p>
+            )}
+            {schedules.length > 0 && (
+              <p className="mt-1 text-xs text-blue-600">
+                💡 Horarios configurados en la institución
+              </p>
             )}
           </div>
 
