@@ -23,6 +23,7 @@ import {
      EditEvaluationPage,
      ViewEvaluationPage,
 } from "@/features/psychology";
+import { AttendancePage, NewAttendancePage } from "@/features/attendance";
 import {
      EnrollmentsListPage,
      EnrollmentCreatePage,
@@ -176,7 +177,7 @@ export default function AppRouter() {
                     <Route path="cursos/:age" element={<AcademicByAgePage />} />
                     <Route path="cursos/:age/:courseId" element={<CourseDetailPage />} />
 
-                    <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
+                    <Route path="asistencia" element={<AttendancePage />} />
                     <Route path="calificaciones" element={<GradesPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     {notesRoutes}
@@ -198,7 +199,8 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<AuxiliarDashboard />} />
-                    <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
+                    <Route path="asistencia" element={<AttendancePage />} />
+                    <Route path="asistencia/nuevo" element={<NewAttendancePage />} />
                     <Route path="incidencias" element={<EnDesarrollo titulo="Incidencias" />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
@@ -234,7 +236,7 @@ export default function AppRouter() {
                     <Route path="hijos" element={<FamiliaMyChildrenPage />} />
                     <Route path="calificaciones" element={<EnDesarrollo titulo="Calificaciones" />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
-                    <Route path="asistencia" element={<EnDesarrollo titulo="Asistencia" />} />
+                    <Route path="asistencia" element={<AttendancePage />} />
                </Route>
 
                <Route path="*" element={<Navigate to="/" replace />} />
