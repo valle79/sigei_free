@@ -9,10 +9,12 @@ export { default as AcademicPeriodsPage } from "./pages/AcademicPeriodsPage";
 export { useEnrollments } from "./hooks/useEnrollments";
 export { useAcademicPeriods } from "./hooks/useAcademicPeriods";
 export { useEnrollmentValidation } from "./hooks/useEnrollmentValidation";
+export { useInstitutionSchedules } from "./hooks/useInstitutionSchedules";
 
 // Servicios
 export { enrollmentService } from "./services/enrollmentService";
 export { academicPeriodService } from "./services/academicPeriodService";
+export * from "./services/enrollmentReportService";
 
 // Modelos
 export * from "./models/enrollmentModel";
