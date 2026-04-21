@@ -1,15 +1,22 @@
 import { useState, useCallback } from "react";
 import { enrollmentService } from "../services/enrollmentService";
-import { validateCompleteEnrollmentData } from "../services/enrollmentIntegrationService";
 import { validateEnrollment } from "../models/enrollmentModel";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
+/**
+ * Hook para validación de enrollments
+ * Realiza validaciones locales y verificación de duplicados
+ * El backend valida las referencias cruzadas (student, institution, classroom)
+ */
 export function useEnrollmentValidation() {
   const [validationErrors, setValidationErrors] = useState({});
   const [isValidating, setIsValidating] = useState(false);
 
   /**
    * Valida un enrollment completo
-   * Incluye validaciones locales y validaciones con el backend
+   * - Validación local de campos requeridos
+   * - Verificación de duplicados en el periodo académico
+   * - El backend valida referencias cruzadas (student, institution, classroom)
    */
   const validateEnrollmentData = useCallback(async (enrollmentData) => {
     setIsValidating(true);
@@ -27,8 +34,10 @@ export function useEnrollmentValidation() {
       // 2. Validación de duplicados - verificar si el estudiante ya está matriculado en el período
       if (enrollmentData.studentId && enrollmentData.academicPeriodId) {
         try {
-          const existingEnrollments = await enrollmentService.getByStudent(enrollmentData.studentId);
-          const isDuplicate = existingEnrollments?.data?.some(
+          const response = await enrollmentService.getByStudent(enrollmentData.studentId);
+          const existingEnrollments = isSuccessResponse(response) ? extractData(response) : response;
+          
+          const isDuplicate = Array.isArray(existingEnrollments) && existingEnrollments.some(
             (enrollment) =>
               enrollment.academicPeriodId === enrollmentData.academicPeriodId &&
               enrollment.id !== enrollmentData.id && // Excluir el enrollment actual si estamos editando
@@ -43,39 +52,12 @@ export function useEnrollmentValidation() {
             return false;
           }
         } catch (err) {
-          console.error("Error al verificar duplicados:", err);
+          console.warn("[ENROLLMENT-VALIDATION] Error al verificar duplicados:", err);
           // Continuar con la validación aunque falle esta verificación
         }
       }
 
-      // 3. Validación de integración (estudiante, institución, aula)
-      if (enrollmentData.studentId && enrollmentData.institutionId && enrollmentData.classroomId) {
-        try {
-          const integrationValidation = await validateCompleteEnrollmentData(
-            enrollmentData.studentId,
-            enrollmentData.institutionId,
-            enrollmentData.classroomId
-          );
-
-          if (!integrationValidation.overall) {
-            const errors = {};
-            if (!integrationValidation.studentValid) {
-              errors.studentId = "El estudiante no es válido para esta institución";
-            }
-            if (!integrationValidation.classroomValid) {
-              errors.classroomId = "El aula no es válida para esta institución";
-            }
-            setValidationErrors(errors);
-            setIsValidating(false);
-            return false;
-          }
-        } catch (err) {
-          console.error("Error en validación de integración:", err);
-          // Continuar aunque falle la validación de integración
-        }
-      }
-
-      // 4. Validación de fechas
+      // 3. Validación de fechas
       const dateErrors = validateDates(enrollmentData);
       if (Object.keys(dateErrors).length > 0) {
         setValidationErrors(dateErrors);
@@ -87,7 +69,7 @@ export function useEnrollmentValidation() {
       setIsValidating(false);
       return true;
     } catch (err) {
-      console.error("Error en validación:", err);
+      console.error("[ENROLLMENT-VALIDATION] Error en validación:", err);
       setValidationErrors({
         general: "Error al validar la matrícula. Por favor, intente nuevamente.",
       });

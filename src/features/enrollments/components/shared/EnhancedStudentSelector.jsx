@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { ChevronDown, User, Plus, Search } from "lucide-react";
-import { studentService } from "../../services/studentService";
+import { studentService } from "@/features/students/services/studentService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { CreateStudentModal } from "../modals/CreateStudentModal";
 

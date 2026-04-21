@@ -1,18 +1,12 @@
 import apiClient from "@/core/api/apiClient";
 import { ENDPOINTS } from "@/core/api/endpoints";
-import { authTokenManager } from "../utils/authTokenManager";
 
 export const enrollmentService = {
   /**
    * Obtiene todos los enrollments
-   * ✓ Valida que el token exista antes de hacer la request
    * @returns {Promise} Respuesta de la API
    */
   getAll: async () => {
-    // VALIDACIÓN: Asegurar que hay token disponible
-    authTokenManager.validateTokenAvailable();
-    console.debug("[ENROLLMENTS-SERVICE] Making request to GET /api/v1/enrollments");
-    
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BASE);
     return data;
   },
@@ -23,7 +17,6 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getById: async (id) => {
-    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_ID(id));
     return data;
   },
@@ -34,19 +27,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getByStudent: async (studentId) => {
-    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_STUDENT(studentId));
-    return data;
-  },
-
-  /**
-   * Obtiene enrollments por período académico
-   * @param {string} periodId - ID del período académico
-   * @returns {Promise} Respuesta de la API
-   */
-  getByAcademicPeriod: async (periodId) => {
-    authTokenManager.validateTokenAvailable();
-    const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_PERIOD(periodId));
     return data;
   },
 
@@ -56,8 +37,17 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   getByInstitution: async (institutionId) => {
-    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.get(ENDPOINTS.ENROLLMENTS.BY_INSTITUTION(institutionId));
+    return data;
+  },
+
+  /**
+   * Obtiene enrollments por estado
+   * @param {string} status - Estado del enrollment
+   * @returns {Promise} Respuesta de la API
+   */
+  getByStatus: async (status) => {
+    const { data } = await apiClient.get(`${ENDPOINTS.ENROLLMENTS.BASE}/status/${status}`);
     return data;
   },
 
@@ -67,7 +57,6 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   create: async (payload) => {
-    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.post(ENDPOINTS.ENROLLMENTS.BASE, payload);
     return data;
   },
@@ -79,7 +68,6 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   update: async (id, payload) => {
-    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.put(ENDPOINTS.ENROLLMENTS.BY_ID(id), payload);
     return data;
   },
@@ -90,19 +78,7 @@ export const enrollmentService = {
    * @returns {Promise} Respuesta de la API
    */
   delete: async (id) => {
-    authTokenManager.validateTokenAvailable();
     const { data } = await apiClient.delete(ENDPOINTS.ENROLLMENTS.BY_ID(id));
-    return data;
-  },
-
-  /**
-   * Restaura un enrollment eliminado
-   * @param {string} id - ID del enrollment
-   * @returns {Promise} Respuesta de la API
-   */
-  restore: async (id) => {
-    authTokenManager.validateTokenAvailable();
-    const { data } = await apiClient.patch(ENDPOINTS.ENROLLMENTS.RESTORE(id));
     return data;
   },
 
@@ -117,12 +93,36 @@ export const enrollmentService = {
   },
 
   /**
-   * Cambia un enrollment a estado PENDING (desde INACTIVE)
+   * Cancela un enrollment
+   * @param {string} id - ID del enrollment
+   * @returns {Promise} Respuesta de la API
+   */
+  cancel: async (id) => {
+    const { data } = await apiClient.patch(`${ENDPOINTS.ENROLLMENTS.BASE}/${id}/cancel`);
+    return data;
+  },
+
+  /**
+   * Cambia un enrollment a estado PENDING
    * @param {string} id - ID del enrollment
    * @returns {Promise} Respuesta de la API
    */
   setPending: async (id) => {
     const { data } = await apiClient.patch(ENDPOINTS.ENROLLMENTS.SET_PENDING(id));
+    return data;
+  },
+
+  /**
+   * Valida un enrollment antes de crearlo
+   * @param {string} studentId - ID del estudiante
+   * @param {string} institutionId - ID de la institución
+   * @param {string} classroomId - ID del aula
+   * @returns {Promise} Respuesta de la API
+   */
+  validate: async (studentId, institutionId, classroomId) => {
+    const { data } = await apiClient.get(`${ENDPOINTS.ENROLLMENTS.BASE}/validate`, {
+      params: { studentId, institutionId, classroomId }
+    });
     return data;
   },
 };

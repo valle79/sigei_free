@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { X, User, Save, AlertCircle } from "lucide-react";
-import { studentService } from "../../services/studentService";
+import { studentService } from "@/features/students/services/studentService";
 
 /**
  * Modal para crear un nuevo estudiante inline

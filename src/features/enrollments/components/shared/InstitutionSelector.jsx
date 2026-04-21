@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import PropTypes from "prop-types";
-import { enrollmentIntegrationService } from "../../services/enrollmentIntegrationService";
+import { institutionService } from "@/features/institutions";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
 /**
  * Componente para seleccionar una institución
+ * Consumo de endpointsdesde el frontend (feature institutions)
+ * 
  * @param {Object} props - Props del componente
  * @param {string} props.value - ID de la institución seleccionada
  * @param {Function} props.onChange - Función callback cuando cambia la selección
@@ -22,29 +25,21 @@ export function InstitutionSelector({ value, onChange, disabled = false }) {
     loadInstitutions();
   }, []);
 
-  // Cargar instituciones activas
+  // Cargar instituciones activas desde el frontend
   const loadInstitutions = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await enrollmentIntegrationService.getActiveInstitutions();
-      console.log("Instituciones cargadas:", data);
+      const response = await institutionService.getAll();
+      const data = isSuccessResponse(response) ? extractData(response) : response;
       
-      // Manejar diferentes formatos de respuesta
-      let institutionsList = [];
-      if (Array.isArray(data)) {
-        institutionsList = data;
-      } else if (data && Array.isArray(data.data)) {
-        institutionsList = data.data;
-      } else if (data && data.institutions && Array.isArray(data.institutions)) {
-        institutionsList = data.institutions;
-      }
+      // Procesar respuesta
+      let institutionsList = Array.isArray(data) ? data : [];
       
-      console.log("Lista de instituciones procesada:", institutionsList);
+      console.log("[ENROLLMENT-INSTITUTION-SELECTOR] Instituciones cargadas:", institutionsList);
       setInstitutions(institutionsList);
     } catch (err) {
-      console.error("Error al cargar instituciones:", err);
-      console.error("Detalles del error:", err.response?.data || err.message);
+      console.error("[ENROLLMENT-INSTITUTION-SELECTOR] Error al cargar instituciones:", err);
       setError("Error al cargar instituciones. Por favor, intente nuevamente.");
       setInstitutions([]);
     } finally {
@@ -57,10 +52,11 @@ export function InstitutionSelector({ value, onChange, disabled = false }) {
     async (institutionId) => {
       if (institutionId && !selectedInstitution) {
         try {
-          const institution = await enrollmentIntegrationService.getInstitutionById(institutionId);
+          const response = await institutionService.getById(institutionId);
+          const institution = isSuccessResponse(response) ? extractData(response) : response;
           setSelectedInstitution(institution);
         } catch (err) {
-          console.error("Error al cargar institución:", err);
+          console.error("[ENROLLMENT-INSTITUTION-SELECTOR] Error al cargar institución:", err);
         }
       }
     },
