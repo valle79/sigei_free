@@ -22,4 +22,8 @@ export * from "./models/academicPeriodModel";
 
 // Componentes compartidos (exportar solo si son necesarios fuera del módulo)
 export { Modal } from "./components/shared/Modal";
-export { PdfExportButton } from "./components/shared/PdfExportButton";
+export { 
+  EnrollmentReportButton,
+  ExportEnrollmentsButton,
+  ExportEnrollmentDetailButton 
+} from "./components/shared/EnrollmentReportButton";

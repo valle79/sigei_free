@@ -92,9 +92,39 @@ export function useEnrollments() {
   }, []);
 
   const createEnrollment = useCallback(async (payload) => {
-    const response = await enrollmentService.create(payload);
-    alertCreated("Matrícula");
-    return response;
+    console.log("📤 Payload enviado al backend:", payload);
+    try {
+      const response = await enrollmentService.create(payload);
+      alertCreated("Matrícula");
+      return response;
+    } catch (error) {
+      console.error("❌ Error al crear matrícula:", error);
+      
+      // Extraer mensaje de error del backend
+      let errorMessage = "Error al crear la matrícula";
+      
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      // Mensajes específicos según el tipo de error
+      if (errorMessage.includes("Student") || errorMessage.includes("estudiante")) {
+        errorMessage = "El estudiante seleccionado no existe o no está activo";
+      } else if (errorMessage.includes("Institution") || errorMessage.includes("institución")) {
+        errorMessage = "La institución o el aula seleccionada no existe o no está activa";
+      } else if (errorMessage.includes("Duplicate") || errorMessage.includes("duplicado")) {
+        errorMessage = "El estudiante ya está matriculado en esta institución";
+      } else if (errorMessage.includes("Classroom") || errorMessage.includes("aula")) {
+        errorMessage = "El aula seleccionada no existe o no pertenece a la institución";
+      }
+      
+      alertApiError(new Error(errorMessage));
+      throw error;
+    }
   }, []);
 
   const updateEnrollment = useCallback(async (id, payload) => {

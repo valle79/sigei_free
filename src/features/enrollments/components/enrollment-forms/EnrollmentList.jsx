@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Eye, Edit, Trash2, CheckCircle, Clock } from "lucide-react";
 import { ENROLLMENT_STATUS_LABELS } from "../../models/enrollmentModel";
-import { PdfExportButton } from "../shared/PdfExportButton";
+import { ExportEnrollmentDetailButton } from "../shared/EnrollmentReportButton";
 
 /**
  * Lista de enrollments con filtros y acciones
@@ -317,10 +317,15 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                           )}
                         </button>
                       )}
-                      <PdfExportButton
+                      <ExportEnrollmentDetailButton
                         enrollment={enrollment}
-                        variant="single"
-                        className="text-purple-600 hover:text-purple-900"
+                        student={enrollment.student}
+                        institution={enrollment.institution}
+                        classroom={enrollment.classroom}
+                        academicPeriod={enrollment.academicPeriod}
+                        variant="outline"
+                        label=""
+                        className="p-2 text-sm"
                       />
                       {/* Botón de eliminar solo para matrículas que NO sean INACTIVE */}
                       {enrollment.enrollmentStatus !== "INACTIVE" && (

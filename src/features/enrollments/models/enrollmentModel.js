@@ -90,12 +90,24 @@ export function createEmptyEnrollment(userInstitutionId = "") {
  * @returns {Object} Payload formateado para la API
  */
 export function formatEnrollmentForApi(enrollment) {
+  // Formatear fecha para LocalDateTime del backend (YYYY-MM-DDTHH:mm:ss)
+  const formatDateForBackend = (dateString) => {
+    if (!dateString) {
+      const now = new Date();
+      return now.toISOString().slice(0, 19); // YYYY-MM-DDTHH:mm:ss
+    }
+    // Si ya tiene formato de fecha, convertir a LocalDateTime
+    const date = new Date(dateString);
+    return date.toISOString().slice(0, 19); // YYYY-MM-DDTHH:mm:ss
+  };
+
   const payload = {
     studentId: enrollment.studentId,
     institutionId: enrollment.institutionId,
     classroomId: enrollment.classroomId,
     academicYear: enrollment.academicYear,
     academicPeriodId: enrollment.academicPeriodId,
+    enrollmentDate: formatDateForBackend(enrollment.enrollmentDate),
     ageGroup: enrollment.ageGroup,
     shift: enrollment.shift,
     section: enrollment.section,
@@ -111,19 +123,20 @@ export function formatEnrollmentForApi(enrollment) {
   if (enrollment.studentAge) payload.studentAge = enrollment.studentAge;
   if (enrollment.enrollmentCode) payload.enrollmentCode = enrollment.enrollmentCode;
 
-  // Documentos
-  if (enrollment.birthCertificate !== undefined) payload.birthCertificate = enrollment.birthCertificate;
-  if (enrollment.studentDni !== undefined) payload.studentDni = enrollment.studentDni;
-  if (enrollment.guardianDni !== undefined) payload.guardianDni = enrollment.guardianDni;
-  if (enrollment.vaccinationCard !== undefined) payload.vaccinationCard = enrollment.vaccinationCard;
-  if (enrollment.disabilityCertificate !== undefined) payload.disabilityCertificate = enrollment.disabilityCertificate;
-  if (enrollment.utilityBill !== undefined) payload.utilityBill = enrollment.utilityBill;
-  if (enrollment.psychologicalReport !== undefined) payload.psychologicalReport = enrollment.psychologicalReport;
-  if (enrollment.studentPhoto !== undefined) payload.studentPhoto = enrollment.studentPhoto;
-  if (enrollment.healthRecord !== undefined) payload.healthRecord = enrollment.healthRecord;
-  if (enrollment.signedEnrollmentForm !== undefined) payload.signedEnrollmentForm = enrollment.signedEnrollmentForm;
-  if (enrollment.dniVerification !== undefined) payload.dniVerification = enrollment.dniVerification;
+  // Documentos (convertir a Boolean explícitamente)
+  payload.birthCertificate = enrollment.birthCertificate === true;
+  payload.studentDni = enrollment.studentDni === true;
+  payload.guardianDni = enrollment.guardianDni === true;
+  payload.vaccinationCard = enrollment.vaccinationCard === true;
+  payload.disabilityCertificate = enrollment.disabilityCertificate === true;
+  payload.utilityBill = enrollment.utilityBill === true;
+  payload.psychologicalReport = enrollment.psychologicalReport === true;
+  payload.studentPhoto = enrollment.studentPhoto === true;
+  payload.healthRecord = enrollment.healthRecord === true;
+  payload.signedEnrollmentForm = enrollment.signedEnrollmentForm === true;
+  payload.dniVerification = enrollment.dniVerification === true;
 
+  console.log("📋 Payload formateado:", payload);
   return payload;
 }
 

@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { enrollmentService } from "../services/enrollmentService";
-import { validateEnrollment } from "../models/enrollmentModel";
+import { validateEnrollment, ENROLLMENT_STATUS_LABELS } from "../models/enrollmentModel";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
 /**
@@ -15,7 +15,7 @@ export function useEnrollmentValidation() {
   /**
    * Valida un enrollment completo
    * - Validación local de campos requeridos
-   * - Verificación de duplicados en el periodo académico
+   * - Verificación de duplicados en la institución (con detalles de aula)
    * - El backend valida referencias cruzadas (student, institution, classroom)
    */
   const validateEnrollmentData = useCallback(async (enrollmentData) => {
@@ -31,25 +31,67 @@ export function useEnrollmentValidation() {
         return false;
       }
 
-      // 2. Validación de duplicados - verificar si el estudiante ya está matriculado en el período
-      if (enrollmentData.studentId && enrollmentData.academicPeriodId) {
+      // 2. Validación de duplicados - verificar si el estudiante ya está matriculado en la institución
+      if (enrollmentData.studentId && enrollmentData.institutionId) {
         try {
           const response = await enrollmentService.getByStudent(enrollmentData.studentId);
           const existingEnrollments = isSuccessResponse(response) ? extractData(response) : response;
           
-          const isDuplicate = Array.isArray(existingEnrollments) && existingEnrollments.some(
+          // Buscar matrículas activas en la misma institución
+          const duplicateInInstitution = Array.isArray(existingEnrollments) && existingEnrollments.find(
             (enrollment) =>
-              enrollment.academicPeriodId === enrollmentData.academicPeriodId &&
+              enrollment.institutionId === enrollmentData.institutionId &&
               enrollment.id !== enrollmentData.id && // Excluir el enrollment actual si estamos editando
-              enrollment.enrollmentStatus !== "CANCELLED"
+              (enrollment.enrollmentStatus === "ACTIVE" || enrollment.enrollmentStatus === "PENDING")
           );
 
-          if (isDuplicate) {
+          if (duplicateInInstitution) {
+            // Construir mensaje detallado con información del aula
+            let errorMessage = "El estudiante ya está matriculado en esta institución";
+            
+            if (duplicateInInstitution.classroomName) {
+              errorMessage += ` en el aula "${duplicateInInstitution.classroomName}"`;
+            }
+            
+            if (duplicateInInstitution.academicPeriodName) {
+              errorMessage += ` para el período "${duplicateInInstitution.academicPeriodName}"`;
+            }
+            
+            errorMessage += `. Estado: ${getStatusLabel(duplicateInInstitution.enrollmentStatus)}`;
+            
             setValidationErrors({
-              studentId: "El estudiante ya está matriculado en este período académico",
+              studentId: errorMessage,
             });
             setIsValidating(false);
             return false;
+          }
+
+          // Validación adicional: verificar duplicados en el mismo período académico
+          if (enrollmentData.academicPeriodId) {
+            const duplicateInPeriod = Array.isArray(existingEnrollments) && existingEnrollments.find(
+              (enrollment) =>
+                enrollment.academicPeriodId === enrollmentData.academicPeriodId &&
+                enrollment.id !== enrollmentData.id &&
+                enrollment.enrollmentStatus !== "CANCELLED"
+            );
+
+            if (duplicateInPeriod) {
+              let errorMessage = "El estudiante ya está matriculado en este período académico";
+              
+              if (duplicateInPeriod.institutionName) {
+                errorMessage += ` en la institución "${duplicateInPeriod.institutionName}"`;
+              }
+              
+              if (duplicateInPeriod.classroomName) {
+                errorMessage += `, aula "${duplicateInPeriod.classroomName}"`;
+              }
+              
+              setValidationErrors({
+                studentId: errorMessage,
+              });
+              setIsValidating(false);
+              return false;
+            }
           }
         } catch (err) {
           console.warn("[ENROLLMENT-VALIDATION] Error al verificar duplicados:", err);
@@ -167,4 +209,11 @@ function validateDates(enrollmentData) {
   }
 
   return errors;
+}
+
+/**
+ * Obtiene la etiqueta legible de un estado de enrollment
+ */
+function getStatusLabel(status) {
+  return ENROLLMENT_STATUS_LABELS[status] || status;
 }
