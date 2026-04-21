@@ -14,12 +14,14 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
   const [error, setError] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   useEffect(() => {
     if (institutionId) {
       fetchStudents(institutionId);
     } else {
       setStudents([]);
+      setSearchTerm("");
     }
   }, [institutionId]);
 
@@ -27,59 +29,56 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
     setLoading(true);
     setError(null);
     try {
+      console.log("📚 Cargando estudiantes para institución:", instId);
       const response = await studentService.getByInstitution(instId);
       const data = isSuccessResponse(response) ? extractData(response) : response;
-      setStudents(Array.isArray(data) ? data : []);
+      const studentsList = Array.isArray(data) ? data : [];
+      console.log("📚 Estudiantes cargados:", studentsList.length);
+      setStudents(studentsList);
     } catch (err) {
       setError("Error al cargar los estudiantes");
-      console.error("Error fetching students:", err);
+      console.error("❌ Error fetching students:", err);
       setStudents([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredStudents = students.filter(student => 
-    student.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.motherLastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.documentNumber?.includes(searchTerm) ||
-    student.cui?.includes(searchTerm)
-  );
+  // Filtrar estudiantes basado en el término de búsqueda
+  const filteredStudents = searchTerm.trim() 
+    ? students.filter(student => {
+        const searchLower = searchTerm.toLowerCase();
+        const fullName = `${student.firstName || ''} ${student.lastName || ''} ${student.motherLastName || ''}`.toLowerCase();
+        const documentNumber = student.documentNumber || '';
+        const cui = student.cui || '';
+        
+        return fullName.includes(searchLower) || 
+               documentNumber.includes(searchTerm) || 
+               cui.includes(searchTerm);
+      })
+    : students;
 
   const selectedStudent = students.find(student => student.id === value);
 
   const handleCreateNew = () => {
-    console.log("🔍 handleCreateNew called");
-    console.log("🔍 Current showCreateModal:", showCreateModal);
-    console.log("🔍 institutionId:", institutionId);
+    console.log("➕ Abriendo modal para crear estudiante");
     setShowCreateModal(true);
-    console.log("🔍 Modal should be opening...");
-    
-    // Verificar el estado después de un pequeño delay
-    setTimeout(() => {
-      console.log("🔍 showCreateModal after setState:", showCreateModal);
-    }, 100);
   };
 
   const handleStudentCreated = (newStudent) => {
-    console.log("🔍 Student created callback:", newStudent);
+    console.log("✅ Estudiante creado:", newStudent);
     
     // Agregar el nuevo estudiante a la lista
-    setStudents(prev => {
-      const updatedStudents = [newStudent, ...prev];
-      console.log("🔍 Updated students list:", updatedStudents);
-      return updatedStudents;
-    });
+    setStudents(prev => [newStudent, ...prev]);
     
     // Seleccionar automáticamente el nuevo estudiante
-    console.log("🔍 Selecting new student with ID:", newStudent.id);
     onChange(newStudent.id);
     
     // Cerrar modal
     setShowCreateModal(false);
     
-    console.log("🔍 Student creation process completed");
+    // Limpiar búsqueda
+    setSearchTerm("");
   };
 
   const getStudentAge = (birthDate) => {
@@ -97,21 +96,66 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
   return (
     <>
       <div className="space-y-3">
+        {/* Buscador de estudiantes - PRIMERO para mejor UX */}
+        {students.length > 0 && (
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="🔍 Buscar por nombre, apellido, DNI o CUI..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full px-3 py-2 pl-10 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              disabled={disabled}
+            />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm("")}
+                className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Mostrar resultados de búsqueda si hay término de búsqueda */}
+        {searchTerm && filteredStudents.length > 0 && (
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-2 text-sm text-blue-800">
+            <p className="font-medium">
+              {filteredStudents.length} estudiante{filteredStudents.length !== 1 ? 's' : ''} encontrado{filteredStudents.length !== 1 ? 's' : ''}
+            </p>
+          </div>
+        )}
+
+        {/* Mensaje si no hay resultados */}
+        {searchTerm && filteredStudents.length === 0 && students.length > 0 && (
+          <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 text-sm text-yellow-800">
+            <p className="font-medium">No se encontraron estudiantes con "{searchTerm}"</p>
+            <button
+              type="button"
+              onClick={handleCreateNew}
+              className="mt-2 text-blue-600 hover:text-blue-800 font-medium"
+            >
+              ➕ ¿Desea crear un nuevo estudiante?
+            </button>
+          </div>
+        )}
+
         {/* Selector principal */}
         <div className="relative">
           <select
             value={value || ""}
             onChange={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
+              const selectedValue = e.target.value;
               
-              if (e.target.value === "CREATE_NEW") {
-                // Resetear el select inmediatamente
+              if (selectedValue === "CREATE_NEW") {
+                // Resetear el select
                 e.target.value = "";
                 handleCreateNew();
-                return false;
               } else {
-                onChange(e.target.value);
+                onChange(selectedValue);
               }
             }}
             disabled={disabled || loading || !institutionId}
@@ -121,6 +165,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
               {loading ? "Cargando estudiantes..." : 
                !institutionId ? "Seleccione una institución primero" : 
                students.length === 0 ? "No hay estudiantes disponibles" :
+               searchTerm ? `Seleccione de ${filteredStudents.length} resultado(s)` :
                "Seleccione un estudiante"}
             </option>
             
@@ -130,7 +175,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
               </option>
             ))}
             
-            {/* Opción para crear nuevo estudiante al final */}
+            {/* Opción para crear nuevo estudiante */}
             {institutionId && (
               <option value="CREATE_NEW" className="font-medium text-blue-600">
                 ➕ Crear nuevo estudiante
@@ -142,21 +187,6 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
             <ChevronDown className="h-4 w-4 text-gray-400" />
           </div>
         </div>
-
-        {/* Buscador de estudiantes */}
-        {students.length > 0 && (
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Buscar estudiante por nombre, apellido o DNI..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-3 py-2 pl-10 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              disabled={disabled}
-            />
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-          </div>
-        )}
 
         {/* Información del estudiante seleccionado */}
         {selectedStudent && (
@@ -188,11 +218,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
         {institutionId && (
           <button
             type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleCreateNew();
-            }}
+            onClick={handleCreateNew}
             disabled={disabled}
             className="w-full px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
           >
@@ -209,14 +235,10 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
       {/* Modal para crear estudiante */}
       <CreateStudentModal
         isOpen={showCreateModal}
-        onClose={() => {
-          console.log("🔍 Modal onClose called");
-          setShowCreateModal(false);
-        }}
+        onClose={() => setShowCreateModal(false)}
         onStudentCreated={handleStudentCreated}
         institutionId={institutionId}
       />
-
     </>
   );
 }

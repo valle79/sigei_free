@@ -162,6 +162,9 @@ export function formatEnrollmentUpdateForApi(enrollment) {
     }
   });
 
+  console.log("📝 Payload de actualización formateado:", payload);
+  console.log("📝 classroomId en payload:", payload.classroomId);
+  
   return payload;
 }
 
