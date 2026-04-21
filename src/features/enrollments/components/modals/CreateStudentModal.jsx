@@ -13,7 +13,7 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
         motherLastName: "",
         documentType: "DNI",
         documentNumber: "",
-        dateOfBirth: "", // Cambié de birthDate a dateOfBirth para coincidir con la API
+        dateOfBirth: "",
         gender: "",
         institutionId: institutionId || "",
         status: "ACTIVE",
@@ -67,7 +67,7 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        e.stopPropagation(); // Prevenir propagación del evento
+        e.stopPropagation();
 
         console.log("🔍 Form submit triggered");
 
@@ -85,16 +85,16 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                 motherLastName: formData.motherLastName.trim() || null,
                 documentType: formData.documentType,
                 documentNumber: formData.documentNumber.trim(),
-                dateOfBirth: formData.dateOfBirth, // LocalDate en el backend
+                dateOfBirth: formData.dateOfBirth,
                 gender: formData.gender,
                 
                 // Campos de ubicación
-                address: "", // Campo requerido pero puede estar vacío inicialmente
-                photoUrl: null, // Campo opcional
+                address: "",
+                photoUrl: null,
                 
                 // Campos de institución y aula
                 institutionId: institutionId,
-                classroomId: null, // Se asignará después en la matrícula
+                classroomId: null,
                 
                 // Campos de desarrollo (requeridos por el backend)
                 motorDevelopment: "ESPERADO",
@@ -102,7 +102,7 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                 socialDevelopment: "ESPERADO",
                 developmentObservations: "",
                 
-                // Campos médicos (opcionales pero esperados)
+                // Campos médicos (opcionales)
                 bloodType: null,
                 allergies: null,
                 medications: null,
@@ -111,8 +111,6 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                 
                 // Estado
                 status: "ACTIVE"
-                
-                // Nota: cui, createdAt, updatedAt se generan automáticamente en el backend
             };
 
             console.log("🔍 Sending payload:", JSON.stringify(payload, null, 2));
@@ -123,20 +121,17 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
             // Manejar respuesta del backend
             let createdStudent;
             if (response && response.success && response.data) {
-                // Formato: { success: true, data: {...} }
                 createdStudent = response.data;
             } else if (response && response.id) {
-                // Formato directo del objeto
                 createdStudent = response;
             } else if (Array.isArray(response) && response.length > 0) {
-                // En caso de que devuelva un array con el estudiante
                 createdStudent = response[0];
             } else {
                 console.error("🔍 Unexpected response format:", response);
                 throw new Error("Respuesta inesperada del servidor");
             }
 
-            console.log("🔍 Student created:", createdStudent);
+            console.log("✅ Student created:", createdStudent);
 
             // Notificar al componente padre que se creó el estudiante
             onStudentCreated(createdStudent);
@@ -146,7 +141,6 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
         } catch (error) {
             console.error("❌ Error creating student:", error);
             
-            // Manejar diferentes tipos de errores
             let errorMessage = "Error al crear el estudiante. Por favor, intente nuevamente.";
             
             if (error.response?.status === 0 || error.code === 'ECONNABORTED') {
@@ -155,15 +149,22 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                 errorMessage = "Error interno del servidor. El servicio puede estar temporalmente no disponible.";
             } else if (error.response?.data?.message) {
                 errorMessage = error.response.data.message;
+                
+                // Detectar errores específicos
+                if (errorMessage.toLowerCase().includes("cui")) {
+                    setErrors({ documentNumber: "Este DNI ya está registrado en el sistema" });
+                    return;
+                } else if (errorMessage.toLowerCase().includes("dni") || errorMessage.toLowerCase().includes("document")) {
+                    setErrors({ documentNumber: "Este DNI ya está registrado en el sistema" });
+                    return;
+                }
             } else if (error.response?.data?.details) {
                 errorMessage = error.response.data.details.join(", ");
             } else if (error.message) {
                 errorMessage = error.message;
             }
             
-            setErrors({
-                general: errorMessage
-            });
+            setErrors({ general: errorMessage });
         } finally {
             setLoading(false);
         }
@@ -209,7 +210,6 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
             aria-modal="true"
             aria-labelledby="modal-title"
             onClick={(e) => {
-                // Solo cerrar si se hace clic en el overlay, no en el modal
                 if (e.target === e.currentTarget) {
                     handleClose(e);
                 }
@@ -236,7 +236,7 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                 {/* Modal */}
                 <div
                     className="relative inline-block w-full max-w-md p-6 my-8 overflow-hidden text-left align-middle transition-all transform bg-white shadow-xl rounded-2xl"
-                    onClick={(e) => e.stopPropagation()} // Prevenir que el clic en el modal lo cierre
+                    onClick={(e) => e.stopPropagation()}
                 >
                     {/* Header */}
                     <div className="flex items-center justify-between mb-6">
@@ -277,7 +277,6 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                         onSubmit={handleSubmit}
                         className="space-y-4"
                         onKeyDown={(e) => {
-                            // Prevenir que Enter cierre el modal accidentalmente
                             if (e.key === 'Enter' && e.target.type !== 'submit') {
                                 e.preventDefault();
                             }
@@ -415,7 +414,6 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                                 disabled={loading}
                                 className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                                 onClick={(e) => {
-                                    // No prevenir el default aquí, queremos que el form se envíe
                                     e.stopPropagation();
                                 }}
                             >

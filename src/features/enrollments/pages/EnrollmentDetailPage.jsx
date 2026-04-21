@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Edit, Trash2, CheckCircle, Clock } from "lucide-react";
 import { useEnrollments } from "../hooks/useEnrollments";
-import { PdfExportButton } from "../components/shared/PdfExportButton";
+import { ExportEnrollmentDetailButton } from "../components/shared/EnrollmentReportButton";
 import {
   parseEnrollmentFromApi,
   ENROLLMENT_STATUS_LABELS,
@@ -141,7 +141,14 @@ export default function EnrollmentDetailPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <PdfExportButton enrollment={enrollment} variant="single" label="Exportar PDF" />
+            <ExportEnrollmentDetailButton
+              enrollment={enrollment}
+              student={enrollment.student}
+              institution={enrollment.institution}
+              classroom={enrollment.classroom}
+              academicPeriod={enrollment.academicPeriod}
+              className="text-sm"
+            />
             {/* Botón de activar solo para matrículas PENDING */}
             {enrollment.enrollmentStatus === "PENDING" && (
               <button
