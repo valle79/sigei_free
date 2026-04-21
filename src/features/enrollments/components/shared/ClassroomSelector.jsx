@@ -24,7 +24,7 @@ export function ClassroomSelector({ value, onChange, institutionId, disabled = f
     setLoading(true);
     setError(null);
     try {
-      const response = await classroomService.getByInstitution(instId);
+      const response = await classroomService.getAll(instId);
       const data = isSuccessResponse(response) ? extractData(response) : response;
       setClassrooms(Array.isArray(data) ? data : []);
     } catch (err) {
