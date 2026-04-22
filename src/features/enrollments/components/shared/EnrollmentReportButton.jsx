@@ -157,7 +157,7 @@ ExportEnrollmentsButton.propTypes = {
 };
 
 /**
- * Botón para exportar ficha de matrícula individual
+ * Botón para exportar ficha de matrícula individual (solo icono)
  */
 export function ExportEnrollmentDetailButton({
   enrollment,
@@ -166,13 +166,52 @@ export function ExportEnrollmentDetailButton({
   classroom,
   academicPeriod,
   className = "",
+  iconOnly = true,
 }) {
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleGenerateReport = async () => {
+    setIsGenerating(true);
+    try {
+      await generateEnrollmentDetailReport(
+        enrollment,
+        student,
+        institution,
+        classroom,
+        academicPeriod
+      );
+    } catch (error) {
+      console.error("Error al generar reporte:", error);
+      alert("Error al generar el reporte. Por favor, intente nuevamente.");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  if (iconOnly) {
+    return (
+      <button
+        type="button"
+        onClick={handleGenerateReport}
+        disabled={isGenerating}
+        className={`p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+        title="Descargar ficha de matrícula (PDF)"
+      >
+        {isGenerating ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Download className="h-4 w-4" />
+        )}
+      </button>
+    );
+  }
+
   return (
     <EnrollmentReportButton
       type="detail"
       data={{ enrollment, student, classroom, academicPeriod }}
       institution={institution}
-      label="Descargar Ficha"
+      label=""
       variant="primary"
       className={className}
     />
@@ -186,4 +225,5 @@ ExportEnrollmentDetailButton.propTypes = {
   classroom: PropTypes.object,
   academicPeriod: PropTypes.object,
   className: PropTypes.string,
+  iconOnly: PropTypes.bool,
 };

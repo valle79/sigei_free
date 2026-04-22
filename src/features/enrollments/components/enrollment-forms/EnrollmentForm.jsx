@@ -241,11 +241,7 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
             {validationErrors.shift && (
               <p className="mt-1 text-sm text-red-600">{validationErrors.shift}</p>
             )}
-            {schedules.length > 0 && (
-              <p className="mt-1 text-xs text-blue-600">
-                💡 Horarios configurados en la institución
-              </p>
-            )}
+
           </div>
 
           <div>
