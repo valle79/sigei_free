@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { Trash2, FileText, Clock } from "lucide-react";
+import { Trash2, FileText, Clock, Eye } from "lucide-react";
 import { ATTENDANCE_STATUS_LABELS } from "../models/attendanceModel";
+import ViewDocumentModal from "./ViewDocumentModal";
 import Swal from "sweetalert2";
 
 function Badge({ status }) {
      const colors = {
-          PRESENT: "bg-green-100 text-green-800",
-          ABSENT: "bg-red-100 text-red-800",
-          LATE: "bg-yellow-100 text-yellow-800",
-          JUSTIFIED: "bg-blue-100 text-blue-800",
-          EXCUSED: "bg-gray-100 text-gray-800",
+          PRESENT: "bg-green-500 text-white",
+          ABSENT: "bg-red-500 text-white",
+          LATE: "bg-yellow-500 text-white",
+          JUSTIFIED: "bg-blue-500 text-white",
+          EXCUSED: "bg-gray-500 text-white",
      };
 
      return (
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colors[status] || "bg-gray-100 text-gray-800"}`}>
+          <span className={`inline-flex items-center px-3 py-1 rounded-md text-xs font-medium ${colors[status] || "bg-gray-500 text-white"}`}>
                {ATTENDANCE_STATUS_LABELS[status] || status}
           </span>
      );
@@ -22,6 +23,7 @@ function Badge({ status }) {
 export default function AttendanceTable({ attendances, onDelete, onJustify, onPickup }) {
      const [selectedIds, setSelectedIds] = useState([]);
      const [deleting, setDeleting] = useState(false);
+     const [viewDocument, setViewDocument] = useState(null);
 
      const handleSelectAll = (e) => {
           if (e.target.checked) {
@@ -104,7 +106,7 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
      const isSomeSelected = selectedIds.length > 0 && selectedIds.length < attendances.length;
 
      return (
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-lg overflow-hidden">
                {selectedIds.length > 0 && (
                     <div className="bg-blue-50 border-b border-blue-200 px-6 py-3 flex items-center justify-between">
                          <span className="text-sm font-medium text-blue-900">
@@ -131,9 +133,9 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                )}
                
                <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200">
-                         <thead className="bg-gray-50">
-                              <tr>
+                    <table className="min-w-full">
+                         <thead>
+                              <tr className="border-b border-gray-200">
                                    <th className="px-6 py-3 text-left">
                                         <input
                                              type="checkbox"
@@ -145,39 +147,39 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                                              className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                                         />
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Fecha
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Estudiante
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Aula
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Estado
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Llegada
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Salida
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Recogido Por
                                    </th>
-                                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                         Acciones
                                    </th>
                               </tr>
                          </thead>
-                         <tbody className="bg-white divide-y divide-gray-200">
+                         <tbody className="bg-white">
                               {attendances.map((attendance) => (
                                    <tr 
                                         key={attendance.id} 
-                                        className={`hover:bg-gray-50 ${selectedIds.includes(attendance.id) ? 'bg-blue-50' : ''}`}
+                                        className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${selectedIds.includes(attendance.id) ? 'bg-blue-50' : ''}`}
                                    >
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-6 py-4">
                                              <input
                                                   type="checkbox"
                                                   checked={selectedIds.includes(attendance.id)}
@@ -185,46 +187,55 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                                                   className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                                              />
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                        <td className="px-6 py-4 text-sm text-gray-900">
                                              {attendance.attendanceDate ? new Date(attendance.attendanceDate).toLocaleDateString("es-PE") : "-"}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                        <td className="px-6 py-4 text-sm font-medium text-gray-900">
                                              {attendance.studentName}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td className="px-6 py-4 text-sm text-gray-600">
                                              {attendance.classroomName}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-6 py-4">
                                              <Badge status={attendance.status} />
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td className="px-6 py-4 text-sm text-gray-900">
                                              {attendance.arrivalTime || "-"}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td className="px-6 py-4 text-sm text-gray-900">
                                              {attendance.departureTime || "-"}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td className="px-6 py-4 text-sm text-gray-600">
                                              {attendance.pickedUpByName || "-"}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                             <div className="flex items-center justify-end gap-2">
+                                        <td className="px-6 py-4">
+                                             <div className="flex items-center gap-2">
+                                                  {attendance.justificationDocumentUrl && (
+                                                       <button
+                                                            onClick={() => setViewDocument(attendance.justificationDocumentUrl)}
+                                                            className="p-1.5 text-green-600 hover:bg-green-50 rounded transition-colors"
+                                                            title="Ver Justificación"
+                                                       >
+                                                            <Eye className="w-4 h-4" />
+                                                       </button>
+                                                  )}
                                                   <button
                                                        onClick={() => onJustify(attendance)}
-                                                       className="text-blue-600 hover:text-blue-900"
+                                                       className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors"
                                                        title="Justificar"
                                                   >
                                                        <FileText className="w-4 h-4" />
                                                   </button>
                                                   <button
                                                        onClick={() => onPickup(attendance)}
-                                                       className="text-yellow-600 hover:text-yellow-900"
+                                                       className="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded transition-colors"
                                                        title="Registrar Recojo"
                                                   >
                                                        <Clock className="w-4 h-4" />
                                                   </button>
                                                   <button
                                                        onClick={() => onDelete(attendance.id)}
-                                                       className="text-red-600 hover:text-red-900"
+                                                       className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
                                                        title="Eliminar"
                                                   >
                                                        <Trash2 className="w-4 h-4" />
@@ -236,6 +247,12 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                          </tbody>
                     </table>
                </div>
+               
+               <ViewDocumentModal
+                    open={!!viewDocument}
+                    onClose={() => setViewDocument(null)}
+                    documentUrl={viewDocument}
+               />
           </div>
      );
 }

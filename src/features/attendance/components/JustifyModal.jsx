@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { X, Upload, FileText } from "lucide-react";
+import { X, Upload, FileText, ExternalLink, CheckCircle } from "lucide-react";
+import Swal from "sweetalert2";
 
 function Modal({ isOpen, onClose, title, children }) {
      if (!isOpen) return null;
@@ -76,9 +77,32 @@ export default function JustifyModal({ open, onClose, onSubmit, attendance }) {
                     );
                     
                     formData.justificationDocumentUrl = response.data.url;
+                    
+                    Swal.fire({
+                         title: "¡Documento subido!",
+                         text: "El documento se subió correctamente",
+                         icon: "success",
+                         timer: 1500,
+                         showConfirmButton: false,
+                         customClass: {
+                              popup: 'rounded-lg',
+                              title: 'text-lg font-semibold'
+                         }
+                    });
                } catch (error) {
                     console.error("Error uploading file:", error);
-                    alert("Error al subir el documento. Por favor intente nuevamente.");
+                    Swal.fire({
+                         title: "Error al subir",
+                         text: "No se pudo subir el documento. Intenta nuevamente.",
+                         icon: "error",
+                         confirmButtonText: "Entendido",
+                         confirmButtonColor: "#3b82f6",
+                         customClass: {
+                              popup: 'rounded-lg',
+                              title: 'text-lg font-semibold',
+                              confirmButton: 'px-5 py-2.5 rounded-lg font-medium'
+                         }
+                    });
                     setUploading(false);
                     return;
                } finally {
@@ -108,47 +132,67 @@ export default function JustifyModal({ open, onClose, onSubmit, attendance }) {
                     </div>
 
                     <div>
-                         <label className="block text-sm font-medium text-gray-700 mb-1">
+                         <label className="block text-sm font-semibold text-gray-700 mb-2">
                               Documento de Justificación
                          </label>
-                         <div className="mt-1 flex items-center gap-3">
-                              <label className="flex-1 flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 transition-all">
-                                   <div className="flex items-center gap-2 text-sm text-gray-600">
-                                        <Upload className="w-5 h-5" />
-                                        <span>{selectedFile ? selectedFile.name : "Seleccionar archivo"}</span>
+                         
+                         {formData.justificationDocumentUrl && !selectedFile ? (
+                              <div className="space-y-3">
+                                   <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-lg">
+                                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                                        <div className="flex-1 min-w-0">
+                                             <p className="text-sm font-medium text-green-900">Documento cargado</p>
+                                             <p className="text-xs text-green-700 truncate">{formData.justificationDocumentUrl.split('/').pop()}</p>
+                                        </div>
+                                        <a
+                                             href={formData.justificationDocumentUrl}
+                                             target="_blank"
+                                             rel="noopener noreferrer"
+                                             className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-green-700 bg-white border border-green-300 rounded-lg hover:bg-green-50 transition-colors"
+                                        >
+                                             <ExternalLink className="w-3.5 h-3.5" />
+                                             Ver
+                                        </a>
                                    </div>
-                                   <input
-                                        type="file"
-                                        onChange={handleFileChange}
-                                        className="hidden"
-                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                                   />
-                              </label>
-                         </div>
-                         {selectedFile && (
-                              <div className="mt-2 flex items-center gap-2 text-xs text-gray-600">
-                                   <FileText className="w-4 h-4" />
-                                   <span>{selectedFile.name} ({(selectedFile.size / 1024).toFixed(2)} KB)</span>
+                                   <label className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 transition-all">
+                                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                                             <Upload className="w-5 h-5" />
+                                             <span>Cambiar documento</span>
+                                        </div>
+                                        <input
+                                             type="file"
+                                             onChange={handleFileChange}
+                                             className="hidden"
+                                             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                        />
+                                   </label>
+                              </div>
+                         ) : (
+                              <div>
+                                   <label className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 transition-all">
+                                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                                             <Upload className="w-5 h-5" />
+                                             <span>{selectedFile ? selectedFile.name : "Seleccionar archivo"}</span>
+                                        </div>
+                                        <input
+                                             type="file"
+                                             onChange={handleFileChange}
+                                             className="hidden"
+                                             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                        />
+                                   </label>
+                                   {selectedFile && (
+                                        <div className="mt-2 flex items-center gap-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
+                                             <FileText className="w-4 h-4" />
+                                             <span>{selectedFile.name} ({(selectedFile.size / 1024).toFixed(2)} KB)</span>
+                                        </div>
+                                   )}
                               </div>
                          )}
-                         <p className="mt-1 text-xs text-gray-500">
-                              Formatos permitidos: PDF, DOC, DOCX, JPG, PNG (máx. 10MB)
+                         <p className="mt-2 text-xs text-gray-500">
+                              Formatos: PDF, DOC, DOCX, JPG, PNG (máx. 10MB)
                          </p>
                     </div>
-
-                    {formData.justificationDocumentUrl && !selectedFile && (
-                         <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                              <p className="text-xs text-green-800 font-medium">Documento actual:</p>
-                              <a
-                                   href={formData.justificationDocumentUrl}
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   className="text-xs text-primary-600 hover:underline break-all"
-                              >
-                                   {formData.justificationDocumentUrl}
-                              </a>
-                         </div>
-                    )}
 
                     <div className="flex justify-end gap-3 pt-4 border-t">
                          <button
