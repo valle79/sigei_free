@@ -69,6 +69,11 @@ export const psychologyService = {
           return data;
      },
 
+     getStudentsByInstitution: async (institutionId) => {
+          const { data } = await apiClient.get(ENDPOINTS.STUDENTS.BY_INSTITUTION(institutionId));
+          return data;
+     },
+
      // Referencias - Instituciones
      getAllInstitutions: async () => {
           const { data } = await apiClient.get(ENDPOINTS.INSTITUTIONS.BASE);

@@ -147,7 +147,7 @@ function StepIndicator({ currentStep, steps }) {
 export default function NewEvaluationPage() {
      const { user } = useAuth();
      const navigate = useNavigate();
-     const { students, institutions, classrooms, users, evaluations, createEvaluation, fetchAll, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology();
+     const { students, institutions, classrooms, users, evaluations, createEvaluation, fetchAll, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology(user);
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
      const [isScheduled, setIsScheduled] = useState(false);

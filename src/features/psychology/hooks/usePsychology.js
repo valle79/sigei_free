@@ -69,7 +69,15 @@ export function usePsychology(currentUser = null) {
                setUsers(users);
 
                if (evalResponse && evalResponse.success && Array.isArray(evalResponse.data)) {
-                    const parsedList = evalResponse.data.map(evaluation => {
+                    // Filtrar evaluaciones por institución del usuario si tiene una asignada
+                    let filteredEvaluations = evalResponse.data;
+                    if (currentUser?.institutionId) {
+                         filteredEvaluations = evalResponse.data.filter(
+                              evaluation => String(evaluation.institutionId) === String(currentUser.institutionId)
+                         );
+                    }
+
+                    const parsedList = filteredEvaluations.map(evaluation => {
                          const parsed = parseEvaluationFromApi(evaluation);
                          const student = (studentsResponse.data || []).find(s => String(s.id) === String(evaluation.studentId));
                          const classroom = (classroomsResponse.data || []).find(c => String(c.id) === String(evaluation.classroomId));

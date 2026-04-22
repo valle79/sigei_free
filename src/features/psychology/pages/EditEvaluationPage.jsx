@@ -140,7 +140,7 @@ export default function EditEvaluationPage() {
      const { id } = useParams();
      const { user } = useAuth();
      const navigate = useNavigate();
-     const { students, institutions, classrooms, users, evaluations, updateEvaluation, fetchAll, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology();
+     const { students, institutions, classrooms, users, evaluations, updateEvaluation, fetchAll, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology(user);
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
      const [formData, setFormData] = useState(null);
