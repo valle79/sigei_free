@@ -1,36 +1,21 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { ChevronDown, Calendar, CheckCircle } from "lucide-react";
-import { academicPeriodService } from "../../services/academicPeriodService";
-import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
+import { useAcademicPeriods } from "../../hooks/useAcademicPeriods";
 
 /**
  * Selector de períodos académicos
  */
-export function AcademicPeriodSelector({ value, onChange, disabled = false }) {
-  const [periods, setPeriods] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+export function AcademicPeriodSelector({ value, onChange, institutionId, disabled = false }) {
+  const { periods, loading, error, fetchAll, fetchByInstitution } = useAcademicPeriods();
 
   useEffect(() => {
-    fetchAcademicPeriods();
-  }, []);
-
-  const fetchAcademicPeriods = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await academicPeriodService.getAll();
-      const data = isSuccessResponse(response) ? extractData(response) : response;
-      setPeriods(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError("Error al cargar los períodos académicos");
-      console.error("Error fetching academic periods:", err);
-      setPeriods([]);
-    } finally {
-      setLoading(false);
+    if (institutionId) {
+      fetchByInstitution(institutionId);
+    } else {
+      fetchAll();
     }
-  };
+  }, [institutionId, fetchAll, fetchByInstitution]);
 
   const selectedPeriod = periods.find(period => period.id === value);
 
@@ -114,8 +99,10 @@ export function AcademicPeriodSelector({ value, onChange, disabled = false }) {
         </div>
       )}
 
-      {error && (
-        <p className="mt-1 text-sm text-red-600">{error}</p>
+      {error && error?.response?.status !== 404 && (
+        <p className="mt-1 text-sm text-red-600">
+          {error.message || "Error al cargar los períodos académicos"}
+        </p>
       )}
     </div>
   );
@@ -124,5 +111,6 @@ export function AcademicPeriodSelector({ value, onChange, disabled = false }) {
 AcademicPeriodSelector.propTypes = {
   value: PropTypes.string,
   onChange: PropTypes.func.isRequired,
+  institutionId: PropTypes.string,
   disabled: PropTypes.bool,
 };

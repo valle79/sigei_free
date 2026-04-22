@@ -207,6 +207,7 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
             <AcademicPeriodSelector
               value={formData.academicPeriodId}
               onChange={(value) => handleChange("academicPeriodId", value)}
+              institutionId={formData.institutionId}
               disabled={isLoading}
             />
             {validationErrors.academicPeriodId && (

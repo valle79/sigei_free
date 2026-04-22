@@ -25,7 +25,10 @@ export function useAcademicPeriods() {
       setPeriods(parsedData);
     } catch (err) {
       setError(err);
-      alertApiError(err);
+      // Solo mostrar alerta si no es un error 404 (que puede significar "no hay datos")
+      if (err?.response?.status !== 404) {
+        alertApiError(err);
+      }
       setPeriods([]);
     } finally {
       setLoading(false);
@@ -45,7 +48,10 @@ export function useAcademicPeriods() {
       setPeriods(parsedData);
     } catch (err) {
       setError(err);
-      alertApiError(err);
+      // Solo mostrar alerta si no es un error 404
+      if (err?.response?.status !== 404) {
+        alertApiError(err);
+      }
       setPeriods([]);
     } finally {
       setLoading(false);

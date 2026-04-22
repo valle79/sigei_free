@@ -100,11 +100,20 @@ export function useEnrollments() {
       // Actualizar el aula en el registro del estudiante
       if (payload.studentId && payload.classroomId) {
         try {
-          await studentService.update(payload.studentId, { classroomId: payload.classroomId });
-          console.log("✅ Aula del estudiante actualizada exitosamente");
+          console.log(`🔄 Sincronizando aula del estudiante ${payload.studentId} -> ${payload.classroomId}`);
+          await studentService.update(payload.studentId, { 
+            classroomId: payload.classroomId,
+            institutionId: payload.institutionId 
+          });
+          console.log("✅ Aula e institución del estudiante actualizadas exitosamente");
         } catch (studentError) {
           console.error("❌ Error al actualizar el aula del estudiante:", studentError);
         }
+      } else {
+        console.warn("⚠️ No se pudo sincronizar el aula del estudiante: studentId o classroomId ausentes", {
+          studentId: payload.studentId,
+          classroomId: payload.classroomId
+        });
       }
 
       alertCreated("Matrícula");
@@ -148,18 +157,22 @@ export function useEnrollments() {
       const response = await enrollmentService.update(id, payload);
       
       // Actualizar el aula en el registro del estudiante si se proporcionó en el payload
-      if (payload.studentId && payload.classroomId) {
+      // Usar payload.studentId si está presente, de lo contrario intentar obtenerlo si es necesario
+      const studentIdToUpdate = payload.studentId;
+      
+      if (studentIdToUpdate && payload.classroomId) {
         try {
-          await studentService.update(payload.studentId, { classroomId: payload.classroomId });
-          console.log("✅ Aula del estudiante actualizada exitosamente");
+          console.log(`🔄 Sincronizando aula del estudiante ${studentIdToUpdate} -> ${payload.classroomId}`);
+          await studentService.update(studentIdToUpdate, { 
+            classroomId: payload.classroomId,
+            institutionId: payload.institutionId
+          });
+          console.log("✅ Aula e institución del estudiante actualizadas exitosamente");
         } catch (studentError) {
           console.error("❌ Error al actualizar el aula del estudiante:", studentError);
         }
       } else if (payload.classroomId) {
-        // Si no tenemos el studentId en el payload, pero sí el classroomId, 
-        // tendríamos que obtener el studentId del enrollment actual.
-        // Pero usualmente el payload de actualización lo incluye si viene del formulario.
-        console.warn("⚠️ No se pudo actualizar el aula del estudiante: studentId no presente en el payload");
+        console.warn("⚠️ No se pudo actualizar el aula del estudiante: studentId no presente en el payload de actualización", payload);
       }
 
       alertUpdated("Matrícula");

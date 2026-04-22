@@ -11,17 +11,21 @@ import { ExportEnrollmentsButton } from "../components/shared/EnrollmentReportBu
  */
 export default function EnrollmentsListPage() {
   const navigate = useNavigate();
-  const { role } = useAuth();
-  const { enrollments, loading, fetchAll, deleteEnrollment, activateEnrollment, setPendingEnrollment } = useEnrollments();
+  const { user, role } = useAuth();
+  const { enrollments, loading, fetchAll, fetchByInstitution, deleteEnrollment, activateEnrollment, setPendingEnrollment } = useEnrollments();
   const hasFetched = useRef(false);
 
   useEffect(() => {
     // Evitar llamadas duplicadas
     if (!hasFetched.current) {
       hasFetched.current = true;
-      fetchAll();
+      if (user?.institutionId) {
+        fetchByInstitution(user.institutionId);
+      } else {
+        fetchAll();
+      }
     }
-  }, [fetchAll]);
+  }, [fetchAll, fetchByInstitution, user?.institutionId]);
 
   const handleCreate = () => {
     navigate("/secretaria/matriculas/create");
