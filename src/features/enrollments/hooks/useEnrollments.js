@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { enrollmentService } from "../services/enrollmentService";
+import { studentService } from "../../students/services/studentService";
 import {
   alertApiError,
   alertCreated,
@@ -95,6 +96,17 @@ export function useEnrollments() {
     console.log("📤 Payload enviado al backend:", payload);
     try {
       const response = await enrollmentService.create(payload);
+      
+      // Actualizar el aula en el registro del estudiante
+      if (payload.studentId && payload.classroomId) {
+        try {
+          await studentService.update(payload.studentId, { classroomId: payload.classroomId });
+          console.log("✅ Aula del estudiante actualizada exitosamente");
+        } catch (studentError) {
+          console.error("❌ Error al actualizar el aula del estudiante:", studentError);
+        }
+      }
+
       alertCreated("Matrícula");
       return response;
     } catch (error) {
@@ -134,6 +146,22 @@ export function useEnrollments() {
     
     try {
       const response = await enrollmentService.update(id, payload);
+      
+      // Actualizar el aula en el registro del estudiante si se proporcionó en el payload
+      if (payload.studentId && payload.classroomId) {
+        try {
+          await studentService.update(payload.studentId, { classroomId: payload.classroomId });
+          console.log("✅ Aula del estudiante actualizada exitosamente");
+        } catch (studentError) {
+          console.error("❌ Error al actualizar el aula del estudiante:", studentError);
+        }
+      } else if (payload.classroomId) {
+        // Si no tenemos el studentId en el payload, pero sí el classroomId, 
+        // tendríamos que obtener el studentId del enrollment actual.
+        // Pero usualmente el payload de actualización lo incluye si viene del formulario.
+        console.warn("⚠️ No se pudo actualizar el aula del estudiante: studentId no presente en el payload");
+      }
+
       alertUpdated("Matrícula");
       console.log("✅ Matrícula actualizada exitosamente:", response);
       return response;
