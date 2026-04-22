@@ -186,4 +186,12 @@ export const ENDPOINTS = {
           IMPORT: "/api/v1/calendars/import",
           ADD_EVENTS: (id) => `/api/v1/calendars/${id}/events`,
      },
+     CIVIC_DATES: {
+          BASE: "/api/civic-dates",
+          BY_ID: (id) => `/api/civic-dates/${id}`,
+          BY_YEAR: (year) => `/api/civic-dates/year/${year}`,
+          BY_MONTH: (year, month) => `/api/civic-dates/year/${year}/month/${month}`,
+          BY_DATE_RANGE: (startDate, endDate) => `/api/civic-dates/range?startDate=${startDate}&endDate=${endDate}`,
+          HOLIDAYS: (year) => `/api/civic-dates/year/${year}/holidays`,
+     },
 };

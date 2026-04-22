@@ -1,0 +1,248 @@
+import { useState, useMemo } from "react";
+import { Calendar, Users, ChevronRight, ArrowLeft } from "lucide-react";
+import { ATTENDANCE_STATUS_LABELS } from "../models/attendanceModel";
+
+function StatusBadge({ status }) {
+     const colors = {
+          PRESENT: "bg-green-500 text-white",
+          ABSENT: "bg-red-500 text-white",
+          LATE: "bg-yellow-500 text-white",
+          JUSTIFIED: "bg-blue-500 text-white",
+          EXCUSED: "bg-gray-500 text-white",
+     };
+
+     return (
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${colors[status] || "bg-gray-500 text-white"}`}>
+               {ATTENDANCE_STATUS_LABELS[status] || status}
+          </span>
+     );
+}
+
+export default function AttendanceCardsView({ attendances }) {
+     const [selectedDate, setSelectedDate] = useState(null);
+     const [selectedClassroom, setSelectedClassroom] = useState(null);
+
+     // Agrupar asistencias por fecha
+     const attendancesByDate = useMemo(() => {
+          const grouped = {};
+          attendances.forEach(attendance => {
+               const date = attendance.attendanceDate;
+               if (!grouped[date]) {
+                    grouped[date] = [];
+               }
+               grouped[date].push(attendance);
+          });
+          return grouped;
+     }, [attendances]);
+
+     // Agrupar por aula dentro de una fecha
+     const attendancesByClassroom = useMemo(() => {
+          if (!selectedDate) return {};
+          
+          const grouped = {};
+          attendancesByDate[selectedDate]?.forEach(attendance => {
+               const classroomId = attendance.classroomId;
+               if (!grouped[classroomId]) {
+                    grouped[classroomId] = {
+                         classroomName: attendance.classroomName,
+                         students: []
+                    };
+               }
+               grouped[classroomId].students.push(attendance);
+          });
+          return grouped;
+     }, [selectedDate, attendancesByDate]);
+
+     // Obtener estudiantes de un aula específica
+     const studentsInClassroom = useMemo(() => {
+          if (!selectedClassroom) return [];
+          return attendancesByClassroom[selectedClassroom]?.students || [];
+     }, [selectedClassroom, attendancesByClassroom]);
+
+     // Contar estados por fecha
+     const getStatusCounts = (date) => {
+          const records = attendancesByDate[date] || [];
+          const counts = {
+               PRESENT: 0,
+               ABSENT: 0,
+               LATE: 0,
+               JUSTIFIED: 0,
+               EXCUSED: 0
+          };
+          records.forEach(r => {
+               if (counts[r.status] !== undefined) {
+                    counts[r.status]++;
+               }
+          });
+          return counts;
+     };
+
+     // Vista: Lista de fechas
+     if (!selectedDate) {
+          return (
+               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                    {Object.keys(attendancesByDate).sort((a, b) => new Date(b) - new Date(a)).map(date => {
+                         const count = attendancesByDate[date].length;
+                         const statusCounts = getStatusCounts(date);
+                         const dateObj = new Date(date);
+                         const day = dateObj.getDate();
+                         const month = dateObj.toLocaleDateString("es-PE", { month: "short" });
+
+                         return (
+                              <button
+                                   key={date}
+                                   onClick={() => setSelectedDate(date)}
+                                   className="bg-white rounded-xl border border-gray-200 p-4 hover:border-primary-400 hover:shadow-md transition-all text-left group"
+                              >
+                                   <div className="flex flex-col items-center mb-3">
+                                        <div className="text-3xl font-bold text-gray-900">{day}</div>
+                                        <div className="text-xs text-gray-500 uppercase">{month}</div>
+                                   </div>
+                                   
+                                   <div className="text-center mb-2">
+                                        <div className="text-sm font-medium text-gray-700">{count} registro(s)</div>
+                                   </div>
+                                   
+                                   <div className="flex flex-col gap-1">
+                                        {statusCounts.PRESENT > 0 && (
+                                             <div className="flex items-center justify-between text-xs">
+                                                  <span className="text-gray-600">Presentes</span>
+                                                  <span className="font-semibold text-green-600">{statusCounts.PRESENT}</span>
+                                             </div>
+                                        )}
+                                        {statusCounts.ABSENT > 0 && (
+                                             <div className="flex items-center justify-between text-xs">
+                                                  <span className="text-gray-600">Ausentes</span>
+                                                  <span className="font-semibold text-red-600">{statusCounts.ABSENT}</span>
+                                             </div>
+                                        )}
+                                        {statusCounts.LATE > 0 && (
+                                             <div className="flex items-center justify-between text-xs">
+                                                  <span className="text-gray-600">Tardes</span>
+                                                  <span className="font-semibold text-yellow-600">{statusCounts.LATE}</span>
+                                             </div>
+                                        )}
+                                   </div>
+                              </button>
+                         );
+                    })}
+               </div>
+          );
+     }
+
+     // Vista: Lista de aulas en la fecha seleccionada
+     if (selectedDate && !selectedClassroom) {
+          const formattedDate = new Date(selectedDate).toLocaleDateString("es-PE", {
+               day: "numeric",
+               month: "long",
+               year: "numeric"
+          });
+
+          return (
+               <div className="space-y-4">
+                    <button
+                         onClick={() => setSelectedDate(null)}
+                         className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
+                    >
+                         <ArrowLeft className="w-4 h-4" />
+                         {formattedDate}
+                    </button>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                         {Object.entries(attendancesByClassroom).map(([classroomId, data]) => (
+                              <button
+                                   key={classroomId}
+                                   onClick={() => setSelectedClassroom(classroomId)}
+                                   className="bg-white rounded-xl border border-gray-200 p-4 hover:border-primary-400 hover:shadow-md transition-all text-center group"
+                              >
+                                   <div className="flex justify-center mb-3">
+                                        <div className="p-3 bg-blue-50 rounded-full">
+                                             <Users className="w-5 h-5 text-blue-600" />
+                                        </div>
+                                   </div>
+                                   <div className="text-sm font-semibold text-gray-900 mb-1">{data.classroomName}</div>
+                                   <div className="text-xs text-gray-500">{data.students.length} estudiante(s)</div>
+                              </button>
+                         ))}
+                    </div>
+               </div>
+          );
+     }
+
+     // Vista: Lista de estudiantes en el aula seleccionada
+     if (selectedDate && selectedClassroom) {
+          const classroomName = attendancesByClassroom[selectedClassroom]?.classroomName;
+
+          return (
+               <div className="space-y-4">
+                    <button
+                         onClick={() => setSelectedClassroom(null)}
+                         className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900 bg-white px-4 py-2 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors"
+                    >
+                         <ArrowLeft className="w-4 h-4" />
+                         {classroomName}
+                    </button>
+
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                         <div className="px-5 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                              <div>
+                                   <h3 className="text-sm font-bold text-gray-900">Estudiantes Registrados</h3>
+                                   <p className="text-xs text-gray-600 mt-0.5">{studentsInClassroom.length} estudiante(s)</p>
+                              </div>
+                         </div>
+                         <div className="overflow-x-auto">
+                              <table className="min-w-full divide-y divide-gray-200">
+                                   <thead className="bg-gray-50">
+                                        <tr>
+                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                                  Estudiante
+                                             </th>
+                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                                  Estado
+                                             </th>
+                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                                  Llegada
+                                             </th>
+                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                                  Salida
+                                             </th>
+                                        </tr>
+                                   </thead>
+                                   <tbody className="bg-white divide-y divide-gray-100">
+                                        {studentsInClassroom.map((attendance) => (
+                                             <tr key={attendance.id} className="hover:bg-blue-50 transition-colors">
+                                                  <td className="px-5 py-3.5 whitespace-nowrap">
+                                                       <div className="flex items-center">
+                                                            <div className="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center text-white font-bold text-sm mr-3 shadow-sm">
+                                                                 {attendance.studentName.charAt(0).toUpperCase()}
+                                                            </div>
+                                                            <div className="text-sm font-semibold text-gray-900">
+                                                                 {attendance.studentName}
+                                                            </div>
+                                                       </div>
+                                                  </td>
+                                                  <td className="px-5 py-3.5 whitespace-nowrap">
+                                                       <StatusBadge status={attendance.status} />
+                                                  </td>
+                                                  <td className="px-5 py-3.5 whitespace-nowrap">
+                                                       <div className="text-sm font-semibold text-gray-900">
+                                                            {attendance.arrivalTime || "-"}
+                                                       </div>
+                                                  </td>
+                                                  <td className="px-5 py-3.5 whitespace-nowrap">
+                                                       <div className="text-sm font-semibold text-gray-900">
+                                                            {attendance.departureTime || "-"}
+                                                       </div>
+                                                  </td>
+                                             </tr>
+                                        ))}
+                                   </tbody>
+                              </table>
+                         </div>
+                    </div>
+               </div>
+          );
+     }
+
+     return null;
+}

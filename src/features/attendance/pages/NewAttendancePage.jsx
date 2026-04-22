@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, User, Clock, MessageSquare, CheckCircle, FileText, Calendar, Building2 } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { useAttendance } from "../hooks/useAttendance";
@@ -91,6 +91,7 @@ function StepIndicator({ currentStep, steps }) {
 export default function NewAttendancePage() {
      const { user } = useAuth();
      const navigate = useNavigate();
+     const location = useLocation();
      const { 
           students, 
           institutions, 
@@ -104,6 +105,8 @@ export default function NewAttendancePage() {
      
      const [currentStep, setCurrentStep] = useState(1);
      const [loading, setLoading] = useState(false);
+     const [holidays, setHolidays] = useState([]);
+     const [loadingHolidays, setLoadingHolidays] = useState(false);
      
      const getPeruDate = () => {
           const now = new Date();
@@ -121,7 +124,7 @@ export default function NewAttendancePage() {
      const today = getPeruDate();
      
      const [formData, setFormData] = useState({
-          studentId: "",
+          studentId: location.state?.studentId || "",
           classroomId: "",
           institutionId: user?.institutionId ? String(user.institutionId) : "",
           attendanceDate: getDateString(today),
@@ -146,7 +149,31 @@ export default function NewAttendancePage() {
           if (user?.institutionId) {
                fetchClassroomsByInstitution(user.institutionId);
           }
+          // Fetch holidays for current year
+          fetchHolidays();
      }, [fetchAll, fetchInstitutions, fetchClassroomsByInstitution, user?.institutionId]);
+
+     const fetchHolidays = async () => {
+          setLoadingHolidays(true);
+          try {
+               const { attendanceService } = await import("../services/attendanceService");
+               const currentYear = new Date().getFullYear();
+               const civicDates = await attendanceService.getCivicDatesByYear(currentYear);
+               
+               // Filter only holidays (dates marked as "feriado" or similar)
+               const holidayDates = civicDates
+                    .filter(date => date.isHoliday || date.type === "FERIADO" || date.eventType === "HOLIDAY")
+                    .map(date => date.date);
+               
+               setHolidays(holidayDates);
+          } catch (error) {
+               console.error("Error fetching holidays:", error);
+               // Continue without holidays if service fails
+               setHolidays([]);
+          } finally {
+               setLoadingHolidays(false);
+          }
+     };
 
      // Validar si el aula tiene estudiantes cuando se cargan los estudiantes
      useEffect(() => {
@@ -168,6 +195,15 @@ export default function NewAttendancePage() {
                if (value) {
                     fetchStudentsByClassroom(value);
                }
+               return;
+          }
+          
+          // Check if selected date is a holiday
+          if (field === "attendanceDate" && holidays.includes(value)) {
+               alertWarning(
+                    "La fecha seleccionada es un feriado. No se puede registrar asistencia en días feriados.",
+                    "Fecha no permitida"
+               );
                return;
           }
           
@@ -368,6 +404,14 @@ export default function NewAttendancePage() {
                                                                       }`}
                                                                  />
                                                             </div>
+                                                            {loadingHolidays && (
+                                                                 <p className="text-xs text-gray-500 mt-1 ml-1">Cargando feriados...</p>
+                                                            )}
+                                                            {!loadingHolidays && holidays.length > 0 && (
+                                                                 <p className="text-xs text-blue-600 mt-1 ml-1">
+                                                                      ℹ️ Los días feriados están bloqueados para registro
+                                                                 </p>
+                                                            )}
                                                        </div>
                                                   </div>
 

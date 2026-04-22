@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X, Upload, FileText } from "lucide-react";
 
 function Modal({ isOpen, onClose, title, children }) {
      if (!isOpen) return null;
@@ -26,6 +26,8 @@ export default function JustifyModal({ open, onClose, onSubmit, attendance }) {
           justificationReason: "",
           justificationDocumentUrl: "",
      });
+     const [selectedFile, setSelectedFile] = useState(null);
+     const [uploading, setUploading] = useState(false);
 
      useEffect(() => {
           if (attendance) {
@@ -44,8 +46,46 @@ export default function JustifyModal({ open, onClose, onSubmit, attendance }) {
           }));
      };
 
-     const handleSubmit = (e) => {
+     const handleFileChange = (e) => {
+          const file = e.target.files[0];
+          if (file) {
+               setSelectedFile(file);
+          }
+     };
+
+     const handleSubmit = async (e) => {
           e.preventDefault();
+          
+          // If there's a file selected, upload it first
+          if (selectedFile) {
+               setUploading(true);
+               try {
+                    const formDataUpload = new FormData();
+                    formDataUpload.append("file", selectedFile);
+                    
+                    // Importar el apiClient configurado
+                    const { default: apiClient } = await import("@/core/api/apiClient");
+                    const response = await apiClient.post(
+                         `/api/attendance/${attendance.id}/upload-justification`,
+                         formDataUpload,
+                         {
+                              headers: {
+                                   "Content-Type": "multipart/form-data",
+                              },
+                         }
+                    );
+                    
+                    formData.justificationDocumentUrl = response.data.url;
+               } catch (error) {
+                    console.error("Error uploading file:", error);
+                    alert("Error al subir el documento. Por favor intente nuevamente.");
+                    setUploading(false);
+                    return;
+               } finally {
+                    setUploading(false);
+               }
+          }
+          
           onSubmit(formData);
      };
 
@@ -68,31 +108,63 @@ export default function JustifyModal({ open, onClose, onSubmit, attendance }) {
                     </div>
 
                     <div>
-                         <label className="block text-sm font-medium text-gray-700 mb-1">URL del Documento</label>
-                         <input
-                              type="url"
-                              name="justificationDocumentUrl"
-                              value={formData.justificationDocumentUrl}
-                              onChange={handleChange}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                              placeholder="https://..."
-                         />
-                         <p className="mt-1 text-xs text-gray-500">URL del documento de justificación (opcional)</p>
+                         <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Documento de Justificación
+                         </label>
+                         <div className="mt-1 flex items-center gap-3">
+                              <label className="flex-1 flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 transition-all">
+                                   <div className="flex items-center gap-2 text-sm text-gray-600">
+                                        <Upload className="w-5 h-5" />
+                                        <span>{selectedFile ? selectedFile.name : "Seleccionar archivo"}</span>
+                                   </div>
+                                   <input
+                                        type="file"
+                                        onChange={handleFileChange}
+                                        className="hidden"
+                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                   />
+                              </label>
+                         </div>
+                         {selectedFile && (
+                              <div className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                                   <FileText className="w-4 h-4" />
+                                   <span>{selectedFile.name} ({(selectedFile.size / 1024).toFixed(2)} KB)</span>
+                              </div>
+                         )}
+                         <p className="mt-1 text-xs text-gray-500">
+                              Formatos permitidos: PDF, DOC, DOCX, JPG, PNG (máx. 10MB)
+                         </p>
                     </div>
+
+                    {formData.justificationDocumentUrl && !selectedFile && (
+                         <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                              <p className="text-xs text-green-800 font-medium">Documento actual:</p>
+                              <a
+                                   href={formData.justificationDocumentUrl}
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   className="text-xs text-primary-600 hover:underline break-all"
+                              >
+                                   {formData.justificationDocumentUrl}
+                              </a>
+                         </div>
+                    )}
 
                     <div className="flex justify-end gap-3 pt-4 border-t">
                          <button
                               type="button"
                               onClick={onClose}
-                              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                              disabled={uploading}
+                              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
                          >
                               Cancelar
                          </button>
                          <button
                               type="submit"
-                              className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700"
+                              disabled={uploading}
+                              className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                          >
-                              Justificar
+                              {uploading ? "Subiendo..." : "Justificar"}
                          </button>
                     </div>
                </form>
