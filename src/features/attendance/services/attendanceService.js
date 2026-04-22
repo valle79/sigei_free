@@ -116,4 +116,15 @@ export const attendanceService = {
           const { data } = await apiClient.get(ENDPOINTS.USERS.BY_ID(id));
           return data;
      },
+
+     // Civic Dates - Holidays
+     getHolidaysByYear: async (year) => {
+          const { data } = await apiClient.get(ENDPOINTS.CIVIC_DATES.HOLIDAYS(year));
+          return data;
+     },
+
+     getCivicDatesByYear: async (year) => {
+          const { data } = await apiClient.get(ENDPOINTS.CIVIC_DATES.BY_YEAR(year));
+          return data;
+     },
 };

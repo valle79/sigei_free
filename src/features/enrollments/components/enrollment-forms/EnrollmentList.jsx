@@ -323,9 +323,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                         institution={enrollment.institution}
                         classroom={enrollment.classroom}
                         academicPeriod={enrollment.academicPeriod}
-                        variant="outline"
-                        label=""
-                        className="p-2 text-sm"
+                        iconOnly={true}
                       />
                       {/* Botón de eliminar solo para matrículas que NO sean INACTIVE */}
                       {enrollment.enrollmentStatus !== "INACTIVE" && (
