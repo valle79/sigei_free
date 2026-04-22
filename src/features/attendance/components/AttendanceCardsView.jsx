@@ -172,6 +172,7 @@ export default function AttendanceCardsView({ attendances }) {
      // Vista: Lista de estudiantes en el aula seleccionada
      if (selectedDate && selectedClassroom) {
           const classroomName = attendancesByClassroom[selectedClassroom]?.classroomName;
+          const formattedDate = new Date(selectedDate).toLocaleDateString("es-PE");
 
           return (
                <div className="space-y-4">
@@ -183,56 +184,61 @@ export default function AttendanceCardsView({ attendances }) {
                          {classroomName}
                     </button>
 
-                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-                         <div className="px-5 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-                              <div>
-                                   <h3 className="text-sm font-bold text-gray-900">Estudiantes Registrados</h3>
-                                   <p className="text-xs text-gray-600 mt-0.5">{studentsInClassroom.length} estudiante(s)</p>
-                              </div>
+                    <div className="bg-white rounded-lg overflow-hidden">
+                         <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
+                              <h3 className="text-sm font-bold text-gray-900">Estudiantes Registrados</h3>
+                              <p className="text-xs text-gray-600 mt-0.5">{studentsInClassroom.length} estudiante(s)</p>
                          </div>
                          <div className="overflow-x-auto">
-                              <table className="min-w-full divide-y divide-gray-200">
-                                   <thead className="bg-gray-50">
-                                        <tr>
-                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                              <table className="min-w-full">
+                                   <thead>
+                                        <tr className="border-b border-gray-200">
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                                  Fecha
+                                             </th>
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                                   Estudiante
                                              </th>
-                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                                  Aula
+                                             </th>
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                                   Estado
                                              </th>
-                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                                   Llegada
                                              </th>
-                                             <th className="px-5 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                                   Salida
+                                             </th>
+                                             <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                                  Recogido Por
                                              </th>
                                         </tr>
                                    </thead>
-                                   <tbody className="bg-white divide-y divide-gray-100">
+                                   <tbody className="bg-white">
                                         {studentsInClassroom.map((attendance) => (
-                                             <tr key={attendance.id} className="hover:bg-blue-50 transition-colors">
-                                                  <td className="px-5 py-3.5 whitespace-nowrap">
-                                                       <div className="flex items-center">
-                                                            <div className="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center text-white font-bold text-sm mr-3 shadow-sm">
-                                                                 {attendance.studentName.charAt(0).toUpperCase()}
-                                                            </div>
-                                                            <div className="text-sm font-semibold text-gray-900">
-                                                                 {attendance.studentName}
-                                                            </div>
-                                                       </div>
+                                             <tr key={attendance.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                                                  <td className="px-6 py-4 text-sm text-gray-900">
+                                                       {formattedDate}
                                                   </td>
-                                                  <td className="px-5 py-3.5 whitespace-nowrap">
+                                                  <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                                                       {attendance.studentName}
+                                                  </td>
+                                                  <td className="px-6 py-4 text-sm text-gray-600">
+                                                       {attendance.classroomName}
+                                                  </td>
+                                                  <td className="px-6 py-4">
                                                        <StatusBadge status={attendance.status} />
                                                   </td>
-                                                  <td className="px-5 py-3.5 whitespace-nowrap">
-                                                       <div className="text-sm font-semibold text-gray-900">
-                                                            {attendance.arrivalTime || "-"}
-                                                       </div>
+                                                  <td className="px-6 py-4 text-sm text-gray-900">
+                                                       {attendance.arrivalTime || "-"}
                                                   </td>
-                                                  <td className="px-5 py-3.5 whitespace-nowrap">
-                                                       <div className="text-sm font-semibold text-gray-900">
-                                                            {attendance.departureTime || "-"}
-                                                       </div>
+                                                  <td className="px-6 py-4 text-sm text-gray-900">
+                                                       {attendance.departureTime || "-"}
+                                                  </td>
+                                                  <td className="px-6 py-4 text-sm text-gray-600">
+                                                       {attendance.pickedUpByName || "-"}
                                                   </td>
                                              </tr>
                                         ))}

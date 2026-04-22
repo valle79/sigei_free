@@ -78,15 +78,27 @@ export default function PickupModal({ open, onClose, onSubmit, attendance }) {
                               <label className="block text-sm font-medium text-gray-700 mb-1">
                                    Parentesco <span className="text-red-500">*</span>
                               </label>
-                              <input
-                                   type="text"
+                              <select
                                    name="pickedUpByRelationship"
                                    value={formData.pickedUpByRelationship}
                                    onChange={handleChange}
                                    required
                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                                   placeholder="Ej: Padre, Madre, Tío"
-                              />
+                              >
+                                   <option value="">Seleccionar parentesco</option>
+                                   <option value="Padre">Padre</option>
+                                   <option value="Madre">Madre</option>
+                                   <option value="Tutor">Tutor</option>
+                                   <option value="Tutor Legal">Tutor Legal</option>
+                                   <option value="Abuelo">Abuelo</option>
+                                   <option value="Abuela">Abuela</option>
+                                   <option value="Tío">Tío</option>
+                                   <option value="Tía">Tía</option>
+                                   <option value="Hermano">Hermano</option>
+                                   <option value="Hermana">Hermana</option>
+                                   <option value="Otro Familiar">Otro Familiar</option>
+                                   <option value="Apoderado">Apoderado</option>
+                              </select>
                          </div>
 
                          <div>
