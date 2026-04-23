@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
-import { ChevronDown, User, Plus, Search } from "lucide-react";
+import { ChevronDown, User, Plus, Search, AlertCircle, CheckCircle, Info } from "lucide-react";
 import { studentService } from "@/features/students/services/studentService";
+import { enrollmentService } from "../../services/enrollmentService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { CreateStudentModal } from "../modals/CreateStudentModal";
 
@@ -14,7 +15,8 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
   const [error, setError] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [searchResult, setSearchResult] = useState(null);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     if (institutionId) {
@@ -22,6 +24,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
     } else {
       setStudents([]);
       setSearchTerm("");
+      setSearchResult(null);
     }
   }, [institutionId]);
 
@@ -41,6 +44,89 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
       setStudents([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Buscar estudiante por DNI cuando se presiona Enter
+  const handleSearchKeyPress = async (e) => {
+    if (e.key === 'Enter' && searchTerm.trim()) {
+      e.preventDefault();
+      await searchStudentByDNI(searchTerm.trim());
+    }
+  };
+
+  const searchStudentByDNI = async (dni) => {
+    if (dni.length !== 8 || !/^\d+$/.test(dni)) {
+      setSearchResult({
+        type: 'error',
+        message: 'El DNI debe tener 8 dígitos numéricos'
+      });
+      return;
+    }
+
+    setSearching(true);
+    setSearchResult(null);
+
+    try {
+      console.log("🔍 Buscando estudiante por DNI:", dni);
+      
+      // Buscar en la lista local primero
+      const localStudent = students.find(s => s.documentNumber === dni);
+      
+      if (localStudent) {
+        console.log("✅ Estudiante encontrado en lista local:", localStudent);
+        
+        // Verificar si ya está matriculado
+        try {
+          const enrollmentsResponse = await enrollmentService.getByStudent(localStudent.id);
+          const enrollments = isSuccessResponse(enrollmentsResponse) ? extractData(enrollmentsResponse) : enrollmentsResponse;
+          
+          const activeEnrollment = Array.isArray(enrollments) && enrollments.find(
+            e => e.institutionId === institutionId && (e.enrollmentStatus === 'ACTIVE' || e.enrollmentStatus === 'PENDING')
+          );
+
+          if (activeEnrollment) {
+            setSearchResult({
+              type: 'warning',
+              message: `Alumno ya matriculado en el aula "${activeEnrollment.classroomName || 'Sin nombre'}"`,
+              student: localStudent,
+              enrollment: activeEnrollment
+            });
+          } else {
+            // Estudiante encontrado y no matriculado
+            setSearchResult({
+              type: 'success',
+              message: 'Estudiante encontrado y disponible para matrícula',
+              student: localStudent
+            });
+            onChange(localStudent.id);
+          }
+        } catch (err) {
+          console.error("❌ Error al verificar matrículas:", err);
+          // Si falla la verificación, permitir seleccionar el estudiante
+          setSearchResult({
+            type: 'success',
+            message: 'Estudiante encontrado',
+            student: localStudent
+          });
+          onChange(localStudent.id);
+        }
+      } else {
+        // No encontrado en lista local
+        setSearchResult({
+          type: 'info',
+          message: `No se encontró estudiante con DNI ${dni} en esta institución`,
+          showCreateButton: true
+        });
+      }
+    } catch (err) {
+      console.error("❌ Error en búsqueda:", err);
+      setSearchResult({
+        type: 'error',
+        message: 'Error al buscar el estudiante'
+      });
+    } finally {
+      setSearching(false);
     }
   };
 
@@ -79,6 +165,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
     
     // Limpiar búsqueda
     setSearchTerm("");
+    setSearchResult(null);
   };
 
   const getStudentAge = (birthDate) => {
@@ -101,17 +188,24 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
           <div className="relative">
             <input
               type="text"
-              placeholder="🔍 Buscar por nombre, apellido, DNI o CUI..."
+              placeholder="🔍 Buscar por DNI (presione Enter) o nombre..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setSearchResult(null); // Limpiar resultado al escribir
+              }}
+              onKeyPress={handleSearchKeyPress}
               className="w-full px-3 py-2 pl-10 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              disabled={disabled}
+              disabled={disabled || searching}
             />
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-            {searchTerm && (
+            <Search className={`absolute left-3 top-2.5 h-4 w-4 ${searching ? 'animate-pulse text-blue-500' : 'text-gray-400'}`} />
+            {searchTerm && !searching && (
               <button
                 type="button"
-                onClick={() => setSearchTerm("")}
+                onClick={() => {
+                  setSearchTerm("");
+                  setSearchResult(null);
+                }}
                 className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
               >
                 ✕
@@ -120,19 +214,66 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
           </div>
         )}
 
+        {/* Resultado de búsqueda por DNI */}
+        {searchResult && (
+          <div className={`rounded-md p-3 text-sm border ${
+            searchResult.type === 'success' ? 'bg-green-50 border-green-200' :
+            searchResult.type === 'warning' ? 'bg-yellow-50 border-yellow-200' :
+            searchResult.type === 'error' ? 'bg-red-50 border-red-200' :
+            'bg-blue-50 border-blue-200'
+          }`}>
+            <div className="flex items-start gap-2">
+              {searchResult.type === 'success' && <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />}
+              {searchResult.type === 'warning' && <AlertCircle className="w-4 h-4 text-yellow-500 flex-shrink-0 mt-0.5" />}
+              {searchResult.type === 'error' && <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />}
+              {searchResult.type === 'info' && <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />}
+              <div className="flex-1">
+                <p className={`font-medium ${
+                  searchResult.type === 'success' ? 'text-green-800' :
+                  searchResult.type === 'warning' ? 'text-yellow-800' :
+                  searchResult.type === 'error' ? 'text-red-800' :
+                  'text-blue-800'
+                }`}>
+                  {searchResult.message}
+                </p>
+                {searchResult.student && (
+                  <p className="text-xs mt-1 text-gray-700">
+                    {searchResult.student.firstName} {searchResult.student.lastName} {searchResult.student.motherLastName}
+                  </p>
+                )}
+                {searchResult.showCreateButton && (
+                  <button
+                    type="button"
+                    onClick={handleCreateNew}
+                    className="mt-2 text-blue-600 hover:text-blue-800 font-medium text-xs"
+                  >
+                    ➕ Crear nuevo estudiante con este DNI
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Mostrar resultados de búsqueda si hay término de búsqueda */}
-        {searchTerm && filteredStudents.length > 0 && (
+        {searchTerm && filteredStudents.length > 0 && !searchResult && (
           <div className="bg-blue-50 border border-blue-200 rounded-md p-2 text-sm text-blue-800">
             <p className="font-medium">
               {filteredStudents.length} estudiante{filteredStudents.length !== 1 ? 's' : ''} encontrado{filteredStudents.length !== 1 ? 's' : ''}
+            </p>
+            <p className="text-xs mt-1">
+              💡 Presione Enter para buscar por DNI exacto
             </p>
           </div>
         )}
 
         {/* Mensaje si no hay resultados */}
-        {searchTerm && filteredStudents.length === 0 && students.length > 0 && (
+        {searchTerm && filteredStudents.length === 0 && students.length > 0 && !searchResult && (
           <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 text-sm text-yellow-800">
             <p className="font-medium">No se encontraron estudiantes con "{searchTerm}"</p>
+            <p className="text-xs mt-1">
+              💡 Presione Enter para buscar por DNI exacto
+            </p>
             <button
               type="button"
               onClick={handleCreateNew}
@@ -156,6 +297,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
                 handleCreateNew();
               } else {
                 onChange(selectedValue);
+                setSearchResult(null);
               }
             }}
             disabled={disabled || loading || !institutionId}
@@ -202,11 +344,11 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
                 <p className="text-xs text-blue-700">
                   DNI: {selectedStudent.documentNumber}
                   {selectedStudent.cui && ` • CUI: ${selectedStudent.cui}`}
-                  {selectedStudent.birthDate && ` • Edad: ${getStudentAge(selectedStudent.birthDate)} años`}
+                  {selectedStudent.dateOfBirth && ` • Edad: ${getStudentAge(selectedStudent.dateOfBirth)} años`}
                 </p>
-                {selectedStudent.birthDate && (
+                {selectedStudent.dateOfBirth && (
                   <p className="text-xs text-blue-600">
-                    Nacimiento: {new Date(selectedStudent.birthDate).toLocaleDateString()}
+                    Nacimiento: {new Date(selectedStudent.dateOfBirth).toLocaleDateString()}
                   </p>
                 )}
               </div>
