@@ -7,7 +7,7 @@ import { ExportEnrollmentDetailButton } from "../shared/EnrollmentReportButton";
 /**
  * Lista de enrollments con filtros y acciones
  */
-export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActivate, onSetPending, isLoading = false }) {
+export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActivate, onSetPending, isLoading = false, institution = null }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [yearFilter, setYearFilter] = useState("");
@@ -320,7 +320,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                       <ExportEnrollmentDetailButton
                         enrollment={enrollment}
                         student={enrollment.student}
-                        institution={enrollment.institution}
+                        institution={institution}
                         classroom={enrollment.classroom}
                         academicPeriod={enrollment.academicPeriod}
                         iconOnly={true}
@@ -367,6 +367,7 @@ EnrollmentList.propTypes = {
   onActivate: PropTypes.func.isRequired,
   onSetPending: PropTypes.func.isRequired,
   isLoading: PropTypes.bool,
+  institution: PropTypes.object,
 };
 
 /**

@@ -7,6 +7,8 @@ import {
   generateClassroomEnrollmentsReport,
   generateEnrollmentStatsReport,
 } from "../../services/enrollmentReportService";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
 /**
  * Botón para generar reportes PDF de matrículas
@@ -173,15 +175,41 @@ export function ExportEnrollmentDetailButton({
   const handleGenerateReport = async () => {
     setIsGenerating(true);
     try {
+      console.log("📄 Generando reporte individual de matrícula");
+      console.log("📄 Institución recibida:", institution);
+      console.log("🖼️ Logo URL en institución:", institution?.logoUrl);
+      
+      // Si la institución no tiene logoUrl, cargar la institución completa
+      let fullInstitution = institution;
+      
+      if (!institution?.logoUrl && enrollment?.institutionId) {
+        console.log("🔄 Institución sin logoUrl, cargando datos completos...");
+        console.log("🔄 institutionId:", enrollment.institutionId);
+        
+        try {
+          const response = await institutionService.getById(enrollment.institutionId);
+          const data = isSuccessResponse(response) ? extractData(response) : response;
+          fullInstitution = data;
+          console.log("✅ Institución completa cargada:", fullInstitution);
+          console.log("🖼️ Logo URL cargado:", fullInstitution?.logoUrl);
+          console.log("🎨 Color institucional:", fullInstitution?.colorInstitution);
+        } catch (error) {
+          console.error("❌ Error al cargar institución completa:", error);
+          // Continuar con la institución original si falla
+        }
+      } else {
+        console.log("✅ Institución ya tiene logoUrl, usando datos existentes");
+      }
+      
       await generateEnrollmentDetailReport(
         enrollment,
         student,
-        institution,
+        fullInstitution,
         classroom,
         academicPeriod
       );
     } catch (error) {
-      console.error("Error al generar reporte:", error);
+      console.error("❌ Error al generar reporte:", error);
       alert("Error al generar el reporte. Por favor, intente nuevamente.");
     } finally {
       setIsGenerating(false);

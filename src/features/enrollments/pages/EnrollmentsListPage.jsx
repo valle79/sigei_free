@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { useEnrollments } from "../hooks/useEnrollments";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { EnrollmentList } from "../components/enrollment-forms/EnrollmentList";
 import { ExportEnrollmentsButton } from "../components/shared/EnrollmentReportButton";
 
@@ -13,6 +15,8 @@ export default function EnrollmentsListPage() {
   const navigate = useNavigate();
   const { user, role } = useAuth();
   const { enrollments, loading, fetchAll, fetchByInstitution, deleteEnrollment, activateEnrollment, setPendingEnrollment } = useEnrollments();
+  const [institution, setInstitution] = useState(null);
+  const [loadingInstitution, setLoadingInstitution] = useState(false);
   const hasFetched = useRef(false);
 
   useEffect(() => {
@@ -21,11 +25,35 @@ export default function EnrollmentsListPage() {
       hasFetched.current = true;
       if (user?.institutionId) {
         fetchByInstitution(user.institutionId);
+        loadInstitution(user.institutionId);
       } else {
         fetchAll();
       }
     }
   }, [fetchAll, fetchByInstitution, user?.institutionId]);
+
+  const loadInstitution = async (institutionId) => {
+    setLoadingInstitution(true);
+    try {
+      console.log("🏫 Cargando información completa de la institución:", institutionId);
+      const response = await institutionService.getById(institutionId);
+      const data = isSuccessResponse(response) ? extractData(response) : response;
+      console.log("✅ Institución cargada para reportes:", data);
+      console.log("🖼️ Logo URL:", data?.logoUrl);
+      console.log("🎨 Color institucional:", data?.colorInstitution);
+      setInstitution(data);
+    } catch (error) {
+      console.error("❌ Error al cargar institución:", error);
+      // Usar datos por defecto si falla
+      setInstitution({ 
+        name: "Sistema SIGEI",
+        logoUrl: null,
+        colorInstitution: null
+      });
+    } finally {
+      setLoadingInstitution(false);
+    }
+  };
 
   const handleCreate = () => {
     navigate("/secretaria/matriculas/create");
@@ -87,10 +115,10 @@ export default function EnrollmentsListPage() {
         </div>
         <div className="flex items-center gap-3">
           {/* Botón de exportar PDF */}
-          {enrollments.length > 0 && (
+          {enrollments.length > 0 && institution && (
             <ExportEnrollmentsButton
               enrollments={enrollments}
-              institution={{ name: "Sistema SIGEI" }}
+              institution={institution}
               filters={{}}
               className="text-sm"
             />
@@ -114,6 +142,7 @@ export default function EnrollmentsListPage() {
         onActivate={handleActivate}
         onSetPending={handleSetPending}
         isLoading={loading}
+        institution={institution}
       />
     </div>
   );
