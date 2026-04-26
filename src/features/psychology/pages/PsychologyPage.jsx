@@ -555,7 +555,12 @@ export default function PsychologyPage() {
                <EvaluationReportModal
                     isOpen={reportModalOpen}
                     onClose={() => setReportModalOpen(false)}
-                    evaluations={evaluations}
+                    evaluations={filteredEvaluations}
+                    institution={
+                         (user?.institutionId && institutions.find((i) => String(i.id) === String(user.institutionId))) ||
+                         (filteredEvaluations[0]?.institutionId && institutions.find((i) => String(i.id) === String(filteredEvaluations[0].institutionId))) ||
+                         null
+                    }
                />
 
                <Modal

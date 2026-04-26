@@ -17,6 +17,9 @@ export function exportEvaluationsCSV(evaluations, filename = "evaluaciones") {
                : s;
      };
 
+     // Excel en configuración ES suele requerir ';' como separador de columnas.
+     const delimiter = ";";
+
      const rows = evaluations.map(ev => [
           ev.sessionNumber ?? "",
           ev.studentName ?? "",
@@ -36,10 +39,10 @@ export function exportEvaluationsCSV(evaluations, filename = "evaluaciones") {
           ev.followUpFrequency ?? "",
           ev.status === "ACTIVE" ? "Activa" : "Inactiva",
           ev.academicYear ?? "",
-     ].map(escape).join(","));
+     ].map(escape).join(delimiter));
 
      const bom = "\uFEFF"; // UTF-8 BOM para Excel
-     const csv = bom + [headers.map(escape).join(","), ...rows].join("\n");
+     const csv = bom + [headers.map(escape).join(delimiter), ...rows].join("\n");
      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
      const url  = URL.createObjectURL(blob);
      const a    = document.createElement("a");

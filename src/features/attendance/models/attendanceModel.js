@@ -22,6 +22,21 @@ export const ATTENDANCE_STATUS_COLORS = {
      [ATTENDANCE_STATUS.EXCUSED]: "default",
 };
 
+// Manejo seguro de fechas YYYY-MM-DD sin desfase de zona horaria.
+export function toLocalDateFromYmd(dateStr) {
+     if (!dateStr || typeof dateStr !== "string") return null;
+     const ymd = dateStr.slice(0, 10);
+     const [y, m, d] = ymd.split("-").map(Number);
+     if (!y || !m || !d) return null;
+     return new Date(y, m - 1, d);
+}
+
+export function formatYmdToLocaleDate(dateStr, locale = "es-PE", options) {
+     const date = toLocalDateFromYmd(dateStr);
+     if (!date) return "-";
+     return date.toLocaleDateString(locale, options);
+}
+
 export function createEmptyAttendance() {
      return {
           id: null,

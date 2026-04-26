@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Calendar, Users, ChevronRight, ArrowLeft } from "lucide-react";
-import { ATTENDANCE_STATUS_LABELS } from "../models/attendanceModel";
+import { ATTENDANCE_STATUS_LABELS, toLocalDateFromYmd, formatYmdToLocaleDate } from "../models/attendanceModel";
 
 function StatusBadge({ status }) {
      const colors = {
@@ -81,10 +81,12 @@ export default function AttendanceCardsView({ attendances }) {
      if (!selectedDate) {
           return (
                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-                    {Object.keys(attendancesByDate).sort((a, b) => new Date(b) - new Date(a)).map(date => {
+                    {Object.keys(attendancesByDate)
+                         .sort((a, b) => (toLocalDateFromYmd(b)?.getTime() || 0) - (toLocalDateFromYmd(a)?.getTime() || 0))
+                         .map(date => {
                          const count = attendancesByDate[date].length;
                          const statusCounts = getStatusCounts(date);
-                         const dateObj = new Date(date);
+                         const dateObj = toLocalDateFromYmd(date);
                          const day = dateObj.getDate();
                          const month = dateObj.toLocaleDateString("es-PE", { month: "short" });
 
@@ -132,11 +134,7 @@ export default function AttendanceCardsView({ attendances }) {
 
      // Vista: Lista de aulas en la fecha seleccionada
      if (selectedDate && !selectedClassroom) {
-          const formattedDate = new Date(selectedDate).toLocaleDateString("es-PE", {
-               day: "numeric",
-               month: "long",
-               year: "numeric"
-          });
+          const formattedDate = formatYmdToLocaleDate(selectedDate, "es-PE", { day: "numeric", month: "long", year: "numeric" });
 
           return (
                <div className="space-y-4">
@@ -172,7 +170,7 @@ export default function AttendanceCardsView({ attendances }) {
      // Vista: Lista de estudiantes en el aula seleccionada
      if (selectedDate && selectedClassroom) {
           const classroomName = attendancesByClassroom[selectedClassroom]?.classroomName;
-          const formattedDate = new Date(selectedDate).toLocaleDateString("es-PE");
+          const formattedDate = formatYmdToLocaleDate(selectedDate, "es-PE");
 
           return (
                <div className="space-y-4">

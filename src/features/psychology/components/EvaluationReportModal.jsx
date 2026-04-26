@@ -2,15 +2,13 @@ import { useState } from "react";
 import { FileText, X, Download, CheckCircle2, XCircle, LayoutList, Loader2, FileSpreadsheet } from "lucide-react";
 import jsPDF from "jspdf";
 import { exportEvaluationsCSV } from "../utils/csvExport";
+import { drawHeader, drawTable, loadLogoBase64 } from "@/core/utils/reportGenerator";
 
 const REPORT_OPTIONS = [
      { key: "active",   label: "Solo Activas",   description: "Evaluaciones con estado ACTIVE",   icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-200", selected: "bg-emerald-600 text-white border-emerald-600" },
      { key: "inactive", label: "Solo Inactivas",  description: "Evaluaciones con estado INACTIVE", icon: XCircle,      color: "text-red-500",     bg: "bg-red-50 border-red-200",         selected: "bg-red-500 text-white border-red-500" },
      { key: "all",      label: "Todas",           description: "Activas e inactivas",              icon: LayoutList,   color: "text-primary-600", bg: "bg-primary-50 border-primary-200", selected: "bg-primary-600 text-white border-primary-600" },
 ];
-
-const SESSION_BG   = [[219,234,254],[220,252,231],[237,233,254],[254,243,199],[252,231,243],[207,250,254]];
-const SESSION_TEXT = [[29,78,216],[21,128,61],[109,40,217],[180,83,9],[157,23,77],[14,116,144]];
 
 function fmtDate(d) {
      if (!d) return "—";
@@ -21,14 +19,7 @@ function fmtDate(d) {
      } catch { return "—"; }
 }
 
-function trunc(text, maxW, charW) {
-     const s = String(text || "—");
-     const max = Math.floor(maxW / charW);
-     return s.length > max ? s.slice(0, max - 1) + "…" : s;
-}
-
-
-export default function EvaluationReportModal({ isOpen, onClose, evaluations }) {
+export default function EvaluationReportModal({ isOpen, onClose, evaluations, institution }) {
      const [selected, setSelected] = useState("all");
      const [generating, setGenerating] = useState(false);
 
@@ -39,242 +30,77 @@ export default function EvaluationReportModal({ isOpen, onClose, evaluations }) 
           selected === "inactive" ? ev.status === "INACTIVE" : true
      );
 
-     // Group by student
-     const grouped = {};
-     filtered.forEach(ev => {
-          const key = ev.studentId || ev.studentName || "x";
-          if (!grouped[key]) grouped[key] = { studentName: ev.studentName, evals: [] };
-          grouped[key].evals.push(ev);
-     });
-     Object.values(grouped).forEach(g => g.evals.sort((a, b) => (a.sessionNumber || 0) - (b.sessionNumber || 0)));
-     const groups = Object.values(grouped);
+     const groupsCount = new Set(filtered.map((ev) => String(ev.studentId || ev.studentName || ""))).size;
 
      async function handleGenerate() {
           setGenerating(true);
           try {
-               const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-               const W = pdf.internal.pageSize.getWidth();
-               const H = pdf.internal.pageSize.getHeight();
-               const M = 12;
-               const now = new Date().toLocaleDateString("es-PE", { day: "2-digit", month: "long", year: "numeric" });
+               // Compresión para reducir el peso del PDF
+               const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
                const labelMap = { active: "Activas", inactive: "Inactivas", all: "Todas" };
-
-               const cols = [
-                    { h: "SESIÓN",      w: 22 },
-                    { h: "ESTUDIANTE",  w: 40 },
-                    { h: "INSTITUCIÓN", w: 50 },
-                    { h: "AULA",        w: 22 },
-                    { h: "TIPO",        w: 24 },
-                    { h: "FECHA",       w: 26 },
-                    { h: "EVALUADOR",   w: 34 },
-                    { h: "SEGUIMIENTO", w: 22 },
-                    { h: "ESTADO",      w: 18 },
-               ];
-               const TW = cols.reduce((s, c) => s + c.w, 0);
-               const ROW = 8.5;
-               const GH  = 9;
-               const CH  = 8;
-
-               function pageHeader() {
-                    pdf.setFillColor(30, 64, 175);
-                    pdf.rect(0, 0, W, 20, "F");
-                    pdf.setFillColor(59, 130, 246);
-                    pdf.rect(0, 20, W, 2, "F");
-                    pdf.setTextColor(255, 255, 255);
-                    pdf.setFontSize(13); pdf.setFont("helvetica", "bold");
-                    pdf.text("Reporte de Evaluaciones Psicológicas", M, 9);
-                    pdf.setFontSize(7.5); pdf.setFont("helvetica", "normal");
-                    pdf.text("Institución Educativa Valle Grande  ·  Sistema SIGEI", M, 15);
-                    pdf.text(`Generado: ${now}   |   Filtro: ${labelMap[selected]}   |   Total: ${filtered.length} evaluaciones`, W - M, 15, { align: "right" });
+               const inst = institution || { name: filtered[0]?.institutionName || "Institución Educativa" };
+               // El logo (imagen embebida) suele ser lo que más pesa en el PDF.
+               // Si es grande, lo omitimos para mantener el PDF liviano.
+               let logoBase64 = await loadLogoBase64(inst.logoUrl);
+               if (logoBase64 && String(logoBase64).length > 18000) {
+                    logoBase64 = null;
                }
+               const subtitle = `Filtro: ${labelMap[selected]} · Total: ${filtered.length} evaluaciones · ${groupsCount} estudiantes`;
 
-               function colHeader(y) {
-                    pdf.setFillColor(15, 23, 42);
-                    pdf.rect(M, y, TW, CH, "F");
-                    pdf.setTextColor(255, 255, 255);
-                    pdf.setFontSize(7); pdf.setFont("helvetica", "bold");
-                    let x = M + 2;
-                    cols.forEach(c => { pdf.text(c.h, x, y + 5.5); x += c.w; });
-                    return y + CH;
-               }
+               // Tabla principal (mismo estilo que Asistencia)
+               const startY = drawHeader(pdf, inst, "Reporte de Evaluaciones Psicológicas", subtitle, logoBase64);
+               const headers = ["Sesión", "Estudiante", "Institución", "Aula", "Tipo", "Fecha", "Evaluador", "Seguimiento", "Estado"];
+               const colWidths = [18, 40, 50, 25, 25, 24, 35, 20, 20];
 
-               pageHeader();
-               let y = 26;
-               y = colHeader(y);
-               let gi = 0;
+               const rows = filtered
+                    .slice()
+                    .sort((a, b) => {
+                         const an = String(a.studentName || "").localeCompare(String(b.studentName || ""));
+                         if (an !== 0) return an;
+                         return (a.sessionNumber || 0) - (b.sessionNumber || 0);
+                    })
+                    .map((ev) => ([
+                         `#${ev.sessionNumber || 1}`,
+                         ev.studentName || "",
+                         ev.institutionName || "",
+                         ev.classroomName || "",
+                         ev.evaluationType || "",
+                         fmtDate(ev.evaluationDate),
+                         ev.evaluatorName || "",
+                         ev.requiresFollowUp ? "Sí" : "No",
+                         ev.status === "ACTIVE" ? "Activa" : ev.status === "INACTIVE" ? "Inactiva" : (ev.status || ""),
+                    ]));
 
-               groups.forEach(group => {
-                    const multi = group.evals.length >= 2;
-                    const need = (multi ? GH : 0) + ROW;
-                    if (y + need > H - 12) { pdf.addPage(); pageHeader(); y = 26; y = colHeader(y); }
+               drawTable(pdf, headers, colWidths, rows, startY, inst, "Reporte de Evaluaciones Psicológicas", subtitle, logoBase64);
 
-                    // ── Group header ──────────────────────────────────────────
-                    if (multi) {
-                         pdf.setFillColor(239, 246, 255);
-                         pdf.rect(M, y, TW, GH, "F");
-                         pdf.setFillColor(37, 99, 235);
-                         pdf.rect(M, y, 3, GH, "F");
-                         pdf.setDrawColor(147, 197, 253);
-                         pdf.line(M, y + GH, M + TW, y + GH);
-
-                         // chevron
-                         pdf.setFillColor(37, 99, 235);
-                         pdf.triangle(M + 6, y + 3.2, M + 9.5, y + 3.2, M + 7.8, y + 6.2, "F");
-
-                         // person circle
-                         pdf.setFillColor(219, 234, 254);
-                         pdf.circle(M + 14, y + 4.5, 2.8, "F");
-                         pdf.setTextColor(37, 99, 235);
-                         pdf.setFontSize(5.5); pdf.setFont("helvetica", "bold");
-                         pdf.text("P", M + 13.2, y + 5.9);
-
-                         // name
-                         pdf.setTextColor(15, 23, 42);
-                         pdf.setFontSize(8); pdf.setFont("helvetica", "bold");
-                         pdf.text(trunc(group.studentName, 120, 2.2), M + 19, y + 5.9);
-
-                         // badge
-                         const bx = M + TW - 32;
-                         pdf.setFillColor(37, 99, 235);
-                         pdf.roundedRect(bx, y + 2, 28, 5, 2, 2, "F");
-                         pdf.setTextColor(255, 255, 255);
-                         pdf.setFontSize(6.5); pdf.setFont("helvetica", "bold");
-                         pdf.text(`${group.evals.length} sesiones`, bx + 14, y + 5.5, { align: "center" });
-
-                         y += GH;
-                    }
-
-                    // ── Session rows ──────────────────────────────────────────
-                    group.evals.forEach(ev => {
-                         if (y + ROW > H - 12) { pdf.addPage(); pageHeader(); y = 26; y = colHeader(y); }
-
-                         const even = gi % 2 === 0;
-                         const bg = multi ? (even ? [248,250,255] : [255,255,255]) : (even ? [248,250,252] : [255,255,255]);
-                         pdf.setFillColor(...bg);
-                         pdf.rect(M, y, TW, ROW, "F");
-                         if (multi) { pdf.setFillColor(219, 234, 254); pdf.rect(M, y, 3, ROW, "F"); }
-                         pdf.setDrawColor(226, 232, 240);
-                         pdf.line(M, y + ROW, M + TW, y + ROW);
-
-                         const sn = ev.sessionNumber || 1;
-                         const ci = (sn - 1) % SESSION_BG.length;
-                         const isActive = ev.status === "ACTIVE";
-                         let x = M + (multi ? 5 : 2);
-
-                         // session badge
-                         const bw = 16, bh = 5, by = y + (ROW - bh) / 2;
-                         pdf.setFillColor(...SESSION_BG[ci]);
-                         pdf.roundedRect(x, by, bw, bh, 2, 2, "F");
-                         pdf.setTextColor(...SESSION_TEXT[ci]);
-                         pdf.setFontSize(6); pdf.setFont("helvetica", "bold");
-                         pdf.text(`Sesión #${sn}`, x + bw / 2, by + 3.5, { align: "center" });
-                         x += cols[0].w;
-
-                         // student name + year
-                         pdf.setTextColor(15, 23, 42);
-                         pdf.setFontSize(7); pdf.setFont("helvetica", "bold");
-                         pdf.text(trunc(ev.studentName, cols[1].w - 3, 1.9), x, y + 4.5);
-                         pdf.setFont("helvetica", "normal"); pdf.setTextColor(100, 116, 139); pdf.setFontSize(6);
-                         pdf.text(`Año ${ev.academicYear || "—"}`, x, y + 7.5);
-                         x += cols[1].w;
-
-                         // middle cols
-                         [ev.institutionName, ev.classroomName, ev.evaluationType, fmtDate(ev.evaluationDate), ev.evaluatorName, ev.requiresFollowUp ? "Sí" : "No"].forEach((v, i) => {
-                              pdf.setTextColor(30, 41, 59); pdf.setFontSize(7); pdf.setFont("helvetica", "normal");
-                              pdf.text(trunc(v, cols[i + 2].w - 3, 1.9), x, y + 5.5);
-                              x += cols[i + 2].w;
-                         });
-
-                         // status badge
-                         const sw = 14, sh = 5, sy = y + (ROW - sh) / 2;
-                         pdf.setFillColor(...(isActive ? [220,252,231] : [254,226,226]));
-                         pdf.roundedRect(x, sy, sw, sh, 2, 2, "F");
-                         pdf.setTextColor(...(isActive ? [21,128,61] : [185,28,28]));
-                         pdf.setFontSize(6); pdf.setFont("helvetica", "bold");
-                         pdf.text(isActive ? "Activa" : "Inactiva", x + sw / 2, sy + 3.5, { align: "center" });
-
-                         y += ROW;
-                         gi++;
-                    });
-
-                    y += 2; // gap between groups
-               });
-
-               // ── Página de áreas de desarrollo ──────────────────────────────
-               const evWithDev = filtered.filter(ev =>
-                    ev.emotionalDevelopment || ev.socialDevelopment ||
-                    ev.cognitiveDevelopment || ev.motorDevelopment
+               // Segunda tabla: áreas de desarrollo (si hay contenido)
+               const evWithDev = filtered.filter((ev) =>
+                    ev.emotionalDevelopment || ev.socialDevelopment || ev.cognitiveDevelopment || ev.motorDevelopment
                );
                if (evWithDev.length > 0) {
                     pdf.addPage();
-                    pageHeader();
-                    y = 28;
-
-                    pdf.setFontSize(10); pdf.setFont("helvetica", "bold"); pdf.setTextColor(15, 23, 42);
-                    pdf.text("Áreas de Desarrollo Psicológico", M, y);
-                    y += 8;
-
-                    const devCols = [
-                         { h: "ESTUDIANTE",  w: 45 },
-                         { h: "SESIÓN",      w: 18 },
-                         { h: "EMOCIONAL",   w: 44 },
-                         { h: "SOCIAL",      w: 44 },
-                         { h: "COGNITIVO",   w: 44 },
-                         { h: "MOTOR",       w: 44 },
-                    ];
-                    const DTW = devCols.reduce((s, c) => s + c.w, 0);
-                    const DH = 7;
-
-                    // Dev table header
-                    pdf.setFillColor(15, 23, 42);
-                    pdf.rect(M, y, DTW, DH, "F");
-                    pdf.setTextColor(255, 255, 255); pdf.setFontSize(6.5); pdf.setFont("helvetica", "bold");
-                    let dx = M + 2;
-                    devCols.forEach(c => { pdf.text(c.h, dx, y + 5); dx += c.w; });
-                    y += DH;
-
-                    evWithDev.forEach((ev, idx) => {
-                         const rowH = 10;
-                         if (y + rowH > H - 12) { pdf.addPage(); pageHeader(); y = 28; }
-                         const even = idx % 2 === 0;
-                         pdf.setFillColor(...(even ? [248, 250, 252] : [255, 255, 255]));
-                         pdf.rect(M, y, DTW, rowH, "F");
-                         pdf.setDrawColor(226, 232, 240);
-                         pdf.line(M, y + rowH, M + DTW, y + rowH);
-
-                         pdf.setTextColor(15, 23, 42); pdf.setFontSize(6.5); pdf.setFont("helvetica", "normal");
-                         let cx = M + 2;
-                         const devVals = [
-                              ev.studentName,
+                    const startY2 = drawHeader(pdf, inst, "Áreas de Desarrollo Psicológico", subtitle, logoBase64);
+                    const headers2 = ["Estudiante", "Sesión", "Emocional", "Social", "Cognitivo", "Motor"];
+                    const colWidths2 = [45, 18, 52, 52, 52, 48];
+                    const rows2 = evWithDev
+                         .slice()
+                         .sort((a, b) => {
+                              const an = String(a.studentName || "").localeCompare(String(b.studentName || ""));
+                              if (an !== 0) return an;
+                              return (a.sessionNumber || 0) - (b.sessionNumber || 0);
+                         })
+                         .map((ev) => ([
+                              ev.studentName || "",
                               `#${ev.sessionNumber || 1}`,
-                              ev.emotionalDevelopment,
-                              ev.socialDevelopment,
-                              ev.cognitiveDevelopment,
-                              ev.motorDevelopment,
-                         ];
-                         devCols.forEach((col, i) => {
-                              const lines = pdf.splitTextToSize(String(devVals[i] || "—"), col.w - 3);
-                              pdf.text(lines[0] || "—", cx, y + 6.5);
-                              cx += col.w;
-                         });
-                         y += rowH;
-                    });
+                              ev.emotionalDevelopment || "—",
+                              ev.socialDevelopment || "—",
+                              ev.cognitiveDevelopment || "—",
+                              ev.motorDevelopment || "—",
+                         ]));
+                    drawTable(pdf, headers2, colWidths2, rows2, startY2, inst, "Áreas de Desarrollo Psicológico", subtitle, logoBase64);
                }
 
-               // footer
-               const tp = pdf.internal.getNumberOfPages();
-               for (let i = 1; i <= tp; i++) {
-                    pdf.setPage(i);
-                    pdf.setFillColor(241, 245, 249);
-                    pdf.rect(0, H - 9, W, 9, "F");
-                    pdf.setDrawColor(203, 213, 225);
-                    pdf.line(0, H - 9, W, H - 9);
-                    pdf.setTextColor(100, 116, 139); pdf.setFontSize(6.5); pdf.setFont("helvetica", "normal");
-                    pdf.text("Sistema SIGEI  ·  Bienestar Psicológico Estudiantil  ·  Institución Educativa Valle Grande", M, H - 3.5);
-                    pdf.text(`Página ${i} de ${tp}`, W - M, H - 3.5, { align: "right" });
-               }
-
-               pdf.save(`reporte-evaluaciones-${selected}-${Date.now()}.pdf`);
+               pdf.save(`reporte-evaluaciones-psicologia-${selected}-${Date.now()}.pdf`);
                onClose();
           } catch (err) {
                console.error("Error generando PDF:", err);
@@ -330,7 +156,7 @@ export default function EvaluationReportModal({ isOpen, onClose, evaluations }) 
                          <div className="mt-5 pt-4 border-t border-gray-100">
                               <div className="flex items-center justify-between mb-3">
                                    <p className="text-xs text-gray-400">
-                                        <span className="font-semibold text-gray-700">{filtered.length}</span> evaluaciones · <span className="font-semibold text-gray-700">{groups.length}</span> estudiantes
+                                        <span className="font-semibold text-gray-700">{filtered.length}</span> evaluaciones · <span className="font-semibold text-gray-700">{groupsCount}</span> estudiantes
                                    </p>
                                    <button onClick={onClose} className="text-xs text-gray-400 hover:text-gray-600 transition-colors">
                                         Cancelar

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { ArrowLeft, User, Clock, MessageSquare, CheckCircle, FileText, Calendar, Building2 } from "lucide-react";
+import { ArrowLeft, User, Clock, MessageSquare, CheckCircle, FileText, Calendar, Building2, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { useAttendance } from "../hooks/useAttendance";
+import { calendarService } from "@/features/events/services/calendarService";
 import { ATTENDANCE_STATUS, ATTENDANCE_STATUS_LABELS, formatAttendanceForApi } from "../models/attendanceModel";
 import Swal from "sweetalert2";
 
@@ -107,6 +108,7 @@ export default function NewAttendancePage() {
      const [loading, setLoading] = useState(false);
      const [holidays, setHolidays] = useState([]);
      const [loadingHolidays, setLoadingHolidays] = useState(false);
+     const [blockedReason, setBlockedReason] = useState("");
      
      const getPeruDate = () => {
           const now = new Date();
@@ -125,7 +127,7 @@ export default function NewAttendancePage() {
      
      const [formData, setFormData] = useState({
           studentId: location.state?.studentId || "",
-          classroomId: "",
+          classroomId: location.state?.classroomId || "",
           institutionId: user?.institutionId ? String(user.institutionId) : "",
           attendanceDate: getDateString(today),
           academicYear: today.getFullYear(),
@@ -152,6 +154,59 @@ export default function NewAttendancePage() {
           // Fetch holidays for current year
           fetchHolidays();
      }, [fetchAll, fetchInstitutions, fetchClassroomsByInstitution, user?.institutionId]);
+
+     useEffect(() => {
+          if (location.state?.classroomId) {
+               fetchStudentsByClassroom(location.state.classroomId);
+          }
+     }, [fetchStudentsByClassroom, location.state?.classroomId]);
+
+     useEffect(() => {
+          const resolveAttendanceBlock = async () => {
+               try {
+                    const nowPeru = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Lima" }));
+                    const todayStr = nowPeru.toISOString().split("T")[0];
+
+                    if (!user?.institutionId) {
+                         setBlockedReason("");
+                         return;
+                    }
+
+                    const calendars = await calendarService.getByInstitution(user.institutionId);
+                    const activeCalendar = (calendars || []).find((calendar) => {
+                         if (calendar.status !== "ACTIVE") return false;
+                         const start = String(calendar.startDate || "").slice(0, 10);
+                         const end = String(calendar.endDate || "").slice(0, 10);
+                         return start && end && todayStr >= start && todayStr <= end;
+                    });
+
+                    if (!activeCalendar?.id) {
+                         setBlockedReason("");
+                         return;
+                    }
+
+                    const calendarWithEvents = await calendarService.getWithEvents(activeCalendar.id);
+                    const holidayEvent = (calendarWithEvents?.events || []).find((event) => {
+                         if (event.status && event.status !== "ACTIVE") return false;
+                         const start = String(event.startDate || "").slice(0, 10);
+                         const end = String(event.endDate || event.startDate || "").slice(0, 10);
+                         return event.isHoliday === true && start && todayStr >= start && todayStr <= end;
+                    });
+
+                    if (holidayEvent) {
+                         setBlockedReason(`Hoy es feriado: "${holidayEvent.title}". No se permite registrar asistencia.`);
+                         return;
+                    }
+
+                    setBlockedReason("");
+               } catch (error) {
+                    console.error("Error validating attendance date:", error);
+                    setBlockedReason("");
+               }
+          };
+
+          resolveAttendanceBlock();
+     }, [user?.institutionId]);
 
      const fetchHolidays = async () => {
           setLoadingHolidays(true);
@@ -197,16 +252,30 @@ export default function NewAttendancePage() {
                }
                return;
           }
-          
-          // Check if selected date is a holiday
-          if (field === "attendanceDate" && holidays.includes(value)) {
-               alertWarning(
-                    "La fecha seleccionada es un feriado. No se puede registrar asistencia en días feriados.",
-                    "Fecha no permitida"
-               );
+
+          if (field === "attendanceDate") {
+               // Fecha siempre por defecto (bloqueada)
                return;
           }
-          
+
+          if (field === "status") {
+               const nextStatus = value;
+               setFormData(prev => ({
+                    ...prev,
+                    status: nextStatus,
+                    // si cambia a PRESENT, limpiar justificación
+                    isJustified: nextStatus === ATTENDANCE_STATUS.JUSTIFIED,
+                    justificationReason: nextStatus === ATTENDANCE_STATUS.JUSTIFIED ? prev.justificationReason : "",
+                    // si no es PRESENT, limpiar horas
+                    arrivalTime: nextStatus === ATTENDANCE_STATUS.PRESENT ? prev.arrivalTime : "",
+                    departureTime: "",
+               }));
+               return;
+          }
+
+          // Hora de salida bloqueada (flujo actual solo registra llegada)
+          if (field === "departureTime") return;
+
           setFormData(prev => ({ ...prev, [field]: value }));
      }
 
@@ -228,6 +297,10 @@ export default function NewAttendancePage() {
      }
 
      async function handleNext() {
+          if (blockedReason) {
+               alertWarning(blockedReason, "Registro bloqueado");
+               return;
+          }
           if (currentStep === 1 && !validateStep1()) {
                return;
           }
@@ -246,6 +319,10 @@ export default function NewAttendancePage() {
      }
 
      async function handleSubmit() {
+          if (blockedReason) {
+               alertWarning(blockedReason, "Registro bloqueado");
+               return;
+          }
           setLoading(true);
           try {
                const payload = formatAttendanceForApi(formData);
@@ -322,8 +399,28 @@ export default function NewAttendancePage() {
                                    </div>
 
                                    <div className="p-6">
+                                        {blockedReason && (
+                                             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-2">
+                                                  <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5" />
+                                                  <div>
+                                                       <p className="text-sm font-semibold text-amber-800">Registro bloqueado</p>
+                                                       <p className="text-sm text-amber-700">{blockedReason}</p>
+                                                  </div>
+                                             </div>
+                                        )}
                                         {currentStep === 1 && (
                                              <div className="space-y-4">
+                                                  {location.state?.fromQr && location.state?.studentName && (
+                                                       <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
+                                                            <p className="text-xs font-semibold text-emerald-800 uppercase tracking-wide">Registro desde QR</p>
+                                                            <p className="text-sm text-emerald-700 mt-1">
+                                                                 Estudiante detectado: <span className="font-semibold">{location.state.studentName}</span>
+                                                            </p>
+                                                            <p className="text-xs text-emerald-700 mt-0.5">
+                                                                 El aula del estudiante fue seleccionada automaticamente.
+                                                            </p>
+                                                       </div>
+                                                  )}
                                                   <div className="grid grid-cols-2 gap-4">
                                                        <div>
                                                             <label className="block text-xs font-semibold text-gray-700 mb-1.5">
@@ -398,10 +495,11 @@ export default function NewAttendancePage() {
                                                                  <input
                                                                       type="date"
                                                                       value={formData.attendanceDate}
-                                                                      onChange={(e) => handleChange("attendanceDate", e.target.value)}
+                                                                      readOnly
+                                                                      disabled
                                                                       className={`w-full pl-10 pr-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
                                                                            formData.attendanceDate ? "border-primary-300 bg-white" : "border-gray-300"
-                                                                      }`}
+                                                                      } disabled:bg-gray-50 disabled:text-gray-700 disabled:cursor-not-allowed`}
                                                                  />
                                                             </div>
                                                             {loadingHolidays && (
@@ -427,11 +525,8 @@ export default function NewAttendancePage() {
                                                                       formData.status ? "border-primary-300 bg-white" : "border-gray-300"
                                                                  }`}
                                                             >
-                                                                 {Object.entries(ATTENDANCE_STATUS).map(([, value]) => (
-                                                                      <option key={value} value={value}>
-                                                                           {ATTENDANCE_STATUS_LABELS[value]}
-                                                                      </option>
-                                                                 ))}
+                                                                 <option value={ATTENDANCE_STATUS.PRESENT}>{ATTENDANCE_STATUS_LABELS[ATTENDANCE_STATUS.PRESENT]}</option>
+                                                                 <option value={ATTENDANCE_STATUS.JUSTIFIED}>{ATTENDANCE_STATUS_LABELS[ATTENDANCE_STATUS.JUSTIFIED]}</option>
                                                             </select>
                                                        </div>
 
@@ -462,7 +557,8 @@ export default function NewAttendancePage() {
                                                                  type="time"
                                                                  value={formData.arrivalTime}
                                                                  onChange={(e) => handleChange("arrivalTime", e.target.value)}
-                                                                 className="w-full px-3 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm"
+                                                                 disabled={formData.status !== ATTENDANCE_STATUS.PRESENT}
+                                                                 className="w-full px-3 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm disabled:bg-gray-50 disabled:text-gray-700 disabled:cursor-not-allowed"
                                                             />
                                                        </div>
 
@@ -473,8 +569,9 @@ export default function NewAttendancePage() {
                                                             <input
                                                                  type="time"
                                                                  value={formData.departureTime}
-                                                                 onChange={(e) => handleChange("departureTime", e.target.value)}
-                                                                 className="w-full px-3 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm"
+                                                                 disabled
+                                                                 readOnly
+                                                                 className="w-full px-3 py-2.5 border-2 border-gray-300 rounded-lg bg-gray-50 text-gray-700 cursor-not-allowed text-sm"
                                                             />
                                                        </div>
                                                   </div>
@@ -522,7 +619,7 @@ export default function NewAttendancePage() {
                                              <button
                                                   type="button"
                                                   onClick={handleNext}
-                                                  disabled={loading}
+                                                  disabled={loading || Boolean(blockedReason)}
                                                   className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
                                              >
                                                   {loading ? "Guardando..." : currentStep === steps.length ? "Registrar" : "Siguiente"}

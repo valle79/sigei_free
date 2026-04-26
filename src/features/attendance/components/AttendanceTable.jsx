@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Trash2, FileText, Clock, Eye } from "lucide-react";
-import { ATTENDANCE_STATUS_LABELS } from "../models/attendanceModel";
+import { Trash2, FileText, Clock, Eye, MoreHorizontal } from "lucide-react";
+import { ATTENDANCE_STATUS_LABELS, formatYmdToLocaleDate } from "../models/attendanceModel";
 import ViewDocumentModal from "./ViewDocumentModal";
 import Swal from "sweetalert2";
 
-function Badge({ status }) {
+function StatusBadge({ status }) {
      const colors = {
           PRESENT: "bg-green-500 text-white",
           ABSENT: "bg-red-500 text-white",
@@ -17,6 +17,66 @@ function Badge({ status }) {
           <span className={`inline-flex items-center px-3 py-1 rounded-md text-xs font-medium ${colors[status] || "bg-gray-500 text-white"}`}>
                {ATTENDANCE_STATUS_LABELS[status] || status}
           </span>
+     );
+}
+
+function ActionsMenu({ attendance, onJustify, onPickup, onDelete, onViewDocument }) {
+     const [open, setOpen] = useState(false);
+
+     const handleAction = (action) => {
+          setOpen(false);
+          action();
+     };
+
+     return (
+          <div className="relative">
+               <button
+                    onClick={() => setOpen(!open)}
+                    className={`p-1.5 rounded-lg transition-colors ${open ? "bg-gray-200 text-gray-800" : "hover:bg-gray-100 text-gray-500 hover:text-gray-800"}`}
+                    title="Acciones"
+               >
+                    <MoreHorizontal className="w-4 h-4" />
+               </button>
+
+               {open && (
+                    <>
+                         <div className="fixed inset-0 z-10" onClick={() => setOpen(false)}></div>
+                         <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden z-20">
+                              {attendance.justificationDocumentUrl && (
+                                   <button
+                                        onClick={() => handleAction(() => onViewDocument(attendance.justificationDocumentUrl))}
+                                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-gray-50 transition-colors text-green-600"
+                                   >
+                                        <Eye className="w-4 h-4 flex-shrink-0" />
+                                        Ver Justificación
+                                   </button>
+                              )}
+                              <button
+                                   onClick={() => handleAction(() => onJustify(attendance))}
+                                   className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-gray-50 transition-colors text-blue-600"
+                              >
+                                   <FileText className="w-4 h-4 flex-shrink-0" />
+                                   Justificar
+                              </button>
+                              <button
+                                   onClick={() => handleAction(() => onPickup(attendance))}
+                                   className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-gray-50 transition-colors text-yellow-600"
+                              >
+                                   <Clock className="w-4 h-4 flex-shrink-0" />
+                                   Registrar Recojo
+                              </button>
+                              <div className="border-t border-gray-100" />
+                              <button
+                                   onClick={() => handleAction(() => onDelete(attendance.id))}
+                                   className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-gray-50 transition-colors text-red-600"
+                              >
+                                   <Trash2 className="w-4 h-4 flex-shrink-0" />
+                                   Eliminar
+                              </button>
+                         </div>
+                    </>
+               )}
+          </div>
      );
 }
 
@@ -68,7 +128,6 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
           setDeleting(true);
 
           try {
-               // Eliminar todos los seleccionados
                await Promise.all(selectedIds.map(id => onDelete(id)));
                
                setSelectedIds([]);
@@ -106,7 +165,7 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
      const isSomeSelected = selectedIds.length > 0 && selectedIds.length < attendances.length;
 
      return (
-          <div className="bg-white rounded-lg overflow-hidden">
+          <div className="bg-white rounded-lg shadow overflow-hidden">
                {selectedIds.length > 0 && (
                     <div className="bg-blue-50 border-b border-blue-200 px-6 py-3 flex items-center justify-between">
                          <span className="text-sm font-medium text-blue-900">
@@ -133,10 +192,10 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                )}
                
                <div className="overflow-x-auto">
-                    <table className="min-w-full">
-                         <thead>
-                              <tr className="border-b border-gray-200">
-                                   <th className="px-6 py-3 text-left">
+                    <table className="w-full">
+                         <thead className="bg-gray-800 text-white">
+                              <tr>
+                                   <th className="px-4 py-3 text-left">
                                         <input
                                              type="checkbox"
                                              checked={isAllSelected}
@@ -147,39 +206,39 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                                              className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                                         />
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Fecha
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Estudiante
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Aula
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Estado
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Llegada
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Salida
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
                                         Recogido Por
                                    </th>
-                                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                   <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider">
                                         Acciones
                                    </th>
                               </tr>
                          </thead>
-                         <tbody className="bg-white">
+                         <tbody className="bg-white divide-y divide-gray-200">
                               {attendances.map((attendance) => (
                                    <tr 
                                         key={attendance.id} 
-                                        className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${selectedIds.includes(attendance.id) ? 'bg-blue-50' : ''}`}
+                                        className={`hover:bg-gray-50 transition-colors ${selectedIds.includes(attendance.id) ? 'bg-blue-50' : ''}`}
                                    >
-                                        <td className="px-6 py-4">
+                                        <td className="px-4 py-3">
                                              <input
                                                   type="checkbox"
                                                   checked={selectedIds.includes(attendance.id)}
@@ -187,60 +246,38 @@ export default function AttendanceTable({ attendances, onDelete, onJustify, onPi
                                                   className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                                              />
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-900">
-                                             {attendance.attendanceDate ? new Date(attendance.attendanceDate).toLocaleDateString("es-PE") : "-"}
+                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                             {formatYmdToLocaleDate(attendance.attendanceDate, "es-PE")}
                                         </td>
-                                        <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                                             {attendance.studentName}
+                                        <td className="px-4 py-3 whitespace-nowrap">
+                                             <div className="text-sm font-medium text-gray-900">
+                                                  {attendance.studentName}
+                                             </div>
+                                             <div className="text-xs text-gray-500">Año {attendance.academicYear}</div>
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-600">
+                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
                                              {attendance.classroomName}
                                         </td>
-                                        <td className="px-6 py-4">
-                                             <Badge status={attendance.status} />
+                                        <td className="px-4 py-3 whitespace-nowrap">
+                                             <StatusBadge status={attendance.status} />
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-900">
+                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                                              {attendance.arrivalTime || "-"}
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-900">
+                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                                              {attendance.departureTime || "-"}
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-600">
+                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
                                              {attendance.pickedUpByName || "-"}
                                         </td>
-                                        <td className="px-6 py-4">
-                                             <div className="flex items-center gap-2">
-                                                  {attendance.justificationDocumentUrl && (
-                                                       <button
-                                                            onClick={() => setViewDocument(attendance.justificationDocumentUrl)}
-                                                            className="p-1.5 text-green-600 hover:bg-green-50 rounded transition-colors"
-                                                            title="Ver Justificación"
-                                                       >
-                                                            <Eye className="w-4 h-4" />
-                                                       </button>
-                                                  )}
-                                                  <button
-                                                       onClick={() => onJustify(attendance)}
-                                                       className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                                       title="Justificar"
-                                                  >
-                                                       <FileText className="w-4 h-4" />
-                                                  </button>
-                                                  <button
-                                                       onClick={() => onPickup(attendance)}
-                                                       className="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded transition-colors"
-                                                       title="Registrar Recojo"
-                                                  >
-                                                       <Clock className="w-4 h-4" />
-                                                  </button>
-                                                  <button
-                                                       onClick={() => onDelete(attendance.id)}
-                                                       className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                       title="Eliminar"
-                                                  >
-                                                       <Trash2 className="w-4 h-4" />
-                                                  </button>
-                                             </div>
+                                        <td className="px-4 py-3 whitespace-nowrap text-center">
+                                             <ActionsMenu
+                                                  attendance={attendance}
+                                                  onJustify={onJustify}
+                                                  onPickup={onPickup}
+                                                  onDelete={onDelete}
+                                                  onViewDocument={setViewDocument}
+                                             />
                                         </td>
                                    </tr>
                               ))}

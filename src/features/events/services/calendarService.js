@@ -39,6 +39,27 @@ function unwrapApiData(payload) {
      return payload;
 }
 
+function normalizeEvent(event) {
+     if (!event) return event;
+     return {
+          ...event,
+          institutionId: event.institution_id || event.institutionId,
+          startDate: event.start_date || event.startDate,
+          endDate: event.end_date || event.endDate,
+          eventType: event.event_type || event.eventType,
+          isHoliday: event.is_holiday ?? event.isHoliday ?? false,
+          isRecurring: event.is_recurring ?? event.isRecurring ?? false,
+          isNational: event.is_national ?? event.isNational ?? false,
+          affectsClasses: event.affects_classes ?? event.affectsClasses ?? false,
+          createdAt: event.created_at || event.createdAt,
+          updatedAt: event.updated_at || event.updatedAt,
+     };
+}
+
+function normalizeEvents(events) {
+     return Array.isArray(events) ? events.map(normalizeEvent) : [];
+}
+
 export const calendarService = {
      // Obtener todos los calendarios
      getAll: async () => {
@@ -67,7 +88,7 @@ export const calendarService = {
           const calendar = unwrapApiData(response.data);
           return {
                ...normalizeCalendar(calendar),
-               events: calendar.events || [],
+               events: normalizeEvents(calendar.events || []),
           };
      },
 
