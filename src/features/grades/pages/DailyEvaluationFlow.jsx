@@ -69,7 +69,21 @@ export default function DailyEvaluationFlow() {
       }
 
       setClassrooms(classroomsList)
-      const selectedClassroom = classroomsList[0]
+
+      // Intentar usar el aula asignada al docente
+      let selectedClassroom = classroomsList[0]
+      try {
+        const assignmentsRes = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+        const assignments = assignmentsRes.data?.data || assignmentsRes.data || []
+        const activeAssignment = Array.isArray(assignments) ? assignments[0] : null
+        if (activeAssignment?.classroomId) {
+          const match = classroomsList.find(c => String(c.id) === String(activeAssignment.classroomId))
+          if (match) selectedClassroom = match
+        }
+      } catch (err) {
+        console.warn('[DailyEval] No se pudo obtener asignación del docente, usando primera aula:', err.message)
+      }
+
       setClassroom(selectedClassroom)
 
       const level = selectedClassroom?.classroomAge

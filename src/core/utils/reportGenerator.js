@@ -1,16 +1,16 @@
 const COLOR = {
-     PRIMARY: [31, 56, 100],
-     PRIMARY_DARK: [18, 38, 70],
-     SECONDARY: [59, 130, 246],
-     ACCENT: [37, 99, 235],
+     PRIMARY: [29, 78, 216],       // primary-700 #1d4ed8
+     PRIMARY_DARK: [30, 58, 138],  // primary-900 #1e3a8a
+     SECONDARY: [59, 130, 246],    // primary-500 #3b82f6
+     ACCENT: [37, 99, 235],        // primary-600 #2563eb
      DARK: [30, 30, 40],
      GRAY: [120, 125, 135],
-     LIGHT_GRAY: [243, 245, 248],
+     LIGHT_GRAY: [239, 246, 255],  // primary-50 #eff6ff
      WHITE: [255, 255, 255],
-     TABLE_HDR: [31, 56, 100],
-     ROW_ODD: [248, 250, 253],
+     TABLE_HDR: [30, 64, 175],     // primary-800 #1e40af
+     ROW_ODD: [239, 246, 255],     // primary-50 #eff6ff
      ROW_EVEN: [255, 255, 255],
-     LINE: [215, 220, 230],
+     LINE: [191, 219, 254],        // primary-200 #bfdbfe
      MUTED: [160, 165, 175],
 };
 
@@ -344,6 +344,11 @@ export function drawListEntry(doc, num, title, subtitle, meta, badge, y, alt = f
                Eliminado: [160, 60, 60],
                ACTIVE: [34, 139, 34],
                INACTIVE: [160, 60, 60],
+               Generada: [34, 139, 34],
+               Pendiente: [29, 78, 216],
+               Finalizado: [34, 139, 34],
+               "En Proceso": [37, 99, 235],
+               Cancelado: [160, 60, 60],
           };
           const bc = badgeColors[badge] || COLOR.GRAY;
           const bx = x + usableW - badgeW;
