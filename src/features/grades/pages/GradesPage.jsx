@@ -27,6 +27,17 @@ export default function GradesPage() {
       stat: 'Por período académico',
       statIcon: TrendingUp,
     },
+    {
+      title: 'Notas',
+      description: 'Visualiza los promedios y notas de los estudiantes agrupados por curso.',
+      icon: TrendingUp,
+      route: '/docente/notas',
+      accent: '#10B981',
+      accentLight: '#D1FAE5',
+      accentMid: '#6EE7B7',
+      stat: 'Visualización de promedios',
+      statIcon: TrendingUp,
+    },
   ]
 
   return (
@@ -43,7 +54,7 @@ export default function GradesPage() {
       </div>
 
       {/* ── Cards ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-3xl">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-5xl">
         {modules.map((mod, i) => {
           const Icon = mod.icon
           const StatIcon = mod.statIcon

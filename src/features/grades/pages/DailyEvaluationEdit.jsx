@@ -1,299 +1,340 @@
-import { useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/core/auth/AuthContext'
+import { ArrowLeft, Save } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { dailyEvaluationService } from "../services/DailyEvaluation.service"
-import { DAILY_EVALUATION_STATUS } from '../models/dailyEvaluation.model'
-import { StudentChecklist } from '../components/daily-evaluations'
-import { useEvaluationForm } from '../hooks/useEvaluationForm'
-import { useEvaluationLoader } from '../hooks/useEvaluationLoader'
-import { detailsArrayToMap, getErrorMessage } from '../utils/evaluationHelpers'
+import apiClient from '@/core/api/apiClient'
+import { dailyEvaluationService } from '../services/DailyEvaluation.service'
 
 export default function DailyEvaluationEdit() {
-  const navigate = useNavigate()
   const { id } = useParams()
+  const navigate = useNavigate()
   const { user } = useAuth()
+  const [evaluation, setEvaluation] = useState(null)
+  const [details, setDetails] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [courses, setCourses] = useState({})
+  const [competencies, setCompetencies] = useState({})
+  const [capacities, setCapacities] = useState({})
+  const [grades, setGrades] = useState({})
 
-  const form = useEvaluationForm()
-  const loader = useEvaluationLoader()
+  const GRADE_OPTIONS = ['AD', 'A', 'B', 'C']
 
   useEffect(() => {
-    if (!user?.institutionId || !id) return
-    loadEvaluationData()
-  }, [user, id])
+    loadEvaluation()
+  }, [id])
 
-  const loadEvaluationData = async () => {
-    form.setLoadingData(true)
-    form.setError(null)
-    
+  const loadEvaluation = async () => {
     try {
-      // Cargar evaluación existente
-      const evaluation = await loader.loadEvaluation(id)
-      
-      if (evaluation.status === DAILY_EVALUATION_STATUS.FINALIZADO) {
+      setLoading(true)
+      const [evalData, detailsData] = await Promise.all([
+        dailyEvaluationService.getById(id),
+        dailyEvaluationService.getDetails(id)
+      ])
+
+      if (evalData.status === 'FINALIZADO') {
         toast.error('No se puede editar una evaluación finalizada')
-        navigate('/docente/evaluaciones-diarias')
+        navigate(`/docente/evaluaciones-diarias/${id}`)
         return
       }
 
-      form.setEvaluationDate(evaluation.evaluationDate)
-      form.setStatus(evaluation.status)
+      setEvaluation(evalData)
+      setDetails(detailsData)
 
-      // Cargar detalles existentes
-      const evalDetails = await loader.loadEvaluationDetails(id)
+      // Initialize grades from details
+      const initialGrades = {}
+      detailsData.forEach(detail => {
+        const key = `${detail.studentId}-${detail.competencyId}-${detail.capacityId}`
+        initialGrades[key] = {
+          detailId: detail.id,
+          achievementLevel: detail.achievementLevel,
+          observation: detail.observation || ''
+        }
+      })
+      setGrades(initialGrades)
 
-      // Cargar institución
-      const instName = await loader.loadInstitution(user.institutionId)
-      form.setInstitutionName(instName)
+      // Load names
+      const courseIds = [...new Set(detailsData.map(d => d.courseId))]
+      const competencyIds = [...new Set(detailsData.map(d => d.competencyId))]
+      const capacityIds = [...new Set(detailsData.map(d => d.capacityId))]
 
-      // Cargar aula
-      const classroomData = await loader.loadClassroom(evaluation.classroomId)
-      form.setClassroom(classroomData)
+      const [courseMap, competencyMap, capacityMap] = await Promise.all([
+        Promise.all(courseIds.map(async (cid) => {
+          try {
+            const { data } = await apiClient.get(`/api/v1/courses/${cid}`)
+            const course = data?.data || data
+            return [cid, course?.name || course?.courseName || cid]
+          } catch {
+            return [cid, cid]
+          }
+        })),
+        Promise.all(competencyIds.map(async (cid) => {
+          try {
+            const { data } = await apiClient.get(`/api/v1/competencies/${cid}`)
+            const comp = data?.data || data
+            return [cid, comp?.name || comp?.competencyName || cid]
+          } catch {
+            return [cid, cid]
+          }
+        })),
+        Promise.all(capacityIds.map(async (cid) => {
+          try {
+            const { data } = await apiClient.get(`/api/v1/capacities/${cid}`)
+            const cap = data?.data || data
+            return [cid, cap?.name || cap?.capacityName || cid]
+          } catch {
+            return [cid, cid]
+          }
+        }))
+      ])
 
-      const level = classroomData?.classroomAge
-      if (!level) {
-        toast.error('El aula no tiene nivel de edad configurado')
-        return
-      }
-
-      // Cargar cursos
-      const coursesList = await loader.loadCourses(user.institutionId, level)
-      form.setCourses(coursesList)
-
-      // Seleccionar curso actual
-      const selectedCourse = coursesList.find(c => c.id === evaluation.courseId)
-      if (selectedCourse) {
-        form.setCourse(selectedCourse)
-        await loadCompetencies(selectedCourse.id, evalDetails)
-      }
+      setCourses(Object.fromEntries(courseMap))
+      setCompetencies(Object.fromEntries(competencyMap))
+      setCapacities(Object.fromEntries(capacityMap))
     } catch (err) {
-      console.error('[DailyEvalEdit] Error general:', err)
-      const errorMsg = getErrorMessage(err)
-      form.setError(errorMsg)
+      console.error('Error loading evaluation:', err)
       toast.error('Error al cargar la evaluación')
     } finally {
-      form.setLoadingData(false)
+      setLoading(false)
     }
   }
 
-  const loadCompetencies = async (courseId, evalDetails = []) => {
-    form.setLoadingCompetencies(true)
-    
-    try {
-      const list = await loader.loadCompetencies(courseId)
-      form.setCompetencies(list)
-      
-      if (!list.length) {
-        form.setCompetency(null)
-        return
+  const handleGradeChange = (studentId, competencyId, capacityId, value) => {
+    const key = `${studentId}-${competencyId}-${capacityId}`
+    setGrades(prev => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        achievementLevel: value || null
       }
-      
-      // Seleccionar la competencia de la evaluación
-      const evalCompetencyId = evalDetails[0]?.competencyId
-      const selectedCompetency = list.find(c => c.id === evalCompetencyId) || list[0]
-      form.setCompetency(selectedCompetency)
-
-      // Cargar detalles existentes en el mapa
-      const detailsMap = detailsArrayToMap(evalDetails)
-      form.setDetails(detailsMap)
-    } catch (err) {
-      console.error('[DailyEvalEdit] Error cargando competencias:', err)
-      toast.error('Error cargando competencias')
-    } finally {
-      form.setLoadingCompetencies(false)
-    }
+    }))
   }
 
-  const handleCourseChange = async (courseId) => {
-    const selected = form.courses.find(c => c.id === courseId)
-    if (!selected) return
-    
-    form.setCourse(selected)
-    form.setCompetency(null)
-    form.setDetails(new Map())
-    await loadCompetencies(selected.id)
-  }
-
-  const handleUpdate = async () => {
-    form.setLoading(true)
-    
+  const handleSave = async () => {
     try {
-      const detailsArray = Array.from(form.details.values())
+      setSaving(true)
 
-      if (!detailsArray.length) {
-        toast.error('Debes evaluar al menos un estudiante')
-        return
-      }
-
-      // Actualizar cada detalle
+      // Update each modified detail
       await Promise.all(
-        detailsArray.map(d => {
-          if (d.id) {
+        Object.entries(grades).map(([key, gradeData]) => {
+          if (gradeData.detailId) {
             return dailyEvaluationService.updateDetail({
               evaluationId: id,
-              detailId: d.id,
-              achievementLevel: d.achievementLevel,
-              observation: d.observation
+              detailId: gradeData.detailId,
+              achievementLevel: gradeData.achievementLevel,
+              observation: gradeData.observation
             })
           }
           return Promise.resolve()
         })
       )
 
-      // NOTA: No se actualiza la evaluación completa porque el endpoint tiene problemas
-      // Los detalles ya fueron actualizados arriba
-      // Si necesitas cambiar la fecha, tendrías que crear una nueva evaluación
-
-      if (form.status === DAILY_EVALUATION_STATUS.FINALIZADO) {
-        await dailyEvaluationService.finalize(id)
-      }
-
       toast.success('Evaluación actualizada exitosamente')
       navigate('/docente/evaluaciones-diarias')
     } catch (err) {
-      console.error('[DailyEvalEdit] Error al actualizar:', err)
-      const errorMsg = getErrorMessage(err)
-      toast.error(`Error al actualizar: ${errorMsg}`)
+      const errorMsg = err.response?.data?.message || err.message
+      toast.error(`Error al guardar: ${errorMsg}`)
     } finally {
-      form.setLoading(false)
+      setSaving(false)
     }
   }
 
-  if (form.loadingData) {
+  if (loading) {
     return (
-      <div className="p-6 max-w-4xl mx-auto flex items-center justify-center min-h-40">
-        <div className="text-center text-gray-500">
-          <div className="animate-spin w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full mx-auto mb-3" />
-          <p className="text-sm">Cargando evaluación...</p>
-        </div>
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full" />
       </div>
     )
   }
 
-  if (!form.classroom || !form.course || !form.competency) {
+  if (!evaluation) {
     return (
-      <div className="p-6 max-w-4xl mx-auto">
-        <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 text-yellow-700 rounded-lg text-sm">
-          <strong>Advertencia:</strong> No se pudieron cargar todos los datos necesarios.
-          <button
-            onClick={loadEvaluationData}
-            className="ml-3 underline text-yellow-600 hover:text-yellow-800"
-          >
-            Reintentar
-          </button>
-        </div>
+      <div className="max-w-4xl mx-auto px-6 py-12 text-center">
+        <p className="text-gray-500 mb-4">Evaluación no encontrada</p>
         <button
           onClick={() => navigate('/docente/evaluaciones-diarias')}
-          className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 border border-gray-300 rounded-lg hover:bg-gray-50"
+          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
         >
-          Volver al listado
+          Volver
         </button>
       </div>
     )
   }
+
+  // Build table structure
+  const structure = []
+  const seen = new Set()
+  details.forEach(detail => {
+    const key = `${detail.courseId}-${detail.competencyId}-${detail.capacityId}`
+    if (!seen.has(key)) {
+      seen.add(key)
+      structure.push({
+        courseId: detail.courseId,
+        competencyId: detail.competencyId,
+        capacityId: detail.capacityId
+      })
+    }
+  })
+
+  // Group by course
+  const courseGroups = {}
+  structure.forEach(item => {
+    if (!courseGroups[item.courseId]) {
+      courseGroups[item.courseId] = []
+    }
+    courseGroups[item.courseId].push(item)
+  })
+
+  // Get unique students
+  const students = [...new Set(details.map(d => d.studentId))]
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      {form.error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
-          <span>⚠️</span>
-          <div>
-            <strong>Error:</strong> {form.error}
-            <button
-              onClick={loadEvaluationData}
-              className="ml-3 underline text-red-600 hover:text-red-800"
-            >
-              Reintentar
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Editar Notas de Evaluación</h1>
+    <div className="min-h-screen bg-gray-50 py-6">
+      <div className="max-w-6xl mx-auto px-6">
         <button
           onClick={() => navigate('/docente/evaluaciones-diarias')}
-          className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 border border-gray-300 rounded-lg hover:bg-gray-50"
+          className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 mb-4"
         >
-          Cancelar
+          <ArrowLeft size={16} />
+          Volver
         </button>
-      </div>
 
-      <form onSubmit={e => e.preventDefault()} className="space-y-4">
-        <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg text-sm flex flex-wrap gap-6">
-          <span>
-            👤 Profesor: <strong>{user?.firstName} {user?.lastName}</strong>
-          </span>
-          <span>
-            🏫 Institución: <strong>{form.institutionName || '—'}</strong>
-          </span>
+        <div className="bg-white rounded-lg p-6 shadow-sm mb-6">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Editar Evaluación</h1>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <span className="text-gray-500">Fecha:</span>
+              <span className="ml-2 font-medium">
+                {new Date(evaluation.evaluationDate).toLocaleDateString('es-PE')}
+              </span>
+            </div>
+            <div>
+              <span className="text-gray-500">Estado:</span>
+              <span className="ml-2 px-2 py-1 rounded text-xs font-semibold bg-yellow-100 text-yellow-800">
+                {evaluation.status}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="p-4 bg-white border rounded-lg shadow-sm">
-          <p className="text-sm text-gray-600 mb-4">Los siguientes campos no se pueden modificar:</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                🏫 Aula
-              </label>
-              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
-                {form.classroom?.classroomName || '—'}
-                {form.classroom?.classroomAge && (
-                  <span className="ml-2 text-xs text-gray-400">
-                    ({form.classroom.classroomAge})
-                  </span>
-                )}
-              </div>
-            </div>
+        <div className="bg-white rounded-lg p-6 shadow-sm mb-6">
+          <div className="overflow-x-auto">
+            <table className="min-w-full border border-gray-200">
+              <thead>
+                {/* Nivel 1: Cursos */}
+                <tr className="bg-blue-900 text-white">
+                  <th rowSpan={3} className="px-3 py-2 text-xs font-semibold border-r border-blue-800 w-12">N°</th>
+                  <th rowSpan={3} className="px-4 py-2 text-xs font-semibold text-left border-r border-blue-800 min-w-[200px]">
+                    Apellidos y Nombres
+                  </th>
+                  {Object.entries(courseGroups).map(([courseId, items]) => (
+                    <th key={courseId} colSpan={items.length} className="px-4 py-2 text-xs font-semibold border-r border-blue-800">
+                      {courses[courseId] || courseId}
+                    </th>
+                  ))}
+                </tr>
+                {/* Nivel 2: Competencias */}
+                <tr className="bg-blue-700 text-white">
+                  {structure.map((item, idx) => (
+                    <th key={idx} className="px-3 py-2 text-xs font-medium border-r border-blue-600 min-w-[120px]">
+                      {competencies[item.competencyId] || item.competencyId}
+                    </th>
+                  ))}
+                </tr>
+                {/* Nivel 3: Capacidades */}
+                <tr className="bg-blue-500 text-white">
+                  {structure.map((item, idx) => (
+                    <th key={idx} className="px-3 py-2 text-xs font-normal border-r border-blue-400">
+                      {capacities[item.capacityId] || item.capacityId}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((studentId, idx) => {
+                  return (
+                    <tr key={studentId} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                      <td className="px-3 py-2 text-xs text-center border-r border-gray-200">{idx + 1}</td>
+                      <td className="px-4 py-2 text-xs font-medium text-gray-900 border-r border-gray-200">
+                        {studentId}
+                      </td>
+                      {structure.map((item, colIdx) => {
+                        const key = `${studentId}-${item.competencyId}-${item.capacityId}`
+                        const gradeData = grades[key] || {}
+                        const value = gradeData.achievementLevel || ''
 
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                📚 Curso
-              </label>
-              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
-                {form.course?.name || '—'}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                🎯 Competencia
-              </label>
-              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
-                {form.competency?.name || '—'}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                📅 Fecha de evaluación
-              </label>
-              <div className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-600 cursor-not-allowed">
-                {new Date(form.evaluationDate).toLocaleDateString('es-PE', {
-                  day: '2-digit',
-                  month: 'long',
-                  year: 'numeric'
+                        return (
+                          <td key={colIdx} className="px-2 py-2 border-r border-gray-200">
+                            <select
+                              value={value}
+                              onChange={(e) => handleGradeChange(studentId, item.competencyId, item.capacityId, e.target.value)}
+                              className={`
+                                w-full px-2 py-1.5 text-xs text-center rounded border focus:ring-2 focus:ring-blue-500 focus:border-transparent
+                                ${value === 'AD' ? 'bg-green-50 border-green-300 text-green-800 font-bold' :
+                                  value === 'A' ? 'bg-blue-50 border-blue-300 text-blue-800 font-bold' :
+                                  value === 'B' ? 'bg-yellow-50 border-yellow-300 text-yellow-800 font-bold' :
+                                  value === 'C' ? 'bg-red-50 border-red-300 text-red-800 font-bold' :
+                                  'bg-white border-gray-300 text-gray-500'}
+                              `}
+                            >
+                              <option value="">-</option>
+                              {GRADE_OPTIONS.map(grade => (
+                                <option key={grade} value={grade}>{grade}</option>
+                              ))}
+                            </select>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
                 })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Leyenda */}
+          <div className="mt-6 bg-gray-50 border border-gray-200 rounded p-4">
+            <p className="text-xs font-semibold text-gray-700 mb-2">Leyenda:</p>
+            <div className="grid grid-cols-4 gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-1 bg-green-100 text-green-800 rounded font-semibold">AD</span>
+                <span className="text-gray-600">Logro destacado</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded font-semibold">A</span>
+                <span className="text-gray-600">Logro previsto</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded font-semibold">B</span>
+                <span className="text-gray-600">En proceso</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-1 bg-red-100 text-red-800 rounded font-semibold">C</span>
+                <span className="text-gray-600">En inicio</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <StudentChecklist
-            classroom={form.classroom}
-            course={form.course}
-            competency={form.competency}
-            evaluationDate={form.evaluationDate}
-            details={form.details}
-            onDetailUpdate={form.handleDetailUpdate}
-            onBack={() => navigate('/docente/evaluaciones-diarias')}
-            onSave={handleUpdate}
-            loading={form.loading}
-            isEditMode={true}
-          />
+        {/* Actions */}
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => navigate('/docente/evaluaciones-diarias')}
+            className="px-4 py-2.5 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+          >
+            {saving ? 'Guardando...' : 'Guardar Cambios'}
+            <Save size={16} />
+          </button>
         </div>
-      </form>
+      </div>
     </div>
   )
 }
