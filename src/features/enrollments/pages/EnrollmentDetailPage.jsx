@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Edit, Trash2, CheckCircle, Clock } from "lucide-react";
 import { useEnrollments } from "../hooks/useEnrollments";
 import { ExportEnrollmentDetailButton } from "../components/shared/EnrollmentReportButton";
+import { DocumentViewer } from "../components/shared/DocumentViewer";
 import {
   parseEnrollmentFromApi,
   ENROLLMENT_STATUS_LABELS,
@@ -356,9 +357,9 @@ export default function EnrollmentDetailPage() {
             </dl>
           </div>
 
-          {/* Progreso de Documentos */}
+          {/* Progreso de Documentos - Resumen */}
           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Documentos</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Resumen de Documentos</h2>
             <div className="mb-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium text-gray-700">
@@ -379,23 +380,18 @@ export default function EnrollmentDetailPage() {
                 ></div>
               </div>
             </div>
-            <ul className="space-y-2">
-              {REQUIRED_DOCUMENTS.map((doc) => (
-                <li key={doc.key} className="flex items-center text-sm">
-                  {enrollment[doc.key] ? (
-                    <svg className="h-5 w-5 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  ) : (
-                    <svg className="h-5 w-5 text-gray-400 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  )}
-                  <span className={enrollment[doc.key] ? "text-gray-900" : "text-gray-500"}>{doc.label}</span>
-                </li>
-              ))}
-            </ul>
+            <p className="text-xs text-gray-600">
+              Ver detalles completos de documentos abajo
+            </p>
           </div>
+        </div>
+      </div>
+
+      {/* Sección de Documentos Detallada */}
+      <div className="mt-6">
+        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Documentos de Matrícula</h2>
+          <DocumentViewer enrollment={enrollment} />
         </div>
       </div>
     </div>

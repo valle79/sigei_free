@@ -44,6 +44,9 @@ export const REQUIRED_DOCUMENTS = [
   { key: "dniVerification", label: "Verificación de DNI", required: true },
 ];
 
+// Función auxiliar para obtener el nombre del campo URL de un documento
+export const getDocumentUrlKey = (docKey) => `${docKey}Url`;
+
 /**
  * Crea una instancia vacía de enrollment
  * @param {string} userInstitutionId - ID de la institución del usuario autenticado
@@ -69,7 +72,7 @@ export function createEmptyEnrollment(userInstitutionId = "") {
     educationalLevel: "INITIAL",
     studentAge: null,
     enrollmentCode: "",
-    // Documentos requeridos
+    // Documentos requeridos (checkboxes)
     birthCertificate: false,
     studentDni: false,
     guardianDni: false,
@@ -81,6 +84,18 @@ export function createEmptyEnrollment(userInstitutionId = "") {
     healthRecord: false,
     signedEnrollmentForm: false,
     dniVerification: false,
+    // URLs de documentos
+    birthCertificateUrl: null,
+    studentDniUrl: null,
+    guardianDniUrl: null,
+    vaccinationCardUrl: null,
+    disabilityCertificateUrl: null,
+    utilityBillUrl: null,
+    psychologicalReportUrl: null,
+    studentPhotoUrl: null,
+    healthRecordUrl: null,
+    signedEnrollmentFormUrl: null,
+    dniVerificationUrl: null,
   };
 }
 
@@ -136,6 +151,19 @@ export function formatEnrollmentForApi(enrollment) {
   payload.signedEnrollmentForm = enrollment.signedEnrollmentForm === true;
   payload.dniVerification = enrollment.dniVerification === true;
 
+  // URLs de documentos
+  if (enrollment.birthCertificateUrl) payload.birthCertificateUrl = enrollment.birthCertificateUrl;
+  if (enrollment.studentDniUrl) payload.studentDniUrl = enrollment.studentDniUrl;
+  if (enrollment.guardianDniUrl) payload.guardianDniUrl = enrollment.guardianDniUrl;
+  if (enrollment.vaccinationCardUrl) payload.vaccinationCardUrl = enrollment.vaccinationCardUrl;
+  if (enrollment.disabilityCertificateUrl) payload.disabilityCertificateUrl = enrollment.disabilityCertificateUrl;
+  if (enrollment.utilityBillUrl) payload.utilityBillUrl = enrollment.utilityBillUrl;
+  if (enrollment.psychologicalReportUrl) payload.psychologicalReportUrl = enrollment.psychologicalReportUrl;
+  if (enrollment.studentPhotoUrl) payload.studentPhotoUrl = enrollment.studentPhotoUrl;
+  if (enrollment.healthRecordUrl) payload.healthRecordUrl = enrollment.healthRecordUrl;
+  if (enrollment.signedEnrollmentFormUrl) payload.signedEnrollmentFormUrl = enrollment.signedEnrollmentFormUrl;
+  if (enrollment.dniVerificationUrl) payload.dniVerificationUrl = enrollment.dniVerificationUrl;
+
   console.log("📋 Payload formateado:", payload);
   return payload;
 }
@@ -153,7 +181,10 @@ export function formatEnrollmentUpdateForApi(enrollment) {
     "ageGroup", "shift", "section", "modality", "educationalLevel", "studentAge",
     "enrollmentCode", "birthCertificate", "studentDni", "guardianDni", "vaccinationCard",
     "disabilityCertificate", "utilityBill", "psychologicalReport", "studentPhoto",
-    "healthRecord", "signedEnrollmentForm", "dniVerification"
+    "healthRecord", "signedEnrollmentForm", "dniVerification",
+    "birthCertificateUrl", "studentDniUrl", "guardianDniUrl", "vaccinationCardUrl",
+    "disabilityCertificateUrl", "utilityBillUrl", "psychologicalReportUrl", "studentPhotoUrl",
+    "healthRecordUrl", "signedEnrollmentFormUrl", "dniVerificationUrl"
   ];
 
   fields.forEach((field) => {
@@ -193,7 +224,7 @@ export function parseEnrollmentFromApi(data) {
     educationalLevel: data.educationalLevel || "INITIAL",
     studentAge: data.studentAge || null,
     enrollmentCode: data.enrollmentCode || "",
-    // Documentos
+    // Documentos (checkboxes)
     birthCertificate: data.birthCertificate || false,
     studentDni: data.studentDni || false,
     guardianDni: data.guardianDni || false,
@@ -205,6 +236,18 @@ export function parseEnrollmentFromApi(data) {
     healthRecord: data.healthRecord || false,
     signedEnrollmentForm: data.signedEnrollmentForm || false,
     dniVerification: data.dniVerification || false,
+    // URLs de documentos
+    birthCertificateUrl: data.birthCertificateUrl || null,
+    studentDniUrl: data.studentDniUrl || null,
+    guardianDniUrl: data.guardianDniUrl || null,
+    vaccinationCardUrl: data.vaccinationCardUrl || null,
+    disabilityCertificateUrl: data.disabilityCertificateUrl || null,
+    utilityBillUrl: data.utilityBillUrl || null,
+    psychologicalReportUrl: data.psychologicalReportUrl || null,
+    studentPhotoUrl: data.studentPhotoUrl || null,
+    healthRecordUrl: data.healthRecordUrl || null,
+    signedEnrollmentFormUrl: data.signedEnrollmentFormUrl || null,
+    dniVerificationUrl: data.dniVerificationUrl || null,
     // Datos enriquecidos del estudiante (desde servicio externo de estudiantes)
     studentFullName: data.studentFullName || null,
     studentDocumentNumber: data.studentDocumentNumber || null,

@@ -27,3 +27,5 @@ export {
   ExportEnrollmentsButton,
   ExportEnrollmentDetailButton 
 } from "./components/shared/EnrollmentReportButton";
+export { DocumentUploader } from "./components/shared/DocumentUploader";
+export { DocumentViewer } from "./components/shared/DocumentViewer";
