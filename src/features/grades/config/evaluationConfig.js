@@ -6,10 +6,10 @@
 export const EVALUATION_ENDPOINTS = {
   // Evaluaciones
   EVALUATIONS: {
-    BASE: '/api/evaluations',
-    BY_ID: (id) => `/api/evaluations/${id}`,
-    DETAILS: (id) => `/api/evaluations/${id}/details`,
-    FINALIZE: (id) => `/api/evaluations/${id}/finalize`,
+    BASE: '/api/v1/evaluations',
+    BY_ID: (id) => `/api/v1/evaluations/${id}`,
+    DETAILS: (id) => `/api/v1/evaluations/${id}/details`,
+    FINALIZE: (id) => `/api/v1/evaluations/${id}/finalize`,
   },
 
   // Aulas

@@ -150,14 +150,14 @@ export const ENDPOINTS = {
           },
      },
      EVALUATIONS: {
-          BASE: "/api/evaluations",
-          BY_ID: (id) => `/api/evaluations/${id}`,
-          DETAILS: (id) => `/api/evaluations/${id}/details`,
-          BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/evaluations/teacher/${teacherId}/classroom/${classroomId}`,
-          COURSES_BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/evaluations/teacher/${teacherId}/classroom/${classroomId}/courses`,
-          COMPETENCIES_BY_TEACHER_COURSE: (teacherId, courseId) => `/api/evaluations/teacher/${teacherId}/course/${courseId}/competencies`,
-          UPDATE_DETAIL: "/api/evaluations/detail",
-          FINALIZE: (id) => `/api/evaluations/${id}/finalize`,
+          BASE: "/api/v1/evaluations",
+          BY_ID: (id) => `/api/v1/evaluations/${id}`,
+          DETAILS: (id) => `/api/v1/evaluations/${id}/details`,
+          BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}`,
+          COURSES_BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}/courses`,
+          COMPETENCIES_BY_TEACHER_COURSE: (teacherId, courseId) => `/api/v1/evaluations/teacher/${teacherId}/course/${courseId}/competencies`,
+          UPDATE_DETAIL: "/api/v1/evaluations/detail",
+          FINALIZE: (id) => `/api/v1/evaluations/${id}/finalize`,
      },
      PSYCHOLOGY: {
           EVALUATIONS: {
