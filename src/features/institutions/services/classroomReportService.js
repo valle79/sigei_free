@@ -3,6 +3,7 @@ import {
      drawHeader,
      drawFooter,
      drawTable,
+     loadLogoBase64,
 } from "@/core/utils/reportGenerator";
 import { CLASSROOM_STATUS_LABELS } from "../models/classroomModel";
 
@@ -29,11 +30,12 @@ function truncate(text, maxLen = 60) {
 
 export async function generateClassroomsListReport(classrooms, institution = {}) {
      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+     const logoBase64 = await loadLogoBase64(institution?.logoUrl);
 
      const title = `Reporte de Aulas`;
      const subtitle = `Total: ${classrooms.length} aula(s) registrada(s)`;
 
-     const y = drawHeader(doc, institution, title, subtitle, null);
+     const y = drawHeader(doc, institution, title, subtitle, logoBase64);
 
      const headers = ["#", "Nombre del Aula", "Edad/Grado", "Capacidad", "Estado"];
      const colWidths = [14, 110, 40, 32, 36];
@@ -46,7 +48,7 @@ export async function generateClassroomsListReport(classrooms, institution = {})
           statusLabel(cls.status),
      ]);
 
-     drawTable(doc, headers, colWidths, rows, y, institution, title, subtitle, null);
+     drawTable(doc, headers, colWidths, rows, y, institution, title, subtitle, logoBase64);
 
      doc.save(`reporte_aulas_${buildFileStamp()}.pdf`);
 }

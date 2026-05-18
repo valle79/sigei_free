@@ -57,19 +57,62 @@ function drawRect(doc, x, y, w, h, color) {
 
 export async function loadLogoBase64(url) {
      if (!url) return null;
-     try {
-          const res = await fetch(url, { mode: "cors", cache: "force-cache" });
-          if (!res.ok) return null;
-          const blob = await res.blob();
-          return new Promise((resolve) => {
-               const reader = new FileReader();
-               reader.onload = () => resolve(reader.result);
-               reader.onerror = () => resolve(null);
-               reader.readAsDataURL(blob);
-          });
-     } catch {
-          return null;
-     }
+     return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = "Anonymous";
+          img.onload = () => {
+               try {
+                    const canvas = document.createElement("canvas");
+                    let width = img.width;
+                    let height = img.height;
+
+                    const maxSize = 150;
+                    if (width > maxSize || height > maxSize) {
+                         const ratio = Math.min(maxSize / width, maxSize / height);
+                         width *= ratio;
+                         height *= ratio;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext("2d");
+
+                    ctx.fillStyle = "#FFFFFF";
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    let quality = 0.9;
+                    let dataUrl = canvas.toDataURL("image/jpeg", quality);
+
+                    while (dataUrl.length > 28000 && quality > 0.1) {
+                         quality -= 0.1;
+                         dataUrl = canvas.toDataURL("image/jpeg", quality);
+                    }
+
+                    resolve(dataUrl);
+               } catch (err) {
+                    resolve(null);
+               }
+          };
+          img.onerror = async () => {
+               // Si canvas/crossOrigin estricto falla (e.g. Supabase, S3 sin CORS),
+               // hacemos fetch normal del blob y lo retornamos como base64 directo.
+               // jsPDF puede insertarlo aunque pase de 21kb si es necesario
+               try {
+                    const res = await fetch(url);
+                    const blob = await res.blob();
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => resolve(null);
+                    reader.readAsDataURL(blob);
+               } catch (e) {
+                    resolve(null);
+               }
+          };
+
+          const bust = url.includes("?") ? "&" : "?";
+          img.src = url + bust + "t=" + new Date().getTime();
+     });
 }
 
 export function drawHeader(doc, institution = {}, reportTitle = "", reportSubtitle = "", logoBase64 = null) {
