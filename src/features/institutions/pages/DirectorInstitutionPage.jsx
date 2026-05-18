@@ -92,9 +92,14 @@ export default function DirectorInstitutionPage() {
           try {
                setReporting(true);
 
+               const directorName = user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() : "";
+
                const reportPayload = {
                     classrooms: filteredClassrooms,
-                    institution,
+                    institution: {
+                         ...institution,
+                         directorName: institution.directorName || directorName,
+                    },
                };
 
                await classroomReportService.generatePdfReport(reportPayload);

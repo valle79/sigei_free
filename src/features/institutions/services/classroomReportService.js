@@ -1,8 +1,9 @@
 import { jsPDF } from "jspdf";
 import {
      drawHeader,
-     drawFooter,
      drawTable,
+     drawSectionTitle,
+     drawField,
      loadLogoBase64,
 } from "@/core/utils/reportGenerator";
 import { CLASSROOM_STATUS_LABELS } from "../models/classroomModel";
@@ -29,16 +30,39 @@ function truncate(text, maxLen = 60) {
 // ── PDF Report ────────────────────────────────────────────────────────────────
 
 export async function generateClassroomsListReport(classrooms, institution = {}) {
-     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
      const logoBase64 = await loadLogoBase64(institution?.logoUrl);
 
-     const title = `Reporte de Aulas`;
+     const title = `REPORTE GENERAL DE AULAS`;
      const subtitle = `Total: ${classrooms.length} aula(s) registrada(s)`;
 
-     const y = drawHeader(doc, institution, title, subtitle, logoBase64);
+     let y = drawHeader(doc, institution, title, subtitle, logoBase64);
+
+     y += 5;
+     y = drawSectionTitle(doc, "Datos de la Institución", y, institution);
+     y += 4;
+     
+     drawField(doc, "Institución", institution.name || "—", 15, y, 25);
+     drawField(doc, "Director(a)", institution.directorName || institution.director || "—", 105, y, 22);
+     y += 7;
+     
+     drawField(doc, "Cód. Modular", institution.modularCode || "—", 15, y, 25);
+     drawField(doc, "Nivel", institution.level || "—", 105, y, 22);
+     y += 7;
+     
+     drawField(doc, "Tipo", institution.institutionType || "—", 15, y, 25);
+     drawField(doc, "Código Inst.", institution.codeInstitution || "—", 105, y, 22);
+     y += 7;
+
+     const address = [institution.address?.district, institution.address?.province].filter(Boolean).join(", ") || "—";
+     drawField(doc, "Ubicación", address, 15, y, 25);
+     y += 12;
+
+     y = drawSectionTitle(doc, "Detalle de Aulas Registradas", y, institution);
+     y += 4;
 
      const headers = ["#", "Nombre del Aula", "Edad/Grado", "Capacidad", "Estado"];
-     const colWidths = [14, 110, 40, 32, 36];
+     const colWidths = [12, 85, 30, 25, 28]; // Total 180 (A4 W=210, margins 15)
 
      const rows = classrooms.map((cls, i) => [
           String(i + 1),
