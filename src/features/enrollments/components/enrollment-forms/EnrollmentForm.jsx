@@ -1,13 +1,11 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { EnhancedStudentSelector } from "../shared/EnhancedStudentSelector";
-import { InstitutionSelector } from "../shared/InstitutionSelector";
-import { UserInstitutionInfo } from "../shared/UserInstitutionInfo";
 import { ClassroomSelector } from "../shared/ClassroomSelector";
 import { AcademicPeriodSelector } from "../shared/AcademicPeriodSelector";
 import { useEnrollmentValidation } from "../../hooks/useEnrollmentValidation";
 import { useInstitutionSchedules } from "../../hooks/useInstitutionSchedules";
-import { createEmptyEnrollment, ENROLLMENT_STATUS, ENROLLMENT_TYPE } from "../../models/enrollmentModel";
+import { createEmptyEnrollment } from "../../models/enrollmentModel";
 import { useAuth } from "@/core/auth/AuthContext";
 
 /**
@@ -23,10 +21,6 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
 
   // Determinar si el usuario tiene institución asignada Y estamos creando (no editando)
   const hasUserInstitution = user?.institutionId && !enrollment?.id;
-  
-  // Para edición, siempre mostrar la institución de la matrícula, no la del usuario
-  const isEditing = enrollment?.id;
-  const shouldShowInstitutionSelector = !hasUserInstitution || isEditing;
 
   useEffect(() => {
     if (enrollment) {
@@ -56,8 +50,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Validar campos básicos (skip institution validation solo si estamos creando Y el usuario tiene institución asignada)
-    const skipInstitutionValidation = hasUserInstitution && !isEditing;
+    // Validar campos básicos (skip institution validation ya que está implícita en el sistema)
+    const skipInstitutionValidation = true;
     const isValid = validateBasicFields(formData, skipInstitutionValidation);
     if (!isValid) {
       return;
@@ -129,38 +123,11 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
         </div>
       </div>
 
-      {/* Información de la Institución */}
+      {/* Información del Aula */}
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información de la Institución</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información del Aula</h3>
 
         <div className="space-y-4">
-          {/* Mostrar selector de institución si estamos editando O si el usuario no tiene institución asignada */}
-          {shouldShowInstitutionSelector && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Institución <span className="text-red-500">*</span>
-              </label>
-              <InstitutionSelector
-                value={formData.institutionId}
-                onChange={(value) => handleChange("institutionId", value)}
-                disabled={isLoading || (isEditing && formData.institutionId)} // Deshabilitar en edición si ya tiene institución
-              />
-              {validationErrors.institutionId && (
-                <p className="mt-1 text-sm text-red-600">{validationErrors.institutionId}</p>
-              )}
-              {isEditing && formData.institutionId && (
-                <p className="mt-1 text-xs text-blue-600">
-                  💡 En modo edición - La institución se puede cambiar si es necesario
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Mostrar información de la institución del usuario solo si estamos creando Y el usuario tiene institución */}
-          {hasUserInstitution && !isEditing && (
-            <UserInstitutionInfo institutionId={user.institutionId} />
-          )}
-
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Aula <span className="text-red-500">*</span>
@@ -281,38 +248,6 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
             {validationErrors.modality && (
               <p className="mt-1 text-sm text-red-600">{validationErrors.modality}</p>
             )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Estado
-            </label>
-            <select
-              value={formData.enrollmentStatus}
-              onChange={(e) => handleChange("enrollmentStatus", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              disabled={isLoading}
-            >
-              <option value={ENROLLMENT_STATUS.PENDING}>Pendiente</option>
-              <option value={ENROLLMENT_STATUS.ACTIVE}>Activo</option>
-              <option value={ENROLLMENT_STATUS.INACTIVE}>Inactivo</option>
-              <option value={ENROLLMENT_STATUS.CANCELLED}>Cancelado</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Tipo de Matrícula
-            </label>
-            <select
-              value={formData.enrollmentType}
-              onChange={(e) => handleChange("enrollmentType", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              disabled={isLoading}
-            >
-              <option value={ENROLLMENT_TYPE.NUEVA}>Nueva</option>
-              <option value={ENROLLMENT_TYPE.REINSCRIPCION}>Reinscripción</option>
-            </select>
           </div>
         </div>
 

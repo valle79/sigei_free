@@ -340,12 +340,12 @@ export function IntegratedEnrollmentForm({
               {isLoading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Creando...
+                  {enrollment?.id ? "Actualizando..." : "Creando..."}
                 </>
               ) : (
                 <>
                   <CheckCircle className="h-4 w-4" />
-                  Crear Matrícula
+                  {enrollment?.id ? "Actualizar Matrícula" : "Crear Matrícula"}
                 </>
               )}
             </button>
