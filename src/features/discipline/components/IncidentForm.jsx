@@ -14,6 +14,7 @@ export default function IncidentForm({
      readOnly = false,
      students = [],
      loadingStudents = false,
+     reporterName = "",
 }) {
      const [studentSearch, setStudentSearch] = useState("");
      const [showStudentDropdown, setShowStudentDropdown] = useState(false);
@@ -111,9 +112,11 @@ export default function IncidentForm({
                               onChange={(e) => handleChange("incidentDate", e.target.value)}
                               disabled={readOnly}
                               className={inputClass}
+                              min={new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]}
+                              max={new Date().toISOString().split("T")[0]}
                          />
                     </FormField>
-                    <FormField label="Hora" error={errors.incidentTime}>
+                    <FormField label="Hora" required error={errors.incidentTime}>
                          <input
                               type="time"
                               value={formData.incidentTime || ""}
@@ -122,15 +125,15 @@ export default function IncidentForm({
                               className={inputClass}
                          />
                     </FormField>
-                    <FormField label="Año académico" error={errors.academicYear}>
+                    <FormField label="Año académico" required error={errors.academicYear}>
                          <input
                               type="number"
                               value={formData.academicYear || ""}
                               onChange={(e) => handleChange("academicYear", e.target.value)}
                               disabled={readOnly}
                               className={inputClass}
-                              min="2020"
-                              max="2030"
+                              min={new Date().getFullYear()}
+                              max={new Date().getFullYear()}
                          />
                     </FormField>
                </div>
@@ -223,7 +226,7 @@ export default function IncidentForm({
                     <FormField label="Reportado por" required error={errors.reportedBy}>
                          <input
                               type="text"
-                              value={formData.reportedBy || ""}
+                              value={reporterName || formData.reportedBy || ""}
                               disabled
                               className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 text-gray-600"
                          />
@@ -244,7 +247,7 @@ export default function IncidentForm({
 
                {/* Row 5: Ubicación, Testigos */}
                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Ubicación" error={errors.location}>
+                    <FormField label="Ubicación" required error={errors.location}>
                          <input
                               type="text"
                               value={formData.location || ""}
@@ -254,7 +257,7 @@ export default function IncidentForm({
                               className={inputClass}
                          />
                     </FormField>
-                    <FormField label="Testigos" error={errors.witnesses}>
+                    <FormField label="Testigos" required error={errors.witnesses}>
                          <input
                               type="text"
                               value={formData.witnesses || ""}
@@ -335,7 +338,7 @@ export default function IncidentForm({
                </FormField>
 
                {/* Row 7: Acción inmediata */}
-               <FormField label="Acción inmediata tomada" error={errors.immediateAction}>
+               <FormField label="Acción inmediata tomada" required error={errors.immediateAction}>
                     <textarea
                          value={formData.immediateAction || ""}
                          onChange={(e) => handleChange("immediateAction", e.target.value)}
@@ -346,7 +349,7 @@ export default function IncidentForm({
                     />
                </FormField>
 
-               {/* Row 7: Checkboxes */}
+               {/* Row 8: Checkboxes */}
                <div className="flex flex-wrap gap-6">
                     <label className="flex items-center gap-2 text-sm text-gray-700">
                          <input

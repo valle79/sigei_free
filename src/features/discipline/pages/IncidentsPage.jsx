@@ -12,6 +12,7 @@ import { studentService } from "@/features/students/services/studentService";
 import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
 import { generateIncidentsListReport, generateIncidentsCsvReport } from "../services/incidentReportService";
 import { institutionService } from "@/features/institutions/services/institutionService";
+import { userService } from "@/features/users/services/userService";
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
 import {
      INCIDENT_STATUS,
@@ -57,6 +58,25 @@ export default function IncidentsPage() {
      const [selectedIncident, setSelectedIncident] = useState(null);
      const [reporting, setReporting] = useState({ loading: false, format: null });
      const [activeTab, setActiveTab] = useState("mine");
+     const [usersMap, setUsersMap] = useState({});
+
+     useEffect(() => {
+          if (user?.institutionId) {
+               userService.getByInstitution(user.institutionId)
+                    .then((response) => {
+                         const data = isSuccessResponse(response) ? extractData(response) : response;
+                         if (Array.isArray(data)) {
+                              const map = {};
+                              data.forEach((u) => {
+                                   const name = `${u.firstName || ""} ${u.lastName || ""}`.trim();
+                                   map[u.id] = name || u.username;
+                              });
+                              setUsersMap(map);
+                         }
+                    })
+                    .catch(() => {});
+          }
+     }, [user?.institutionId]);
 
      useEffect(() => {
           fetchAll();
@@ -73,7 +93,11 @@ export default function IncidentsPage() {
           const reportedBy = normalizeText(incident?.reportedBy);
           const myName = normalizeText(loggedUserName);
           const myUsername = normalizeText(loggedUsername);
-          return !!reportedBy && (reportedBy === myName || reportedBy === myUsername);
+          return !!incident?.reportedBy && (
+               incident.reportedBy === user?.userId || 
+               reportedBy === myName || 
+               reportedBy === myUsername
+          );
      }
 
      function isResponsibleIncident(incident) {
@@ -81,7 +105,11 @@ export default function IncidentsPage() {
           const responsible = normalizeText(incident?.resolvedBy);
           const myName = normalizeText(loggedUserName);
           const myUsername = normalizeText(loggedUsername);
-          return !!responsible && (responsible === myName || responsible === myUsername);
+          return !!incident?.resolvedBy && (
+               incident.resolvedBy === user?.userId || 
+               responsible === myName || 
+               responsible === myUsername
+          );
      }
 
      function isAssumedIncident(incident) {
@@ -189,7 +217,7 @@ export default function IncidentsPage() {
           });
 
           if (isConfirmed) {
-               const resolvedBy = loggedUserName || loggedUsername;
+               const resolvedBy = user?.userId || "";
                await assignResponsible(incident.id, resolvedBy);
                fetchAll();
           }
@@ -322,14 +350,22 @@ export default function IncidentsPage() {
           const reportedBy = normalizeText(row?.reportedBy);
           const myName = normalizeText(loggedUserName);
           const myUsername = normalizeText(loggedUsername);
-          return !!reportedBy && (reportedBy === myName || reportedBy === myUsername);
+          return !!row?.reportedBy && (
+               row.reportedBy === user?.userId || 
+               reportedBy === myName || 
+               reportedBy === myUsername
+          );
      }
 
      function isResponsibleForRow(row) {
           const responsible = normalizeText(row?.resolvedBy);
           const myName = normalizeText(loggedUserName);
           const myUsername = normalizeText(loggedUsername);
-          return !!responsible && (responsible === myName || responsible === myUsername);
+          return !!row?.resolvedBy && (
+               row.resolvedBy === user?.userId || 
+               responsible === myName || 
+               responsible === myUsername
+          );
      }
 
      const columns = [
@@ -394,14 +430,19 @@ export default function IncidentsPage() {
                key: "reportedBy",
                label: "Reportado por",
                width: "140px",
-               render: (row) => (
-                    <div>
-                         <p className="font-medium text-gray-900">{row.reportedBy || "—"}</p>
-                         <p className="text-xs text-gray-500">
-                              {row.resolvedBy ? `Resp: ${row.resolvedBy}` : "Sin responsable"}
-                         </p>
-                    </div>
-               ),
+               render: (row) => {
+                    const reporterName = row.reportedBy === user?.userId ? loggedUserName : (usersMap[row.reportedBy] || row.reportedBy || "—");
+                    const resolverName = row.resolvedBy === user?.userId ? loggedUserName : (usersMap[row.resolvedBy] || row.resolvedBy);
+
+                    return (
+                         <div>
+                              <p className="font-medium text-gray-900 line-clamp-1">{reporterName}</p>
+                              <p className="text-xs text-gray-500 line-clamp-1">
+                                   {resolverName ? `Resp: ${resolverName}` : "Sin responsable"}
+                              </p>
+                         </div>
+                    );
+               },
           },
           {
                key: "actions",
@@ -659,6 +700,7 @@ export default function IncidentsPage() {
                     isOpen={detailModalOpen}
                     onClose={() => setDetailModalOpen(false)}
                     incident={selectedIncident}
+                    usersMap={usersMap}
                />
           </div>
      );

@@ -9,6 +9,7 @@ import {
 } from "../models/disciplineModel";
 import { studentService } from "@/features/students/services/studentService";
 import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
+import { useAuth } from "@/core/auth/AuthContext";
 
 function DetailRow({ label, value }) {
      return (
@@ -19,9 +20,17 @@ function DetailRow({ label, value }) {
      );
 }
 
-export default function IncidentDetailModal({ isOpen, onClose, incident }) {
+export default function IncidentDetailModal({ isOpen, onClose, incident, usersMap = {} }) {
+     const { user } = useAuth();
      const [studentName, setStudentName] = useState("");
      const [otherStudentNames, setOtherStudentNames] = useState([]);
+
+     const loggedUserName = user
+          ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+          : "";
+
+     const displayReporter = incident?.reportedBy === user?.userId ? loggedUserName : (usersMap[incident?.reportedBy] || incident?.reportedBy);
+     const displayResolver = incident?.resolvedBy === user?.userId ? loggedUserName : (usersMap[incident?.resolvedBy] || incident?.resolvedBy);
 
      useEffect(() => {
           if (!incident?.studentId) {
@@ -153,7 +162,7 @@ export default function IncidentDetailModal({ isOpen, onClose, incident }) {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-gray-100">
-                         <DetailRow label="Reportado por" value={incident.reportedBy} />
+                         <DetailRow label="Reportado por" value={displayReporter} />
                          <DetailRow
                               label="Fecha de reporte"
                               value={
@@ -166,7 +175,7 @@ export default function IncidentDetailModal({ isOpen, onClose, incident }) {
 
                     {incident.resolvedBy && (
                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                              <DetailRow label="Asumido por" value={incident.resolvedBy} />
+                              <DetailRow label="Asumido por" value={displayResolver} />
                               <DetailRow
                                    label={incident.status === "IN_PROGRESS" ? "Fecha de asunción" : "Fecha de resolución"}
                                    value={

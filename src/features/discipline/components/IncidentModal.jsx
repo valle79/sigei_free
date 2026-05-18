@@ -21,6 +21,10 @@ export default function IncidentModal({ isOpen, onClose, incident = null, onSave
      const [students, setStudents] = useState([]);
      const [loadingStudents, setLoadingStudents] = useState(false);
 
+     const displayReporterName = !isEditing && user
+          ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+          : "";
+
      
      useEffect(() => {
           if (isOpen && user?.institutionId) {
@@ -38,14 +42,11 @@ export default function IncidentModal({ isOpen, onClose, incident = null, onSave
 
      useEffect(() => {
           if (isOpen) {
-               const reportedByName = user
-                    ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
-                    : "";
                const data = incident
                     ? { ...createEmptyIncident(), ...incident }
                     : {
                          ...createEmptyIncident(),
-                         reportedBy: reportedByName,
+                         reportedBy: user?.userId || "",
                          institutionId: user?.institutionId || "",
                     };
                setFormData(data);
@@ -70,11 +71,38 @@ export default function IncidentModal({ isOpen, onClose, incident = null, onSave
           const newErrors = {};
 
           if (!current.studentId?.trim()) newErrors.studentId = "ID del estudiante requerido";
-          if (!current.incidentDate) newErrors.incidentDate = "Fecha requerida";
+          
+          if (!current.incidentDate) {
+               newErrors.incidentDate = "Fecha requerida";
+          } else {
+               const todayStr = new Date().toISOString().split("T")[0];
+               const minDateStr = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+               if (current.incidentDate > todayStr) {
+                    newErrors.incidentDate = "La fecha no puede ser futura";
+               } else if (current.incidentDate < minDateStr) {
+                    newErrors.incidentDate = "La fecha no puede ser anterior a 2 semanas";
+               }
+          }
+
+          if (!current.incidentTime) newErrors.incidentTime = "Hora requerida";
+          
+          if (!current.academicYear) {
+               newErrors.academicYear = "Año académico requerido";
+          } else {
+               const currentYear = new Date().getFullYear();
+               if (parseInt(current.academicYear, 10) !== currentYear) {
+                    newErrors.academicYear = `El año debe ser ${currentYear}`;
+               }
+          }
+
           if (!current.incidentType) newErrors.incidentType = "Tipo de incidente requerido";
           if (!current.severityLevel) newErrors.severityLevel = "Nivel de severidad requerido";
           if (!current.description?.trim()) newErrors.description = "Descripción requerida";
           if (!current.reportedBy?.trim()) newErrors.reportedBy = "Reportado por es requerido";
+          
+          if (!current.location?.trim()) newErrors.location = "Ubicación requerida";
+          if (!current.witnesses?.trim()) newErrors.witnesses = "Testigos requeridos";
+          if (!current.immediateAction?.trim()) newErrors.immediateAction = "Acción inmediata requerida";
 
           setErrors(newErrors);
           return Object.keys(newErrors).length === 0;
@@ -113,6 +141,7 @@ export default function IncidentModal({ isOpen, onClose, incident = null, onSave
                          errors={errors}
                          students={students}
                          loadingStudents={loadingStudents}
+                         reporterName={displayReporterName}
                     />
                     <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                          <Button variant="ghost" onClick={onClose}>
