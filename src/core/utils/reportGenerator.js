@@ -66,7 +66,7 @@ export async function loadLogoBase64(url) {
                     let width = img.width;
                     let height = img.height;
 
-                    const maxSize = 150;
+                    const maxSize = 100;
                     if (width > maxSize || height > maxSize) {
                          const ratio = Math.min(maxSize / width, maxSize / height);
                          width *= ratio;
@@ -84,7 +84,7 @@ export async function loadLogoBase64(url) {
                     let quality = 0.9;
                     let dataUrl = canvas.toDataURL("image/jpeg", quality);
 
-                    while (dataUrl.length > 28000 && quality > 0.1) {
+                    while (dataUrl.length > 15000 && quality > 0.1) {
                          quality -= 0.1;
                          dataUrl = canvas.toDataURL("image/jpeg", quality);
                     }
@@ -95,16 +95,51 @@ export async function loadLogoBase64(url) {
                }
           };
           img.onerror = async () => {
-               // Si canvas/crossOrigin estricto falla (e.g. Supabase, S3 sin CORS),
-               // hacemos fetch normal del blob y lo retornamos como base64 directo.
-               // jsPDF puede insertarlo aunque pase de 21kb si es necesario
                try {
                     const res = await fetch(url);
                     const blob = await res.blob();
-                    const reader = new FileReader();
-                    reader.onload = () => resolve(reader.result);
-                    reader.onerror = () => resolve(null);
-                    reader.readAsDataURL(blob);
+                    
+                    const localImg = new Image();
+                    localImg.onload = () => {
+                         try {
+                              const canvas = document.createElement("canvas");
+                              let width = localImg.width;
+                              let height = localImg.height;
+
+                              const maxSize = 100;
+                              if (width > maxSize || height > maxSize) {
+                                   const ratio = Math.min(maxSize / width, maxSize / height);
+                                   width *= ratio;
+                                   height *= ratio;
+                              }
+
+                              canvas.width = width;
+                              canvas.height = height;
+                              const ctx = canvas.getContext("2d");
+
+                              ctx.fillStyle = "#FFFFFF";
+                              ctx.fillRect(0, 0, width, height);
+                              ctx.drawImage(localImg, 0, 0, width, height);
+
+                              let quality = 0.9;
+                              let dataUrl = canvas.toDataURL("image/jpeg", quality);
+
+                              while (dataUrl.length > 15000 && quality > 0.1) {
+                                   quality -= 0.1;
+                                   dataUrl = canvas.toDataURL("image/jpeg", quality);
+                              }
+                              resolve(dataUrl);
+                         } catch(e) {
+                              resolve(null);
+                         }
+                    };
+                    localImg.onerror = () => {
+                         const reader = new FileReader();
+                         reader.onload = () => resolve(reader.result);
+                         reader.onerror = () => resolve(null);
+                         reader.readAsDataURL(blob);
+                    };
+                    localImg.src = URL.createObjectURL(blob);
                } catch (e) {
                     resolve(null);
                }

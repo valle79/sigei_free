@@ -10,7 +10,7 @@ import IncidentDetailModal from "../components/IncidentDetailModal";
 import { useAuth } from "@/core/auth/AuthContext";
 import { studentService } from "@/features/students/services/studentService";
 import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
-import { generateIncidentsListReport, generateIncidentsCsvReport } from "../services/incidentReportService";
+import { generateIncidentsListReport, generateIncidentsCsvReport, generateIncidentDetailReport } from "../services/incidentReportService";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { userService } from "@/features/users/services/userService";
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
@@ -287,6 +287,55 @@ export default function IncidentsPage() {
           fetchAll();
      }
 
+     async function handleDownloadSingleReport(incident) {
+          try {
+               setReporting({ loading: true, format: "pdf" });
+
+               let studentName = incident.studentId;
+               let otherStudentNames = [];
+
+               try {
+                    const res = await studentService.getById(incident.studentId);
+                    const student = isSuccessResponse(res) ? extractData(res) : res;
+                    if (student) studentName = `${student.lastName || ""} ${student.motherLastName || ""} ${student.firstName || ""}`.trim();
+               } catch {}
+
+               if (incident.otherStudentsInvolved?.length) {
+                    const names = await Promise.all(
+                         incident.otherStudentsInvolved.map(id => studentService.getById(id).then(r => {
+                              const s = isSuccessResponse(r) ? extractData(r) : r;
+                              return s ? `${s.lastName || ""} ${s.motherLastName || ""} ${s.firstName || ""}`.trim() : id;
+                         }).catch(() => id))
+                    );
+                    otherStudentNames = names;
+               }
+
+               let institution = {};
+               if (user?.institutionId) {
+                    try {
+                         const instRes = await institutionService.getById(user.institutionId);
+                         const rawInst = isSuccessResponse(instRes) ? extractData(instRes) : instRes;
+                         institution = parseInstitutionFromApi(rawInst || {});
+                    } catch {}
+               }
+
+               const enrichedIncident = {
+                    ...incident,
+                    studentName,
+                    otherStudentNames,
+                    reporterName: incident.reportedBy === user?.userId ? loggedUserName : (usersMap[incident.reportedBy] || incident.reportedBy),
+                    resolverName: incident.resolvedBy === user?.userId ? loggedUserName : (usersMap[incident.resolvedBy] || incident.resolvedBy),
+               };
+
+               await generateIncidentDetailReport(enrichedIncident, institution);
+               alertSuccess("Ficha PDF generada correctamente");
+          } catch (error) {
+               alertApiError(error);
+          } finally {
+               setReporting({ loading: false, format: null });
+          }
+     }
+
      async function handleGenerateReport(format) {
           if (!activeIncidents.length) {
                alertError("No hay incidencias para generar reporte con los filtros actuales");
@@ -330,8 +379,7 @@ export default function IncidentsPage() {
                }
 
                if (format === "pdf") {
-                    await generateIncidentsListReport(incidentsWithStudentName, institution);
-                    alertSuccess("Reporte PDF generado correctamente");
+                    alertError("La generación global de PDF ha sido reemplazada por reportes individuales.");
                     return;
                }
 
@@ -467,6 +515,19 @@ export default function IncidentsPage() {
                                    <Eye className="w-4 h-4" />
                               </button>
 
+                              {/* Descargar Ficha PDF - siempre visible */}
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDownloadSingleReport(row);
+                                   }}
+                                   disabled={reporting.loading}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-50"
+                                   title="Descargar Ficha PDF"
+                              >
+                                   <FileDown className="w-4 h-4" />
+                              </button>
+
                               {/* Solo mostrar más acciones si NO está en la pestaña Invalidadas */}
                               {!isInvalidatedTab && (
                                    <>
@@ -576,12 +637,12 @@ export default function IncidentsPage() {
                                    Actualizar
                               </button>
                               <button
-                                   onClick={() => handleGenerateReport("pdf")}
+                                   onClick={() => handleGenerateReport("csv")}
                                    disabled={reporting.loading || !activeIncidents.length}
                                    className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                    <FileDown className="w-4 h-4" />
-                                   Exportar
+                                   Exportar CSV
                               </button>
                               {activeTab === "mine" && (
                                    <button
