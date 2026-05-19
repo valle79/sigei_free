@@ -115,8 +115,18 @@ export const ENDPOINTS = {
           },
      },
      GRADES: {
-          BASE: "/api/grades",
-          BY_STUDENT: (studentId) => `/api/grades/student/${studentId}`,
+          // Endpoints de Evaluaciones (Notes Microservice)
+          EVALUATIONS: {
+               BASE: "/api/v1/evaluations",
+               BY_ID: (id) => `/api/v1/evaluations/${id}`,
+               DETAILS: (id) => `/api/v1/evaluations/${id}/details`,
+               BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}`,
+               COURSES_BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}/courses`,
+               UPDATE_DETAIL: (evaluationId, detailId) => `/api/v1/evaluations/${evaluationId}/details/${detailId}`,
+               FINALIZE: (id) => `/api/v1/evaluations/${id}/finalize`,
+               CANCEL: (id) => `/api/v1/evaluations/${id}/cancel`,
+               EXISTS: "/api/v1/evaluations/exists",
+          },
      },
      REPORT_CARDS: {
           BASE: "/api/v1/reportcards",
@@ -157,7 +167,10 @@ export const ENDPOINTS = {
           COURSES_BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}/courses`,
           COMPETENCIES_BY_TEACHER_COURSE: (teacherId, courseId) => `/api/v1/evaluations/teacher/${teacherId}/course/${courseId}/competencies`,
           UPDATE_DETAIL: "/api/v1/evaluations/detail",
+          UPDATE_DETAIL_BY_ID: (evaluationId, detailId) => `/api/v1/evaluations/${evaluationId}/details/${detailId}`,
           FINALIZE: (id) => `/api/v1/evaluations/${id}/finalize`,
+          CANCEL: (id) => `/api/v1/evaluations/${id}/cancel`,
+          EXISTS: "/api/v1/evaluations/exists",
      },
      PSYCHOLOGY: {
           EVALUATIONS: {

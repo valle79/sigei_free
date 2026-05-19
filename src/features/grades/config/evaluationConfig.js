@@ -4,39 +4,54 @@
  */
 
 export const EVALUATION_ENDPOINTS = {
-  // Evaluaciones
+  // Evaluaciones (Notes Microservice) - Dentro de GRADES
   EVALUATIONS: {
     BASE: '/api/v1/evaluations',
     BY_ID: (id) => `/api/v1/evaluations/${id}`,
     DETAILS: (id) => `/api/v1/evaluations/${id}/details`,
+    BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}`,
+    COURSES_BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/v1/evaluations/teacher/${teacherId}/classroom/${classroomId}/courses`,
+    UPDATE_DETAIL: (evaluationId, detailId) => `/api/v1/evaluations/${evaluationId}/details/${detailId}`,
     FINALIZE: (id) => `/api/v1/evaluations/${id}/finalize`,
+    CANCEL: (id) => `/api/v1/evaluations/${id}/cancel`,
+    EXISTS: '/api/v1/evaluations/exists',
   },
 
-  // Aulas
+  // Boletas de Calificaciones (Notes Microservice) - Mantener REPORT_CARDS existente
+  REPORTCARDS: {
+    BASE: '/api/v1/reportcards',
+    BY_ID: (id) => `/api/v1/reportcards/${id}`,
+    BY_STUDENT: (studentId) => `/api/v1/reportcards/student/${studentId}`,
+    BY_CLASSROOM: (classroomId) => `/api/v1/reportcards/classroom/${classroomId}`,
+    BY_INSTITUTION: (institutionId) => `/api/v1/reportcards/institution/${institutionId}`,
+    BY_STATUS: (status) => `/api/v1/reportcards/status/${status}`,
+    RESTORE: (id) => `/api/v1/reportcards/${id}/restore`,
+  },
+
+  // Aulas (Institution Management Microservice)
   CLASSROOMS: {
     BASE: '/api/classrooms',
     BY_ID: (id) => `/api/classrooms/${id}`,
-    COURSES: (id) => `/api/classrooms/${id}/courses`,
+    BY_INSTITUTION: (institutionId) => `/api/classrooms/institution/${institutionId}`,
   },
 
-  // Cursos
+  // Cursos (Academic Management Microservice)
   COURSES: {
-    BASE: '/api/courses',
-    BY_ID: (id) => `/api/courses/${id}`,
-    BY_CLASSROOM: (classroomId) => `/api/courses/classroom/${classroomId}`,
-    BY_TEACHER_CLASSROOM: (teacherId, classroomId) => `/api/courses/teacher/${teacherId}/classroom/${classroomId}`,
+    BASE: '/api/v1/courses',
+    BY_ID: (id) => `/api/v1/courses/${id}`,
+    BY_INSTITUTION: (institutionId) => `/api/v1/courses/institution/${institutionId}`,
+    ACTIVE_BY_INSTITUTION: (institutionId) => `/api/v1/courses/institution/${institutionId}/active`,
   },
 
-  // Competencias
+  // Competencias (Academic Management Microservice)
   COMPETENCIES: {
-    BASE: '/api/competencies',
-    BY_ID: (id) => `/api/competencies/${id}`,
-    BY_COURSE: (courseId) => `/api/competencies/course/${courseId}`,
-    BY_COURSE_ACTIVE: (courseId) => `/api/competencies/course/${courseId}/active`,
-    BY_COURSE_TEACHER: (courseId, teacherId) => `/api/competencies/course/${courseId}/teacher/${teacherId}`,
+    BASE: '/api/v1/competencies',
+    BY_ID: (id) => `/api/v1/competencies/${id}`,
+    BY_COURSE: (courseId) => `/api/v1/competencies/course/${courseId}`,
+    ACTIVE_BY_COURSE: (courseId) => `/api/v1/competencies/course/${courseId}/active`,
   },
 
-  // Estudiantes
+  // Estudiantes (Students Microservice)
   STUDENTS: {
     BASE: '/api/students',
     BY_ID: (id) => `/api/students/${id}`,

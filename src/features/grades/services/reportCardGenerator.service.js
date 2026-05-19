@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf'
 import apiClient from '@/core/api/apiClient'
+import { ENDPOINTS } from '@/core/api/endpoints'
 import { uploadPdfToCloudinary } from '@/core/utils/cloudinaryUtils'
 import { filtrarPorPeriodo, calcularNLporCompetencia, getConclusion } from '@/core/utils/reportCardUtils'
 
@@ -12,7 +13,7 @@ export async function generarBoletaIndividual({
 }) {
   // 1️⃣ Jalar evaluaciones del aula
   const { data: evalsData } = await apiClient.get(
-    '/api/v1/evaluations/teacher/' + user.userId + '/classroom/' + classroom.id
+    ENDPOINTS.GRADES.EVALUATIONS.BY_TEACHER_CLASSROOM(user.userId, classroom.id)
   )
   const evaluaciones = Array.isArray(evalsData) ? evalsData : []
   console.log('[Boleta] Evaluaciones del aula:', evaluaciones.length)
@@ -25,7 +26,7 @@ export async function generarBoletaIndividual({
   const todosDetalles = []
   for (const ev of evsFiltradas) {
     try {
-      const { data: detalles } = await apiClient.get('/api/v1/evaluations/' + ev.id + '/details')
+      const { data: detalles } = await apiClient.get(ENDPOINTS.GRADES.EVALUATIONS.DETAILS(ev.id))
       const arr = Array.isArray(detalles) ? detalles : []
       console.log('[Boleta] Detalles evaluacion ' + ev.id + ':', arr.length, 'primer detalle:', JSON.stringify(arr[0]))
       // Buscar por studentId o student_id
