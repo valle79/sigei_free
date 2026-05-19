@@ -1,6 +1,6 @@
 const BIMESTRE_RANGES = {
   1: { startMonth: 3, startDay: 16, endMonth: 5,  endDay: 15,  label: '16 Mar - 15 May' },
-  2: { startMonth: 5, startDay: 25, endMonth: 7,  endDay: 24,  label: '25 May - 24 Jul' },
+  2: { startMonth: 5, startDay: 16, endMonth: 7,  endDay: 24,  label: '16 May - 24 Jul' },
   3: { startMonth: 8, startDay: 10, endMonth: 10, endDay: 9,   label: '10 Ago - 09 Oct' },
   4: { startMonth: 10, startDay: 19, endMonth: 12, endDay: 18, label: '19 Oct - 18 Dic' },
 }
@@ -27,8 +27,14 @@ export function getCurrentPeriodNumber(periodType) {
   // Si estamos antes del inicio del año escolar → Bloque 1
   if (month < 3 || (month === 3 && day < 16)) return 1
 
-  // Si estamos después del fin del año escolar → último bloque
-  return periodType === 'BIMESTRE' ? 4 : 3
+  // Buscar el período más cercano (entre períodos o después del último)
+  // Retornar el siguiente período que aún no ha comenzado, o el último si ya pasaron todos
+  const numPeriods = periodType === 'BIMESTRE' ? 4 : 3
+  for (const [num, range] of Object.entries(ranges)) {
+    const start = new Date(now.getFullYear(), range.startMonth - 1, range.startDay)
+    if (now < start) return Number(num)
+  }
+  return numPeriods
 }
 
 export function getPeriodLabel(periodType, periodNumber) {
@@ -56,6 +62,9 @@ const VENTANA_ESPECIAL_END   = new Date(2026, 3, 30, 23, 59, 59) // 23 de abril 
  * También se habilita durante la ventana especial del 21 al 23 de abril 2026.
  */
 export function isBoletaGenerationAllowed(periodType, periodNumber, year = new Date().getFullYear()) {
+  // TEMPORAL: habilitado para pruebas — revertir después
+  return true
+
   const now = new Date()
 
   // Ventana especial temporal (solicitud docente)
@@ -84,6 +93,28 @@ export function getBoletaWindowStart(periodType, periodNumber, year = new Date()
   const startWindow = new Date(endDate)
   startWindow.setDate(startWindow.getDate() - DIAS_HABILITACION_BOLETAS)
   return startWindow
+}
+
+/**
+ * Retorna todas las ventanas de generación de boletas para el año dado.
+ * Útil para mostrar al docente cuándo estará habilitada cada período.
+ */
+export function getAllBoletaWindows(periodType, year = new Date().getFullYear()) {
+  const ranges = periodType === 'BIMESTRE' ? BIMESTRE_RANGES : TRIMESTRE_RANGES
+  return Object.entries(ranges).map(([num, range]) => {
+    const endDate = new Date(year, range.endMonth - 1, range.endDay)
+    const startWindow = new Date(endDate)
+    startWindow.setDate(startWindow.getDate() - DIAS_HABILITACION_BOLETAS)
+    const ordinals = ['', '1°', '2°', '3°', '4°']
+    const prefix = periodType === 'BIMESTRE' ? 'Bimestre' : 'Trimestre'
+    return {
+      periodNumber: Number(num),
+      label: `${ordinals[num] || ''} ${prefix}`,
+      dateRange: range.label,
+      windowStart: startWindow,
+      windowEnd: endDate,
+    }
+  })
 }
 
 export function getPeriodDates(periodType, periodNumber, year = new Date().getFullYear()) {

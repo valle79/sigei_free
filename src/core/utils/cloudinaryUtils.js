@@ -7,6 +7,7 @@ export async function uploadPdfToCloudinary(pdfBlob, fileName) {
   formData.append('upload_preset', UPLOAD_PRESET)
   formData.append('resource_type', 'raw')
   formData.append('folder', 'sigei/boletas')
+  formData.append('public_id', fileName)
 
   const response = await fetch(
     'https://api.cloudinary.com/v1_1/' + CLOUD_NAME + '/raw/upload',

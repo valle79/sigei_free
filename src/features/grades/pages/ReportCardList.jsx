@@ -3,7 +3,7 @@ import { useAuth } from '@/core/auth/AuthContext'
 import apiClient from '@/core/api/apiClient'
 import { reportCardsService } from '../services/ReportCard.service'
 import { generarBoletaIndividual, generarBoletasMasivas } from '../services/reportCardGenerator.service'
-import { getCurrentPeriodNumber, getPeriodLabel, isBoletaGenerationAllowed, getBoletaWindowStart } from '@/core/utils/periodUtils'
+import { getCurrentPeriodNumber, getPeriodLabel, isBoletaGenerationAllowed, getBoletaWindowStart, getAllBoletaWindows } from '@/core/utils/periodUtils'
 import { ENDPOINTS } from '@/core/api/endpoints'
 import { useNavigate } from 'react-router-dom'
 import { FileText, Eye, RefreshCw, Download, Users, BookOpen, Clock, BarChart2, ArrowLeft } from 'lucide-react'
@@ -171,6 +171,7 @@ export function ReportCardList() {
 
   const [generandoReporte, setGenerandoReporte] = useState(false)
 
+
   const handleReporte = async () => {
     try {
       setGenerandoReporte(true)
@@ -202,7 +203,7 @@ export function ReportCardList() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   const generadas = Object.values(boletasPorEstudiante).filter(b =>
-    b.some(x => x.periodNumber === periodNumber && x.academicYear === academicYear)
+    b.some(x => x.periodNumber === periodNumber && x.academicYear === academicYear && x.status !== 'DELETED')
   ).length
   const pendientes = students.length - generadas
 
@@ -335,7 +336,7 @@ export function ReportCardList() {
       {!boletasHabilitadas && (
         <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
           <Clock size={18} className="text-amber-500 flex-shrink-0 mt-0.5" />
-          <div>
+          <div className="flex-1">
             <p className="text-sm font-semibold text-amber-700">Generación de boletas no disponible</p>
             <p className="text-xs text-amber-600 mt-0.5">
               Se habilitará el{' '}
@@ -346,6 +347,41 @@ export function ReportCardList() {
               </strong>
               {' '}(5 días antes del fin del {getPeriodLabel('BIMESTRE', periodNumber)}).
             </p>
+            {/* Tabla de fechas por bimestre */}
+            <details className="mt-3">
+              <summary className="text-xs text-amber-700 font-medium cursor-pointer hover:underline select-none">
+                Ver fechas de habilitación por bimestre {academicYear}
+              </summary>
+              <div className="mt-2 overflow-hidden rounded-lg border border-amber-200">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-amber-100 text-amber-800">
+                      <th className="px-3 py-1.5 text-left font-semibold">Período</th>
+                      <th className="px-3 py-1.5 text-left font-semibold">Rango del bimestre</th>
+                      <th className="px-3 py-1.5 text-left font-semibold">Boletas disponibles desde</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-amber-100 bg-white">
+                    {getAllBoletaWindows('BIMESTRE', academicYear).map(w => {
+                      const isCurrent = w.periodNumber === periodNumber
+                      return (
+                        <tr key={w.periodNumber} className={isCurrent ? 'bg-amber-50' : ''}>
+                          <td className={`px-3 py-1.5 font-medium ${isCurrent ? 'text-amber-700' : 'text-gray-600'}`}>
+                            {w.label} {isCurrent && <span className="ml-1 text-amber-500">(actual)</span>}
+                          </td>
+                          <td className="px-3 py-1.5 text-gray-500">{w.dateRange}</td>
+                          <td className="px-3 py-1.5 text-gray-600">
+                            {w.windowStart.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })}
+                            {' – '}
+                            {w.windowEnd.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </div>
         </div>
       )}
@@ -373,7 +409,7 @@ export function ReportCardList() {
             )}
             {paginated.map((student, idx) => {
               const boletas = boletasPorEstudiante[student.id] || []
-              const boletaActual = boletas.find(b => b.periodNumber === periodNumber && b.academicYear === academicYear)
+              const boletaActual = boletas.find(b => b.periodNumber === periodNumber && b.academicYear === academicYear && b.status !== 'DELETED')
               const tieneBoletaHoy = !!boletaActual
               const isGenerandoEste = generandoId === student.id
               const pdfUrl = boletaActual?.pdfUrl || null
@@ -414,6 +450,7 @@ export function ReportCardList() {
                       {pdfUrl ? (
                         <a
                           href={pdfUrl}
+                          onClick={e => { e.preventDefault(); window.open(pdfUrl + '?t=' + Date.now(), '_blank') }}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all"

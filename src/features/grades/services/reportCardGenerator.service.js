@@ -4,6 +4,46 @@ import { ENDPOINTS } from '@/core/api/endpoints'
 import { uploadPdfToCloudinary } from '@/core/utils/cloudinaryUtils'
 import { filtrarPorPeriodo, calcularNLporCompetencia, getConclusion } from '@/core/utils/reportCardUtils'
 
+const ESCUDO_URL = '/SIGEI/EscudoNacional.png'
+
+async function loadImageAsBase64(url) {
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    if (!blob.type.includes('image')) return null
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = reject
+      reader.readAsDataURL(blob)
+    })
+  } catch (_e) {
+    return null
+  }
+}
+
+async function calcularNLParaPeriodo({ evaluaciones, studentId, periodNumber, academicYear }) {
+  const evsFiltradas = filtrarPorPeriodo(evaluaciones, periodNumber, academicYear)
+  const detalles = []
+  for (const ev of evsFiltradas) {
+    try {
+      const { data } = await apiClient.get(ENDPOINTS.GRADES.EVALUATIONS.DETAILS(ev.id))
+      const arr = Array.isArray(data) ? data : []
+      const delEstudiante = arr.filter(d =>
+        String(d.studentId) === String(studentId) ||
+        String(d.student_id) === String(studentId)
+      )
+      for (const d of delEstudiante) {
+        const nivel = d.achievementLevel || d.achievement_level
+        const compId = d.competencyId || d.competency_id
+        if (compId && nivel) detalles.push({ competencyId: compId, achievementLevel: nivel })
+      }
+    } catch (_e) {}
+  }
+  return calcularNLporCompetencia(detalles)
+}
+
 export async function generarBoletaIndividual({
   student, classroom, user, institution,
   cursosConCompetencias,
@@ -11,56 +51,73 @@ export async function generarBoletaIndividual({
   observations = '', attendancePercentage = null,
   reportCardsService,
 }) {
-  // 1️⃣ Jalar evaluaciones del aula
   const { data: evalsData } = await apiClient.get(
     ENDPOINTS.GRADES.EVALUATIONS.BY_TEACHER_CLASSROOM(user.userId, classroom.id)
   )
   const evaluaciones = Array.isArray(evalsData) ? evalsData : []
-  console.log('[Boleta] Evaluaciones del aula:', evaluaciones.length)
 
-  // 2️⃣ Filtrar por período MINEDU
-  const evsFiltradas = filtrarPorPeriodo(evaluaciones, periodNumber, academicYear)
-  console.log('[Boleta] Evaluaciones filtradas por período:', evsFiltradas.length)
-
-  // 3️⃣ Jalar detalles solo del estudiante
-  const todosDetalles = []
-  for (const ev of evsFiltradas) {
-    try {
-      const { data: detalles } = await apiClient.get(ENDPOINTS.GRADES.EVALUATIONS.DETAILS(ev.id))
-      const arr = Array.isArray(detalles) ? detalles : []
-      console.log('[Boleta] Detalles evaluacion ' + ev.id + ':', arr.length, 'primer detalle:', JSON.stringify(arr[0]))
-      // Buscar por studentId o student_id
-      const filtrados = arr.filter(d => {
-        return d.studentId === student.id || d.student_id === student.id
-      })
-      todosDetalles.push(...filtrados)
-    } catch (e) {
-      console.warn('[Boleta] Error jalando detalles:', e.message)
-    }
+  const nlPorBimestre = {}
+  for (let b = 1; b <= 4; b++) {
+    nlPorBimestre[b] = await calcularNLParaPeriodo({
+      evaluaciones, studentId: student.id, periodNumber: b, academicYear
+    })
   }
+  const nlPorCompetencia = (() => {
+    // NL final solo se calcula en el 4° bimestre (promedio de los 4)
+    if (periodNumber !== 4) return {}
 
-  console.log('[Boleta] Detalles del estudiante ' + student.id + ':', todosDetalles.length)
-  console.log('[Boleta] Primer detalle estudiante:', JSON.stringify(todosDetalles[0]))
+    const resultado = {}
+    const NL_TO_NUM = { AD: 4, A: 3, B: 2, C: 1 }
+    const NUM_TO_NL = (avg) => avg >= 3.5 ? 'AD' : avg >= 2.5 ? 'A' : avg >= 1.5 ? 'B' : 'C'
 
-  // 4️⃣ Calcular NL por competencia
-  const nlPorCompetencia = calcularNLporCompetencia(todosDetalles)
-  console.log('[Boleta] NL por competencia:', JSON.stringify(nlPorCompetencia))
+    const allCompIds = new Set()
+    for (let b = 1; b <= 4; b++) {
+      Object.keys(nlPorBimestre[b] || {}).forEach(id => allCompIds.add(id))
+    }
 
-  // 5️⃣ Generar PDF
-  const pdfBlob = generarPDF({
+    allCompIds.forEach(compId => {
+      const niveles = []
+      for (let b = 1; b <= 4; b++) {
+        const nl = nlPorBimestre[b]?.[compId]
+        if (nl && NL_TO_NUM[nl]) niveles.push(NL_TO_NUM[nl])
+      }
+      if (niveles.length > 0) {
+        const avg = niveles.reduce((a, b) => a + b, 0) / niveles.length
+        resultado[compId] = NUM_TO_NL(avg)
+      }
+    })
+    return resultado
+  })()
+
+  const escudoBase64 = await loadImageAsBase64(ESCUDO_URL)
+
+  const pdfBlob = await generarPDF({
     student, classroom, user, institution,
-    cursosConCompetencias, nlPorCompetencia,
+    cursosConCompetencias,
+    nlPorBimestre, nlPorCompetencia,
     periodNumber, academicYear,
-    observations, attendancePercentage
+    observations, attendancePercentage,
+    escudoBase64,
   })
 
-  // 6️⃣ Subir a Cloudinary
-  const fileName = 'boleta_' + student.id + '_B' + periodNumber + '_' + academicYear
+  const studentFullName = `${student.lastName || ''}${student.motherLastName ? '_' + student.motherLastName : ''}_${student.firstName || ''}`.replace(/\s+/g, '_').toUpperCase()
+  const fileName = `boleta_${studentFullName}_B${periodNumber}_${academicYear}_${Date.now()}`
   const pdfUrl = await uploadPdfToCloudinary(pdfBlob, fileName)
-  console.log('[Boleta] PDF subido:', pdfUrl)
 
-  // 7️⃣ Guardar en BD
-  await reportCardsService.create({
+  // Buscar si ya existe una boleta activa para este período
+  let boletaExistenteId = null
+  try {
+    const existentes = await reportCardsService.getByStudentId(student.id)
+    const arr = Array.isArray(existentes) ? existentes : []
+    const anterior = arr.find(b =>
+      b.periodNumber === periodNumber &&
+      b.academicYear === academicYear &&
+      b.status !== 'DELETED'
+    )
+    if (anterior?.id) boletaExistenteId = anterior.id
+  } catch (_e) {}
+
+  const payload = {
     studentId: student.id,
     classroomId: classroom.id,
     institutionId: user.institutionId,
@@ -71,8 +128,13 @@ export async function generarBoletaIndividual({
     generalObservations: observations || null,
     pdfUrl,
     status: 'DRAFT'
-  })
+  }
 
+  if (boletaExistenteId) {
+    await reportCardsService.update(boletaExistenteId, payload)
+  } else {
+    await reportCardsService.create(payload)
+  }
   return pdfUrl
 }
 
@@ -81,6 +143,7 @@ export async function generarBoletasMasivas({
   cursosConCompetencias, periodNumber, academicYear,
   reportCardsService, onProgress,
 }) {
+  const escudoBase64 = await loadImageAsBase64(ESCUDO_URL)
   const resultados = []
   for (let i = 0; i < students.length; i++) {
     const student = students[i]
@@ -89,233 +152,310 @@ export async function generarBoletasMasivas({
       const pdfUrl = await generarBoletaIndividual({
         student, classroom, user, institution,
         cursosConCompetencias, periodNumber, academicYear,
-        reportCardsService,
+        reportCardsService, escudoBase64,
       })
-      resultados.push({ studentId: student.id, nombre: student.lastName + ' ' + student.firstName, success: true, pdfUrl })
+      resultados.push({ studentId: student.id, success: true, pdfUrl })
     } catch (err) {
-      console.error('Error boleta ' + student.id + ':', err)
-      resultados.push({ studentId: student.id, nombre: student.lastName + ' ' + student.firstName, success: false, error: err.message })
+      resultados.push({ studentId: student.id, success: false, error: err.message })
     }
   }
   return resultados
 }
 
-function generarPDF({
+// ─────────────────────────────────────────────────────────────────────────────
+// GENERADOR PDF — FORMATO MINEDU — PORTRAIT A4
+// ─────────────────────────────────────────────────────────────────────────────
+async function generarPDF({
   student, classroom, user, institution,
-  cursosConCompetencias, nlPorCompetencia,
+  cursosConCompetencias,
+  nlPorBimestre, nlPorCompetencia,
   periodNumber, academicYear,
-  observations, attendancePercentage
+  observations, attendancePercentage,
+  escudoBase64,
 }) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  const pageW = 210
-  const margin = 12
-  const contentW = pageW - margin * 2
-  let y = 0
+  const PW = 210
+  const PH = 297
+  const M = 10          // margen
+  const CW = PW - M * 2 // ancho útil = 190mm
 
-  // ── HEADER ──
-  doc.setFillColor(25, 60, 130)
-  doc.rect(0, 0, pageW, 30, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(11)
-  doc.text('INFORME DE PROGRESO DE LAS COMPETENCIAS DEL ESTUDIANTE', pageW / 2, 10, { align: 'center' })
-  doc.setFontSize(10)
-  doc.text('AÑO LECTIVO ' + academicYear, pageW / 2, 18, { align: 'center' })
-  doc.setFontSize(8)
-  doc.text(institution ? institution.name || 'Institución Educativa' : 'Institución Educativa', pageW / 2, 25, { align: 'center' })
+  // ── utilidades ──────────────────────────────────────────────────────────────
+  const setFont = (bold, size, color = [0, 0, 0]) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal')
+    doc.setFontSize(size)
+    doc.setTextColor(...color)
+  }
 
-  y = 35
-  doc.setTextColor(0, 0, 0)
+  // Dibuja una celda con borde, relleno opcional y texto centrado/izquierda
+  const cell = (txt, x, y, w, h, opts = {}) => {
+    const { bold = false, size = 6.5, align = 'left', fill = null, color = [0,0,0], vpad = 1.5 } = opts
+    doc.setDrawColor(80, 80, 80)
+    if (fill) { doc.setFillColor(...fill); doc.rect(x, y, w, h, 'FD') }
+    else doc.rect(x, y, w, h)
+    setFont(bold, size, color)
+    const lines = doc.splitTextToSize(String(txt ?? ''), w - 2)
+    const lh = size * 0.38
+    const totalTH = lines.length * lh
+    const ty = y + h / 2 - totalTH / 2 + lh - 0.5
+    lines.forEach((l, i) => {
+      if (align === 'center') doc.text(l, x + w / 2, ty + i * lh, { align: 'center' })
+      else doc.text(l, x + vpad + 1, ty + i * lh)
+    })
+    doc.setTextColor(0, 0, 0)
+  }
 
-  // ── DATOS INSTITUCIÓN ──
-  doc.setFillColor(235, 240, 255)
-  doc.rect(margin, y, contentW, 18, 'F')
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  doc.text('DRE: ' + (institution ? institution.dre || '—' : '—'), margin + 2, y + 5)
-  doc.text('UGEL: ' + (institution ? institution.ugel || '—' : '—'), margin + 80, y + 5)
-  doc.text('Nivel: ' + (institution ? institution.institutionLevel || (classroom ? classroom.classroomAge || '—' : '—') : '—'), margin + 2, y + 11)
-  doc.text('Código Modular: ' + (institution ? institution.modularCode || '—' : '—'), margin + 80, y + 11)
-  doc.text('Institución educativa: ' + (institution ? institution.name || '—' : '—'), margin + 2, y + 17)
+  // ── ENCABEZADO ──────────────────────────────────────────────────────────────
+  let y = M
 
-  y += 22
+  // Escudo (izquierda)
+  if (escudoBase64 && escudoBase64.startsWith('data:image')) {
+    try {
+      doc.addImage(escudoBase64, 'PNG', M, y, 18, 22)
+    } catch (_e) {
+      // fallback silencioso si la imagen falla
+    }
+  }
 
-  // ── DATOS ESTUDIANTE ──
-  doc.setFillColor(245, 245, 255)
-  doc.rect(margin, y, contentW, 22, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
-  doc.text('Apellidos y nombres del estudiante:', margin + 2, y + 6)
-  doc.setFont('helvetica', 'normal')
-  doc.text((student ? student.lastName || '' : '') + ' ' + (student ? student.motherLastName || '' : '') + ', ' + (student ? student.firstName || '' : ''), margin + 65, y + 6)
-  doc.setFont('helvetica', 'bold')
-  doc.text('Código del estudiante:', margin + 2, y + 12)
-  doc.setFont('helvetica', 'normal')
-  doc.text(student ? student.cui || '—' : '—', margin + 45, y + 12)
-  doc.setFont('helvetica', 'bold')
-  doc.text('DNI:', margin + 90, y + 12)
-  doc.setFont('helvetica', 'normal')
-  doc.text(student ? student.documentNumber || '—' : '—', margin + 100, y + 12)
-  doc.setFont('helvetica', 'bold')
-  doc.text('Apellidos y nombres del docente:', margin + 2, y + 18)
-  doc.setFont('helvetica', 'normal')
-  doc.text((user ? user.lastName || '' : '') + ', ' + (user ? user.firstName || '' : ''), margin + 65, y + 18)
+  // Bloque central de texto
+  setFont(true, 7.5, [0, 0, 0])
+  doc.text('MINISTERIO DE EDUCACIÓN', PW / 2, y + 5, { align: 'center' })
+  setFont(false, 6.5)
+  doc.text('REPÚBLICA DEL PERÚ', PW / 2, y + 9.5, { align: 'center' })
+  setFont(true, 8.5)
+  doc.text('INFORME DE PROGRESO DE LAS COMPETENCIAS', PW / 2, y + 15, { align: 'center' })
+  doc.text('DEL ESTUDIANTE - ' + academicYear, PW / 2, y + 20, { align: 'center' })
 
   y += 26
 
-  // ── CABECERA TABLA ──
-  const colArea = 32
-  const colComp = 80
-  const colNL = 18
-  const colConc = contentW - colArea - colComp - colNL
+  // ── DATOS INSTITUCIÓN ──────────────────────────────────────────────────────
+  const rH = 6   // row height
+  const lW = 28  // label width
+  const vW = 67  // value width  (dos columnas → lW+vW+lW+vW = 190)
 
-  doc.setFillColor(25, 60, 130)
-  doc.rect(margin, y, contentW, 10, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7.5)
-  doc.text('Área curricular', margin + colArea / 2, y + 6.5, { align: 'center' })
-  doc.text('Competencias', margin + colArea + colComp / 2, y + 6.5, { align: 'center' })
-  doc.text('NL', margin + colArea + colComp + colNL / 2, y + 6.5, { align: 'center' })
-  doc.text('Conclusión descriptiva', margin + colArea + colComp + colNL + colConc / 2, y + 6.5, { align: 'center' })
+  // fila 1
+  cell('DRE:', M, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(institution?.dre || '—', M + lW, y, vW, rH)
+  cell('UGEL:', M + lW + vW, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(institution?.ugel || '—', M + lW * 2 + vW, y, vW, rH)
+  y += rH
 
-  y += 10
-  doc.setTextColor(0, 0, 0)
+  // fila 2
+  cell('Nivel:', M, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(institution?.institutionLevel || classroom?.classroomAge || '—', M + lW, y, vW, rH)
+  cell('Código Modular:', M + lW + vW, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(institution?.modularCode || '—', M + lW * 2 + vW, y, vW, rH)
+  y += rH
 
-  // ── FILAS POR CURSO Y COMPETENCIA ──
-  cursosConCompetencias.forEach((curso, ci) => {
-    const rowHeight = 8
-    const compCount = curso.competencies ? curso.competencies.length : 0
-    if (!compCount) return
+  // fila 3 — IE ocupa todo el ancho
+  cell('Institución educativa:', M, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(institution?.name || '—', M + lW, y, CW - lW, rH)
+  y += rH + 1
 
-    const areaH = compCount * rowHeight
-    const bgArea = ci % 2 === 0 ? [240, 244, 255] : [248, 248, 255]
+  // ── DATOS ESTUDIANTE ──────────────────────────────────────────────────────
+  const studentName = [student?.lastName, student?.motherLastName].filter(Boolean).join(' ') + ', ' + (student?.firstName || '')
+  const teacherName = [user?.lastName, user?.firstName].filter(Boolean).join(', ')
+  const gradoSeccion = (classroom?.classroomAge || '—') + '   Sección: ' + (classroom?.classroomName || '—')
 
-    doc.setFillColor(bgArea[0], bgArea[1], bgArea[2])
-    doc.rect(margin, y, colArea, areaH, 'F')
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
-    const areaLines = doc.splitTextToSize(curso.name.toUpperCase(), colArea - 2)
-    const areaTextY = y + areaH / 2 - (areaLines.length * 3) / 2 + 3
-    areaLines.forEach((line, li) => {
-      doc.text(line, margin + colArea / 2, areaTextY + li * 3.5, { align: 'center' })
-    })
+  cell('Grado:', M, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(gradoSeccion, M + lW, y, CW - lW, rH)
+  y += rH
 
-    curso.competencies.forEach((comp, idx) => {
-      const rowY = y + idx * rowHeight
-      const nl = nlPorCompetencia[comp.id] || '—'
-      const conclusion = nl !== '—' ? getConclusion(nl) : ''
+  cell('Apellidos y nombres del estudiante:', M, y, lW + 20, rH, { bold: true, fill: [235,240,250] })
+  cell(studentName, M + lW + 20, y, CW - lW - 20, rH)
+  y += rH
 
-      const bgRow = idx % 2 === 0 ? [252, 252, 255] : [245, 245, 255]
-      doc.setFillColor(bgRow[0], bgRow[1], bgRow[2])
-      doc.rect(margin + colArea, rowY, colComp, rowHeight, 'F')
-      doc.rect(margin + colArea + colComp, rowY, colNL, rowHeight, 'F')
-      doc.rect(margin + colArea + colComp + colNL, rowY, colConc, rowHeight, 'F')
+  cell('Código del estudiante:', M, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(student?.cui || '—', M + lW, y, vW - 10, rH)
+  cell('DNI:', M + lW + vW - 10, y, 14, rH, { bold: true, fill: [235,240,250] })
+  cell(student?.documentNumber || '—', M + lW + vW + 4, y, CW - lW - vW - 4, rH)
+  y += rH
 
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(6.5)
-      doc.setTextColor(0, 0, 0)
-      const compLines = doc.splitTextToSize(comp.name, colComp - 3)
-      doc.text(compLines[0], margin + colArea + 2, rowY + 5)
+  cell('Apellidos y nombres del docente o tutor:', M, y, lW + 20, rH, { bold: true, fill: [235,240,250] })
+  cell(teacherName, M + lW + 20, y, CW - lW - 20, rH)
+  y += rH + 2
 
-      const nlColors = {
-        AD: [0, 130, 0],
-        A: [0, 80, 180],
-        B: [180, 120, 0],
-        C: [180, 0, 0],
-        '—': [150, 150, 150]
+  // ── TABLA DE COMPETENCIAS ──────────────────────────────────────────────────
+  // Ancho total = 190mm
+  // Área(25) | Competencias(55) | [B1 NL(7) + B1 Conc(20)] × 4 | NL Final(8)
+  // = 25 + 55 + 4×27 + 8 = 196 → ajustamos Competencias a 49
+  const cA = 25   // área
+  const cC = 49   // competencia
+  const cNL = 7   // NL por bimestre
+  const cD = 20   // conclusión por bimestre
+  const cF = 8    // NL final
+  // total = 25+49+4*(7+20)+8 = 25+49+108+8 = 190 ✓
+
+  const hH1 = 7   // header fila 1
+  const hH2 = 6   // header fila 2
+  const hFill = [210, 225, 245]
+  const hFill2 = [225, 235, 250]
+
+  // Cabecera fila 1
+  cell('Área\ncurricular', M, y, cA, hH1 + hH2, { bold: true, size: 6, align: 'center', fill: hFill })
+  cell('Competencias', M + cA, y, cC, hH1 + hH2, { bold: true, size: 6, align: 'center', fill: hFill })
+
+  let bx = M + cA + cC
+  for (let b = 1; b <= 4; b++) {
+    cell(b + '° BIMESTRE', bx, y, cNL + cD, hH1, { bold: true, size: 6, align: 'center', fill: hFill })
+    cell('NL', bx, y + hH1, cNL, hH2, { bold: true, size: 5.5, align: 'center', fill: hFill2 })
+    cell('Conclusión descriptiva', bx + cNL, y + hH1, cD, hH2, { bold: true, size: 5, align: 'center', fill: hFill2 })
+    bx += cNL + cD
+  }
+  cell('NL\nfinal', bx, y, cF, hH1 + hH2, { bold: true, size: 5.5, align: 'center', fill: hFill })
+
+  y += hH1 + hH2
+
+  // ── FILAS ──────────────────────────────────────────────────────────────────
+  const rHc = 7.5  // row height competencia
+  const NL_COLOR = { AD: [0,120,0], A: [0,70,160], B: [160,100,0], C: [160,0,0] }
+
+  const TRANSVERSAL_KW = ['tic', 'entornos virtuales', 'aprendizaje de manera autónoma', 'gestiona su aprendizaje']
+  const cursosNorm = cursosConCompetencias
+  const cursosTrans = []
+
+  const checkPage = (needed) => {
+    if (y + needed > PH - 50) { doc.addPage(); y = M }
+  }
+
+  const drawRows = (cursos) => {
+    cursos.forEach((curso, ci) => {
+      const comps = curso.competencies || []
+      const rowCount = comps.length || 1
+      checkPage(rowCount * rHc)
+      const aH = rowCount * rHc
+      const aFill = ci % 2 === 0 ? [245, 248, 255] : [255, 255, 255]
+      cell(curso.name.toUpperCase(), M, y, cA, aH, { bold: true, size: 5, align: 'center', fill: aFill })
+
+      if (!comps.length) {
+        // Curso sin competencias — fila vacía
+        const rFill = [250, 252, 255]
+        cell('', M + cA, y, cC, rHc, { size: 5.5, fill: rFill })
+        let cx = M + cA + cC
+        for (let b = 1; b <= 4; b++) {
+          cell('', cx, y, cNL, rHc, { fill: rFill })
+          cell('', cx + cNL, y, cD, rHc, { fill: rFill })
+          cx += cNL + cD
+        }
+        cell('', cx, y, cF, rHc, { fill: rFill })
+        y += rHc
+        return
       }
-      const nlColor = nlColors[nl] || [0, 0, 0]
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(7)
-      doc.setTextColor(nlColor[0], nlColor[1], nlColor[2])
-      doc.text(nl, margin + colArea + colComp + colNL / 2, rowY + 5, { align: 'center' })
 
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(5.5)
-      doc.setTextColor(60, 60, 60)
-      if (conclusion) {
-        const concLines = doc.splitTextToSize(conclusion, colConc - 3)
-        doc.text(concLines[0], margin + colArea + colComp + colNL + 2, rowY + 5)
-      }
+      comps.forEach((comp, idx) => {
+        const ry = y + idx * rHc
+        const rFill = idx % 2 === 0 ? [250, 252, 255] : [255, 255, 255]
+        cell(comp.name, M + cA, ry, cC, rHc, { size: 5.5, fill: rFill })
 
-      doc.setTextColor(0, 0, 0)
+        let cx = M + cA + cC
+        for (let b = 1; b <= 4; b++) {
+          const nl = nlPorBimestre[b]?.[comp.id] || ''
+          const conc = nl ? getConclusion(nl) : ''
+          const nlCol = NL_COLOR[nl] || [0, 0, 0]
+          cell(nl, cx, ry, cNL, rHc, { bold: true, size: 6.5, align: 'center', fill: rFill, color: nlCol })
+          cell(conc, cx + cNL, ry, cD, rHc, { size: 4, fill: rFill })
+          cx += cNL + cD
+        }
+        const nlF = nlPorCompetencia?.[comp.id] || ''
+        const nlFCol = NL_COLOR[nlF] || [0, 0, 0]
+        cell(nlF, cx, ry, cF, rHc, { bold: true, size: 6.5, align: 'center', fill: rFill, color: nlFCol })
+      })
+      y += aH
     })
+  }
 
-    doc.setDrawColor(200, 200, 220)
-    doc.rect(margin, y, colArea, areaH)
-    doc.rect(margin + colArea, y, colComp, areaH)
-    doc.rect(margin + colArea + colComp, y, colNL, areaH)
-    doc.rect(margin + colArea + colComp + colNL, y, colConc, areaH)
+  drawRows(cursosNorm)
 
-    y += areaH + 1
-
-    if (y > 265) {
-      doc.addPage()
-      y = 15
+  // Competencias transversales
+  if (cursosTrans.length) {
+    const transComps = cursosTrans.flatMap(c => c.competencies || [])
+    if (transComps.length) {
+      checkPage(transComps.length * rHc + 4)
+      const tH = transComps.length * rHc
+      cell('Competencias transversales / No asociada(s) a área(s)', M, y, cA + cC, tH, { bold: true, size: 5, align: 'center', fill: [230, 238, 252] })
+      transComps.forEach((comp, idx) => {
+        const ry = y + idx * rHc
+        const rFill = [242, 246, 255]
+        let cx = M + cA + cC
+        for (let b = 1; b <= 4; b++) {
+          const nl = nlPorBimestre[b]?.[comp.id] || ''
+          const conc = nl ? getConclusion(nl) : ''
+          const nlCol = NL_COLOR[nl] || [0, 0, 0]
+          cell(nl, cx, ry, cNL, rHc, { bold: true, size: 6.5, align: 'center', fill: rFill, color: nlCol })
+          cell(conc, cx + cNL, ry, cD, rHc, { size: 4, fill: rFill })
+          cx += cNL + cD
+        }
+        const nlF = nlPorCompetencia?.[comp.id] || ''
+        const nlFCol = NL_COLOR[nlF] || [0, 0, 0]
+        cell(nlF, M + cA + cC + 4 * (cNL + cD), ry, cF, rHc, { bold: true, size: 6.5, align: 'center', fill: [242,246,255], color: nlFCol })
+      })
+      y += tH
     }
+  }
+
+  y += 4
+
+  // ── LEYENDA ────────────────────────────────────────────────────────────────
+  checkPage(20)
+  const lvls = [
+    { code: 'AD', label: 'LOGRO DESTACADO', desc: 'El estudiante evidencia un nivel superior a lo esperado respecto a la competencia. Demuestra aprendizajes que van más allá del nivel esperado.', col: [0,120,0] },
+    { code: 'A',  label: 'LOGRO ESPERADO',  desc: 'El estudiante evidencia el nivel esperado respecto a la competencia, demostrando manejo satisfactorio en todas las tareas propuestas y en el tiempo programado.', col: [0,70,160] },
+    { code: 'B',  label: 'EN PROCESO',      desc: 'El estudiante está próximo o cerca al nivel esperado respecto a la competencia, para lo cual requiere acompañamiento durante un tiempo razonable para lograrlo.', col: [160,100,0] },
+    { code: 'C',  label: 'EN INICIO',       desc: 'El estudiante muestra progreso mínimo en una competencia de acuerdo al nivel esperado. Evidencia con frecuencia dificultades en el desarrollo de las tareas, por lo que necesita mayor tiempo de acompañamiento e intervención del docente.', col: [160,0,0] },
+  ]
+  const lW2 = CW / 4
+  const lH = 16
+  lvls.forEach((lv, i) => {
+    const lx = M + i * lW2
+    cell(lv.code, lx, y, 10, lH, { bold: true, size: 9, align: 'center', fill: [245,245,245], color: lv.col })
+    cell(lv.label + '\n' + lv.desc, lx + 10, y, lW2 - 10, lH, { size: 4.5, fill: [252,252,252] })
   })
+  y += lH + 3
 
-  y += 5
-
-  // ── LEYENDA ──
-  if (y > 240) { doc.addPage(); y = 15 }
-  doc.setFillColor(240, 244, 255)
-  doc.rect(margin, y, contentW, 24, 'F')
-  doc.setFontSize(7)
-  doc.setFont('helvetica', 'bold')
-  doc.text('ESCALA DE CALIFICACIÓN:', margin + 2, y + 6)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(0, 130, 0)
-  doc.text('AD - Logro Destacado: El estudiante evidencia un nivel superior a lo esperado.', margin + 2, y + 11)
-  doc.setTextColor(0, 80, 180)
-  doc.text('A - Logro Esperado: El estudiante evidencia el nivel esperado.', margin + 2, y + 16)
-  doc.setTextColor(180, 120, 0)
-  doc.text('B - En Proceso: El estudiante está próximo al nivel esperado.', margin + 2, y + 21)
-  doc.setTextColor(180, 0, 0)
-  doc.text('C - En Inicio: El estudiante muestra un progreso mínimo.', margin + 100, y + 11)
-  doc.setTextColor(0, 0, 0)
-
-  y += 28
-
-  // ── ASISTENCIA ──
-  if (attendancePercentage) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.text('Porcentaje de asistencia: ' + attendancePercentage + '%', margin, y)
-    y += 7
+  // ── ASISTENCIA ─────────────────────────────────────────────────────────────
+  checkPage(30)
+  const aCols = [18, 28, 28, 28, 28]  // total = 130
+  const aHdr = ['Período', 'Inasistencias\nJustificadas', 'Inasistencias\nInjustificadas', 'Tardanzas\nJustificadas', 'Tardanzas\nInjustificadas']
+  let ax = M
+  aHdr.forEach((h, i) => {
+    cell(h, ax, y, aCols[i], 10, { bold: true, size: 5.5, align: 'center', fill: [225,235,250] })
+    ax += aCols[i]
+  })
+  y += 10
+  for (let b = 1; b <= 4; b++) {
+    ax = M
+    ;['B' + b, '—', '—', '—', '—'].forEach((v, i) => {
+      cell(v, ax, y, aCols[i], 6, { size: 6, align: 'center' })
+      ax += aCols[i]
+    })
+    y += 6
   }
+  y += 3
 
-  // ── OBSERVACIONES ──
-  if (observations) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.text('Observaciones generales:', margin, y)
-    y += 5
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    const obsLines = doc.splitTextToSize(observations, contentW)
-    doc.text(obsLines, margin, y)
-    y += obsLines.length * 4.5 + 5
-  }
+  // ── COMENTARIO + SITUACIÓN ─────────────────────────────────────────────────
+  checkPage(20)
+  const halfW = CW / 2 - 1
+  cell('Comentario General', M, y, halfW, 6, { bold: true, size: 6.5, fill: [235,240,250] })
+  cell('Situación al finalizar el período lectivo', M + halfW + 2, y, halfW, 6, { bold: true, size: 6.5, fill: [235,240,250] })
+  y += 6
+  cell(observations || '', M, y, halfW, 12, { size: 6 })
+  cell('', M + halfW + 2, y, halfW, 12)
+  y += 16
 
-  y += 8
+  // ── FIRMAS ─────────────────────────────────────────────────────────────────
+  checkPage(18)
+  doc.setDrawColor(0)
+  doc.line(M + 10, y, M + 70, y)
+  doc.line(PW - M - 70, y, PW - M - 10, y)
+  setFont(false, 6.5)
+  doc.text('Firma del Docente o Tutor(a)', M + 40, y + 4, { align: 'center' })
+  doc.text('Firma y sello del Director(a)', PW - M - 40, y + 4, { align: 'center' })
+  y += 10
 
-  // ── FIRMAS ──
-  if (y > 265) { doc.addPage(); y = 20 }
-  doc.setDrawColor(0, 0, 0)
-  doc.line(margin, y, margin + 65, y)
-  doc.line(pageW - margin - 65, y, pageW - margin, y)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
-  doc.text('Firma del Docente o Tutor(a)', margin + 32, y + 5, { align: 'center' })
-  doc.text('Firma y sello del Director(a)', pageW - margin - 32, y + 5, { align: 'center' })
-
-  // ── FECHA EMISIÓN ──
-  doc.setFontSize(6.5)
-  doc.setTextColor(140, 140, 140)
-  const fechaEmision = new Date().toLocaleDateString('es-PE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-  doc.text('Fecha de Emisión: ' + fechaEmision, pageW / 2, 292, { align: 'center' })
+  // ── PIE ────────────────────────────────────────────────────────────────────
+  setFont(false, 5.5, [130, 130, 130])
+  const fecha = new Date().toLocaleDateString('es-PE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+  doc.text('Fecha de Emisión: ' + fecha, PW / 2, y + 4, { align: 'center' })
+  doc.text('Versión del SIGEI: ' + academicYear + '.1', PW / 2, y + 8, { align: 'center' })
 
   return doc.output('blob')
 }
