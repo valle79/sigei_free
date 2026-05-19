@@ -194,7 +194,7 @@ export function AcademicPeriodList({
       </div>
 
       {/* Lista de períodos - Grid responsivo */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {filteredPeriods.map((period) => {
           const enrollmentStatus = getEnrollmentPeriodStatus(period);
           const isExpanded = selectedPeriod === period.id;
@@ -209,38 +209,38 @@ export function AcademicPeriodList({
               className="bg-white rounded-2xl shadow-lg border-2 border-gray-100 hover:shadow-2xl hover:border-blue-200 transition-all duration-300 overflow-hidden group"
             >
               {/* Header del Card con gradiente */}
-              <div className="relative bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-700 p-6 text-white overflow-hidden">
+              <div className="relative bg-gradient-to-br from-blue-500 via-blue-600 to-blue-700 p-5 text-white overflow-hidden">
                 {/* Patrón decorativo de fondo */}
                 <div className="absolute inset-0 opacity-10">
-                  <div className="absolute top-0 right-0 w-40 h-40 bg-white rounded-full -mr-20 -mt-20"></div>
-                  <div className="absolute bottom-0 left-0 w-32 h-32 bg-white rounded-full -ml-16 -mb-16"></div>
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-white rounded-full -mr-16 -mt-16"></div>
+                  <div className="absolute bottom-0 left-0 w-24 h-24 bg-white rounded-full -ml-12 -mb-12"></div>
                 </div>
                 
                 <div className="relative z-10">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex-1 pr-4">
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
-                          <Calendar className="flex-shrink-0" size={24} />
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1 pr-2">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="p-1.5 bg-white/20 rounded-lg backdrop-blur-sm">
+                          <Calendar className="flex-shrink-0" size={18} />
                         </div>
-                        <h3 className="text-xl font-bold leading-tight">{period.periodName}</h3>
+                        <h3 className="text-base font-bold leading-tight line-clamp-2">{period.periodName}</h3>
                       </div>
-                      <p className="text-blue-100 text-sm font-medium flex items-center gap-2">
-                        <Clock size={14} />
-                        Año Académico {period.academicYear}
+                      <p className="text-blue-100 text-xs font-medium flex items-center gap-1.5">
+                        <Clock size={12} />
+                        Año {period.academicYear}
                       </p>
                     </div>
                     
-                    <div className="flex flex-col gap-2 items-end flex-shrink-0">
+                    <div className="flex flex-col gap-1.5 items-end flex-shrink-0">
                       <span
-                        className={`px-3 py-1.5 text-xs font-bold rounded-full shadow-lg backdrop-blur-sm ${getStatusBadgeClass(
+                        className={`px-2 py-1 text-xs font-bold rounded-full shadow-lg backdrop-blur-sm ${getStatusBadgeClass(
                           period.status
                         )}`}
                       >
                         {PERIOD_STATUS_LABELS[period.status] || period.status}
                       </span>
                       <span
-                        className={`px-3 py-1.5 text-xs font-bold rounded-full shadow-lg backdrop-blur-sm ${getEnrollmentStatusBadgeClass(
+                        className={`px-2 py-1 text-xs font-bold rounded-full shadow-lg backdrop-blur-sm ${getEnrollmentStatusBadgeClass(
                           enrollmentStatus
                         )}`}
                       >
@@ -250,10 +250,10 @@ export function AcademicPeriodList({
                   </div>
 
                   {/* Contador de matrículas */}
-                  <div className="flex items-center gap-2 mt-4 pt-4 border-t border-white/20">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white/20 rounded-lg backdrop-blur-sm">
-                      <Users size={16} />
-                      <span className="text-sm font-bold">
+                  <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/20">
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/20 rounded-lg backdrop-blur-sm">
+                      <Users size={14} />
+                      <span className="text-xs font-bold">
                         {loadingCounts ? "..." : enrollmentCount}
                       </span>
                       <span className="text-xs opacity-90">
@@ -261,8 +261,8 @@ export function AcademicPeriodList({
                       </span>
                     </div>
                     {hasEnrollments && (
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/30 rounded-lg backdrop-blur-sm">
-                        <Lock size={14} />
+                      <div className="flex items-center gap-1 px-2.5 py-1 bg-yellow-500/30 rounded-lg backdrop-blur-sm">
+                        <Lock size={12} />
                         <span className="text-xs font-medium">Protegido</span>
                       </div>
                     )}
@@ -271,40 +271,38 @@ export function AcademicPeriodList({
               </div>
 
               {/* Contenido del Card */}
-              <div className="p-6">
-                <div className="grid grid-cols-1 gap-4">
+              <div className="p-4">
+                <div className="grid grid-cols-1 gap-3">
                   {/* Período Académico */}
-                  <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-4 rounded-xl border border-gray-200 hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-1.5 bg-blue-100 rounded-lg">
-                        <Calendar size={16} className="text-blue-600" />
+                  <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <div className="p-1 bg-blue-100 rounded">
+                        <Calendar size={12} className="text-blue-600" />
                       </div>
-                      <h4 className="font-semibold text-gray-900">Período Académico</h4>
+                      <h4 className="font-semibold text-gray-900 text-xs">Período Académico</h4>
                     </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm bg-white px-3 py-2 rounded-lg">
-                        <span className="text-gray-600 flex items-center gap-2">
-                          <Clock size={14} className="text-gray-400" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs bg-white px-2 py-1.5 rounded">
+                        <span className="text-gray-600 flex items-center gap-1">
+                          <Clock size={10} className="text-gray-400" />
                           Inicio:
                         </span>
                         <span className="font-semibold text-gray-900">
                           {new Date(period.startDate).toLocaleDateString("es-PE", { 
                             day: '2-digit', 
-                            month: 'short', 
-                            year: 'numeric' 
+                            month: 'short'
                           })}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-sm bg-white px-3 py-2 rounded-lg">
-                        <span className="text-gray-600 flex items-center gap-2">
-                          <Clock size={14} className="text-gray-400" />
+                      <div className="flex items-center justify-between text-xs bg-white px-2 py-1.5 rounded">
+                        <span className="text-gray-600 flex items-center gap-1">
+                          <Clock size={10} className="text-gray-400" />
                           Fin:
                         </span>
                         <span className="font-semibold text-gray-900">
                           {new Date(period.endDate).toLocaleDateString("es-PE", { 
                             day: '2-digit', 
-                            month: 'short', 
-                            year: 'numeric' 
+                            month: 'short'
                           })}
                         </span>
                       </div>
@@ -312,37 +310,35 @@ export function AcademicPeriodList({
                   </div>
 
                   {/* Período de Matrícula */}
-                  <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-200 hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-1.5 bg-blue-200 rounded-lg">
-                        <Users size={16} className="text-blue-700" />
+                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-3 rounded-lg border border-blue-200">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <div className="p-1 bg-blue-200 rounded">
+                        <Users size={12} className="text-blue-700" />
                       </div>
-                      <h4 className="font-semibold text-gray-900">Período de Matrícula</h4>
+                      <h4 className="font-semibold text-gray-900 text-xs">Período de Matrícula</h4>
                     </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm bg-white px-3 py-2 rounded-lg">
-                        <span className="text-gray-600 flex items-center gap-2">
-                          <Clock size={14} className="text-gray-400" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs bg-white px-2 py-1.5 rounded">
+                        <span className="text-gray-600 flex items-center gap-1">
+                          <Clock size={10} className="text-gray-400" />
                           Inicio:
                         </span>
                         <span className="font-semibold text-gray-900">
                           {new Date(period.enrollmentPeriodStart).toLocaleDateString("es-PE", { 
                             day: '2-digit', 
-                            month: 'short', 
-                            year: 'numeric' 
+                            month: 'short'
                           })}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-sm bg-white px-3 py-2 rounded-lg">
-                        <span className="text-gray-600 flex items-center gap-2">
-                          <Clock size={14} className="text-gray-400" />
+                      <div className="flex items-center justify-between text-xs bg-white px-2 py-1.5 rounded">
+                        <span className="text-gray-600 flex items-center gap-1">
+                          <Clock size={10} className="text-gray-400" />
                           Fin:
                         </span>
                         <span className="font-semibold text-gray-900">
                           {new Date(period.enrollmentPeriodEnd).toLocaleDateString("es-PE", { 
                             day: '2-digit', 
-                            month: 'short', 
-                            year: 'numeric' 
+                            month: 'short'
                           })}
                         </span>
                       </div>
@@ -352,20 +348,19 @@ export function AcademicPeriodList({
 
                 {/* Matrícula Tardía (si aplica) */}
                 {period.allowLateEnrollment && period.lateEnrollmentEndDate && (
-                  <div className="mt-4 bg-gradient-to-r from-orange-50 to-amber-50 p-4 rounded-xl border-2 border-orange-200">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="p-1.5 bg-orange-200 rounded-lg">
-                        <AlertCircle size={16} className="text-orange-700" />
+                  <div className="mt-3 bg-gradient-to-r from-yellow-50 to-yellow-100 p-3 rounded-lg border border-yellow-200">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <div className="p-1 bg-yellow-200 rounded">
+                        <AlertCircle size={12} className="text-yellow-700" />
                       </div>
-                      <h4 className="font-semibold text-gray-900">Matrícula Tardía Habilitada</h4>
+                      <h4 className="font-semibold text-gray-900 text-xs">Matrícula Tardía</h4>
                     </div>
-                    <p className="text-sm text-gray-700 ml-9">
-                      Disponible hasta el{" "}
-                      <span className="font-bold text-orange-700">
+                    <p className="text-xs text-gray-700">
+                      Hasta el{" "}
+                      <span className="font-bold text-yellow-700">
                         {new Date(period.lateEnrollmentEndDate).toLocaleDateString("es-PE", { 
                           day: '2-digit', 
-                          month: 'long', 
-                          year: 'numeric' 
+                          month: 'short'
                         })}
                       </span>
                     </p>
