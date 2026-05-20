@@ -2,9 +2,13 @@ import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { createEmptyAcademicPeriod, PERIOD_STATUS, validateAcademicPeriod } from "../../models/academicPeriodModel";
 import { InstitutionSelector } from "../shared/InstitutionSelector";
+import FormSection from "@/shared/components/form/FormSection";
+import FormField from "@/shared/components/form/FormField";
+import Input from "@/shared/components/ui/Input";
+import Button from "@/shared/components/ui/Button";
 
 /**
- * Formulario para crear/editar períodos académicos
+ * Formulario para crear/editar períodos académicos con componentes compartidos
  */
 export function AcademicPeriodForm({ period, onSubmit, onCancel, isLoading = false }) {
   const [formData, setFormData] = useState(period || createEmptyAcademicPeriod());
@@ -18,7 +22,6 @@ export function AcademicPeriodForm({ period, onSubmit, onCancel, isLoading = fal
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-    // Limpiar error del campo
     if (errors[field]) {
       setErrors((prev) => {
         const newErrors = { ...prev };
@@ -30,172 +33,117 @@ export function AcademicPeriodForm({ period, onSubmit, onCancel, isLoading = fal
 
   const handleSubmit = (e) => {
     e.preventDefault();
-
-    console.log("Datos del formulario antes de validar:", formData);
-
-    // Validar
     const validation = validateAcademicPeriod(formData);
-    console.log("Resultado de validación:", validation);
     
     if (!validation.isValid) {
       setErrors(validation.errors);
-      console.log("Errores de validación:", validation.errors);
       return;
     }
 
-    console.log("Formulario válido, enviando datos...");
     onSubmit(formData);
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Información Básica */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información Básica</h3>
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Institución <span className="text-red-500">*</span>
-            </label>
-            <InstitutionSelector
-              value={formData.institutionId}
-              onChange={(value) => handleChange("institutionId", value)}
-              disabled={isLoading}
-            />
-            {errors.institutionId && <p className="mt-1 text-sm text-red-600">{errors.institutionId}</p>}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Año Académico <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.academicYear}
-                onChange={(e) => handleChange("academicYear", e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                disabled={isLoading}
-                placeholder="2025"
-              />
-              {errors.academicYear && <p className="mt-1 text-sm text-red-600">{errors.academicYear}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Nombre del Período <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.periodName}
-                onChange={(e) => handleChange("periodName", e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                disabled={isLoading}
-                placeholder="Primer Bimestre"
-              />
-              {errors.periodName && <p className="mt-1 text-sm text-red-600">{errors.periodName}</p>}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Estado</label>
-            <select
-              value={formData.status}
-              onChange={(e) => handleChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              disabled={isLoading}
-            >
-              <option value={PERIOD_STATUS.PENDING}>Pendiente</option>
-              <option value={PERIOD_STATUS.ACTIVE}>Activo</option>
-              <option value={PERIOD_STATUS.INACTIVE}>Inactivo</option>
-              <option value={PERIOD_STATUS.CLOSED}>Cerrado</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Fechas del Período */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Fechas del Período Académico</h3>
+      <FormSection title="Información Básica">
+        <FormField label="Institución" required error={errors.institutionId}>
+          <InstitutionSelector
+            value={formData.institutionId}
+            onChange={(value) => handleChange("institutionId", value)}
+            disabled={isLoading}
+          />
+        </FormField>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Fecha de Inicio <span className="text-red-500">*</span>
-            </label>
-            <input
+          <FormField label="Año Académico" required error={errors.academicYear}>
+            <Input
+              type="text"
+              value={formData.academicYear}
+              onChange={(e) => handleChange("academicYear", e.target.value)}
+              disabled={isLoading}
+              placeholder="2025"
+            />
+          </FormField>
+
+          <FormField label="Nombre del Período" required error={errors.periodName}>
+            <Input
+              type="text"
+              value={formData.periodName}
+              onChange={(e) => handleChange("periodName", e.target.value)}
+              disabled={isLoading}
+              placeholder="Primer Bimestre"
+            />
+          </FormField>
+        </div>
+
+        <FormField label="Estado">
+          <select
+            value={formData.status}
+            onChange={(e) => handleChange("status", e.target.value)}
+            className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
+            disabled={isLoading}
+          >
+            <option value={PERIOD_STATUS.PENDING}>Pendiente</option>
+            <option value={PERIOD_STATUS.ACTIVE}>Activo</option>
+            <option value={PERIOD_STATUS.INACTIVE}>Inactivo</option>
+            <option value={PERIOD_STATUS.CLOSED}>Cerrado</option>
+          </select>
+        </FormField>
+      </FormSection>
+
+      {/* Fechas del Período */}
+      <FormSection title="Fechas del Período Académico">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField label="Fecha de Inicio" required error={errors.startDate}>
+            <Input
               type="date"
               value={formData.startDate}
               onChange={(e) => handleChange("startDate", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isLoading}
             />
-            {errors.startDate && <p className="mt-1 text-sm text-red-600">{errors.startDate}</p>}
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Fecha de Fin <span className="text-red-500">*</span>
-            </label>
-            <input
+          <FormField label="Fecha de Fin" required error={errors.endDate}>
+            <Input
               type="date"
               value={formData.endDate}
               onChange={(e) => handleChange("endDate", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isLoading}
             />
-            {errors.endDate && <p className="mt-1 text-sm text-red-600">{errors.endDate}</p>}
-          </div>
+          </FormField>
         </div>
-      </div>
+      </FormSection>
 
       {/* Fechas de Matrícula */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Período de Matrícula</h3>
-
+      <FormSection title="Período de Matrícula">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Inicio de Matrícula <span className="text-red-500">*</span>
-            </label>
-            <input
+          <FormField label="Inicio de Matrícula" required error={errors.enrollmentPeriodStart}>
+            <Input
               type="date"
               value={formData.enrollmentPeriodStart}
               onChange={(e) => handleChange("enrollmentPeriodStart", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isLoading}
             />
-            {errors.enrollmentPeriodStart && (
-              <p className="mt-1 text-sm text-red-600">{errors.enrollmentPeriodStart}</p>
-            )}
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Fin de Matrícula <span className="text-red-500">*</span>
-            </label>
-            <input
+          <FormField label="Fin de Matrícula" required error={errors.enrollmentPeriodEnd}>
+            <Input
               type="date"
               value={formData.enrollmentPeriodEnd}
               onChange={(e) => handleChange("enrollmentPeriodEnd", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isLoading}
             />
-            {errors.enrollmentPeriodEnd && (
-              <p className="mt-1 text-sm text-red-600">{errors.enrollmentPeriodEnd}</p>
-            )}
-          </div>
+          </FormField>
         </div>
 
-        {/* Matrícula Tardía */}
         <div className="mt-4">
-          <label className="flex items-center">
+          <label className="flex items-center cursor-pointer">
             <input
               type="checkbox"
               checked={formData.allowLateEnrollment}
               onChange={(e) => handleChange("allowLateEnrollment", e.target.checked)}
-              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+              className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
               disabled={isLoading}
             />
             <span className="ml-2 text-sm text-gray-700">Permitir matrícula tardía</span>
@@ -203,41 +151,34 @@ export function AcademicPeriodForm({ period, onSubmit, onCancel, isLoading = fal
         </div>
 
         {formData.allowLateEnrollment && (
-          <div className="mt-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Fin de Matrícula Tardía <span className="text-red-500">*</span>
-            </label>
-            <input
+          <FormField label="Fin de Matrícula Tardía" required error={errors.lateEnrollmentEndDate}>
+            <Input
               type="date"
               value={formData.lateEnrollmentEndDate}
               onChange={(e) => handleChange("lateEnrollmentEndDate", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isLoading}
             />
-            {errors.lateEnrollmentEndDate && (
-              <p className="mt-1 text-sm text-red-600">{errors.lateEnrollmentEndDate}</p>
-            )}
-          </div>
+          </FormField>
         )}
-      </div>
+      </FormSection>
 
       {/* Botones de acción */}
-      <div className="flex justify-end gap-3">
-        <button
+      <div className="flex justify-end gap-3 pt-4">
+        <Button
           type="button"
+          variant="outline"
           onClick={onCancel}
           disabled={isLoading}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Cancelar
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
-          disabled={isLoading}
-          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          variant="primary"
+          loading={isLoading}
         >
-          {isLoading ? "Guardando..." : period?.id ? "Actualizar" : "Crear"} Período
-        </button>
+          {period?.id ? "Actualizar" : "Crear"} Período
+        </Button>
       </div>
     </form>
   );
