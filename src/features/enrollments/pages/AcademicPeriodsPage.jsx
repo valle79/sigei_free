@@ -4,6 +4,9 @@ import { useAuth } from "@/core/auth/AuthContext";
 import { useAcademicPeriods } from "../hooks/useAcademicPeriods";
 import { AcademicPeriodList } from "../components/academic-periods/AcademicPeriodList";
 import { AcademicPeriodForm } from "../components/academic-periods/AcademicPeriodForm";
+import { ExportPeriodsButton } from "../components/shared/AcademicPeriodReportButton";
+import { institutionService } from "@/features/institutions/services/institutionService";
+import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import Modal from "@/shared/components/ui/Modal";
 import Button from "@/shared/components/ui/Button";
 import { formatAcademicPeriodForApi, formatAcademicPeriodUpdateForApi } from "../models/academicPeriodModel";
@@ -12,7 +15,7 @@ import { formatAcademicPeriodForApi, formatAcademicPeriodUpdateForApi } from "..
  * Página de gestión de períodos académicos - Con componentes compartidos
  */
 export default function AcademicPeriodsPage() {
-  useAuth();
+  const { user } = useAuth();
   const {
     periods,
     loading,
@@ -27,7 +30,32 @@ export default function AcademicPeriodsPage() {
   const [showModal, setShowModal] = useState(false);
   const [editingPeriod, setEditingPeriod] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [institution, setInstitution] = useState({});
+  const [loadingInstitution, setLoadingInstitution] = useState(true);
   const hasFetched = useRef(false);
+
+  // Cargar institución
+  useEffect(() => {
+    const loadInstitution = async () => {
+      if (!user?.institutionId) {
+        setLoadingInstitution(false);
+        return;
+      }
+
+      try {
+        const response = await institutionService.getById(user.institutionId);
+        const data = isSuccessResponse(response) ? extractData(response) : response;
+        setInstitution(data || {});
+      } catch (error) {
+        console.error("Error al cargar institución:", error);
+        setInstitution({});
+      } finally {
+        setLoadingInstitution(false);
+      }
+    };
+
+    loadInstitution();
+  }, [user]);
 
   useEffect(() => {
     if (!hasFetched.current) {
@@ -115,14 +143,26 @@ export default function AcademicPeriodsPage() {
               </div>
             </div>
             
-            <Button
-              variant="primary"
-              size="md"
-              icon={Plus}
-              onClick={handleCreate}
-            >
-              Nuevo Período
-            </Button>
+            <div className="flex items-center gap-3">
+              {/* Botón de exportar lista */}
+              {periods.length > 0 && !loadingInstitution && (
+                <ExportPeriodsButton
+                  periods={periods}
+                  institution={institution}
+                  filters={{}}
+                />
+              )}
+              
+              {/* Botón de nuevo período */}
+              <Button
+                variant="primary"
+                size="md"
+                icon={Plus}
+                onClick={handleCreate}
+              >
+                Nuevo Período
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -134,6 +174,7 @@ export default function AcademicPeriodsPage() {
           onActivate={handleActivate}
           onClose={handleClose}
           isLoading={loading}
+          institution={institution}
         />
 
         {/* Modal de formulario con componente compartido */}

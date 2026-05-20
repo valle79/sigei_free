@@ -1,7 +1,11 @@
 import { jsPDF } from "jspdf";
 import {
   drawHeader,
+  drawFooter,
   drawTable,
+  drawField,
+  drawSectionTitle,
+  drawListEntry,
   loadLogoBase64,
 } from "@/core/utils/reportGenerator";
 import { ENROLLMENT_STATUS_LABELS, ENROLLMENT_TYPE_LABELS } from "../models/enrollmentModel";
@@ -159,6 +163,10 @@ export async function generateEnrollmentDetailReport(
  * @param {Object} institution - Datos de la institución
  */
 export async function generateClassroomEnrollmentsReport(enrollments, classroom, institution) {
+  console.log("📊 Generando reporte de aula");
+  console.log("🏫 Aula:", classroom);
+  console.log("👥 Total estudiantes:", enrollments.length);
+  
   const doc = new jsPDF();
   const logoBase64 = await loadLogoBase64(institution?.logoUrl);
 
@@ -166,7 +174,7 @@ export async function generateClassroomEnrollmentsReport(enrollments, classroom,
   let y = drawHeader(
     doc,
     institution,
-    "LISTA DE ESTUDIANTES POR AULA",
+    "Lista de Estudiantes por Aula",
     subtitle,
     logoBase64
   );
@@ -174,7 +182,7 @@ export async function generateClassroomEnrollmentsReport(enrollments, classroom,
   y += 5;
 
   // Información del aula
-  y = drawSectionTitle(doc, "INFORMACIÓN DEL AULA", y, institution);
+  y = drawSectionTitle(doc, "Información del Aula", y, institution);
   y += 2;
 
   const col1X = 15;
@@ -189,7 +197,7 @@ export async function generateClassroomEnrollmentsReport(enrollments, classroom,
   y += 10;
 
   // Lista de estudiantes
-  y = drawSectionTitle(doc, "ESTUDIANTES MATRICULADOS", y, institution);
+  y = drawSectionTitle(doc, "Estudiantes Matriculados", y, institution);
   y += 2;
 
   enrollments.forEach((enrollment, index) => {
@@ -197,24 +205,25 @@ export async function generateClassroomEnrollmentsReport(enrollments, classroom,
     if (y > pageH - 30) {
       drawFooter(doc, institution, "?", "?");
       doc.addPage();
-      y = drawHeader(doc, institution, "LISTA DE ESTUDIANTES POR AULA", subtitle, logoBase64);
+      y = drawHeader(doc, institution, "Lista de Estudiantes por Aula", subtitle, logoBase64);
       y += 5;
     }
 
     const num = index + 1;
     const title = enrollment.studentFullName || "Sin nombre";
-    const subtitle = `CUI: ${enrollment.student?.cui || "—"} | DNI: ${enrollment.student?.documentNumber || "—"}`;
+    const subtitleText = `CUI: ${enrollment.student?.cui || "—"} | DNI: ${enrollment.student?.documentNumber || "—"}`;
     const meta = `Turno: ${enrollment.shift} | Sección: ${enrollment.section} | Código: ${enrollment.enrollmentCode || "—"}`;
-    const badge = getStatusLabel(enrollment.enrollmentStatus);
+    const badge = statusLabel(enrollment.enrollmentStatus);
 
-    y = drawListEntry(doc, num, title, subtitle, meta, badge, y, index % 2 === 0);
+    y = drawListEntry(doc, num, title, subtitleText, meta, badge, y, index % 2 === 0);
   });
 
   drawFooter(doc, institution, 1, 1);
 
-  // Guardar el PDF
-  const fileName = `Lista_Aula_${classroom.classroomName}_${new Date().toISOString().split("T")[0]}.pdf`;
+  const fileName = `lista_aula_${classroom.classroomName}_${buildFileStamp()}.pdf`;
+  console.log("💾 Guardando PDF:", fileName);
   doc.save(fileName);
+  console.log("✅ Reporte de aula generado exitosamente");
 }
 
 /**
@@ -223,6 +232,9 @@ export async function generateClassroomEnrollmentsReport(enrollments, classroom,
  * @param {Object} institution - Datos de la institución
  */
 export async function generateEnrollmentStatsReport(stats, institution) {
+  console.log("📊 Generando reporte de estadísticas");
+  console.log("📊 Stats:", stats);
+  
   const doc = new jsPDF();
   const logoBase64 = await loadLogoBase64(institution?.logoUrl);
 
@@ -230,7 +242,7 @@ export async function generateEnrollmentStatsReport(stats, institution) {
   let y = drawHeader(
     doc,
     institution,
-    "ESTADÍSTICAS DE MATRÍCULAS",
+    "Estadísticas de Matrículas",
     subtitle,
     logoBase64
   );
@@ -238,7 +250,7 @@ export async function generateEnrollmentStatsReport(stats, institution) {
   y += 5;
 
   // Resumen General
-  y = drawSectionTitle(doc, "RESUMEN GENERAL", y, institution);
+  y = drawSectionTitle(doc, "Resumen General", y, institution);
   y += 2;
 
   const col1X = 15;
@@ -254,7 +266,7 @@ export async function generateEnrollmentStatsReport(stats, institution) {
 
   // Por Grupo de Edad
   if (stats.byAgeGroup && stats.byAgeGroup.length > 0) {
-    y = drawSectionTitle(doc, "DISTRIBUCIÓN POR EDAD", y, institution);
+    y = drawSectionTitle(doc, "Distribución por Edad", y, institution);
     y += 2;
 
     const headers = ["Grupo de Edad", "Cantidad", "Porcentaje"];
@@ -272,7 +284,7 @@ export async function generateEnrollmentStatsReport(stats, institution) {
       rows,
       y,
       institution,
-      "ESTADÍSTICAS DE MATRÍCULAS",
+      "Estadísticas de Matrículas",
       subtitle,
       logoBase64
     );
@@ -280,26 +292,12 @@ export async function generateEnrollmentStatsReport(stats, institution) {
 
   drawFooter(doc, institution, 1, 1);
 
-  // Guardar el PDF
-  const fileName = `Estadisticas_Matriculas_${new Date().toISOString().split("T")[0]}.pdf`;
+  const fileName = `estadisticas_matriculas_${buildFileStamp()}.pdf`;
+  console.log("💾 Guardando PDF:", fileName);
   doc.save(fileName);
+  console.log("✅ Reporte de estadísticas generado exitosamente");
 }
 
-// Funciones auxiliares
-function getStatusLabel(status) {
-  const labels = {
-    ACTIVE: "Activo",
-    INACTIVE: "Inactivo",
-    PENDING: "Pendiente",
-    CANCELLED: "Cancelado",
-  };
-  return labels[status] || status;
-}
-
-function getEnrollmentTypeLabel(type) {
-  const labels = {
-    NUEVA: "Nueva",
-    REINSCRIPCION: "Reinscripción",
-  };
-  return labels[type] || type;
-}
+// ── Funciones auxiliares eliminadas (ya no son necesarias) ──────────────────
+// getStatusLabel y getEnrollmentTypeLabel se eliminan porque ya usamos
+// statusLabel y typeLabel definidas al inicio del archivo

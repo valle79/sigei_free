@@ -21,8 +21,16 @@ export function useEnrollments() {
     try {
       const response = await enrollmentService.getAll();
       const data = isSuccessResponse(response) ? extractData(response) : response;
-      setEnrollments(Array.isArray(data) ? data : []);
-      return data;
+      // Ordenar por fecha de creación descendente (más reciente primero)
+      const sortedData = Array.isArray(data) 
+        ? data.sort((a, b) => {
+            const dateA = new Date(a.enrollmentDate || a.createdAt || 0);
+            const dateB = new Date(b.enrollmentDate || b.createdAt || 0);
+            return dateB - dateA; // Descendente
+          })
+        : [];
+      setEnrollments(sortedData);
+      return sortedData;
     } catch (err) {
       setError(err);
       alertApiError(err);
@@ -30,7 +38,7 @@ export function useEnrollments() {
     } finally {
       setLoading(false);
     }
-  }, []); // Sin dependencias para evitar recreación
+  }, []);
 
   const fetchByStudent = useCallback(async (studentId) => {
     setLoading(true);
@@ -73,7 +81,15 @@ export function useEnrollments() {
     try {
       const response = await enrollmentService.getByInstitution(institutionId);
       const data = isSuccessResponse(response) ? extractData(response) : response;
-      setEnrollments(Array.isArray(data) ? data : []);
+      // Ordenar por fecha de creación descendente (más reciente primero)
+      const sortedData = Array.isArray(data)
+        ? data.sort((a, b) => {
+            const dateA = new Date(a.enrollmentDate || a.createdAt || 0);
+            const dateB = new Date(b.enrollmentDate || b.createdAt || 0);
+            return dateB - dateA; // Descendente
+          })
+        : [];
+      setEnrollments(sortedData);
     } catch (err) {
       setError(err);
       alertApiError(err);
