@@ -5,9 +5,12 @@ import { EnrollmentForm } from "./EnrollmentForm";
 import { REQUIRED_DOCUMENTS, createEmptyEnrollment, getDocumentUrlKey } from "../../models/enrollmentModel";
 import { useAuth } from "@/core/auth/AuthContext";
 import { DocumentUploader } from "../shared/DocumentUploader";
+import Badge from "@/shared/components/ui/Badge";
+import Button from "@/shared/components/ui/Button";
+import Card from "@/shared/components/ui/Card";
 
 /**
- * Formulario de matrícula con opciones de integración y documentos
+ * Formulario de matrícula con componentes compartidos
  */
 export function IntegratedEnrollmentForm({
   enrollment,
@@ -16,7 +19,7 @@ export function IntegratedEnrollmentForm({
   isLoading = false,
   integrationOptions = {},
 }) {
-  const { user } = useAuth(); // Obtener usuario autenticado
+  const { user } = useAuth();
   const [formData, setFormData] = useState(enrollment || createEmptyEnrollment(user?.institutionId));
   const [activeTab, setActiveTab] = useState("basic");
   const [documents, setDocuments] = useState(
@@ -49,7 +52,6 @@ export function IntegratedEnrollmentForm({
   };
 
   const handleFormSubmit = (enrollmentData) => {
-    // Combinar datos del formulario con documentos y URLs
     const completeData = {
       ...enrollmentData,
       ...documents,
@@ -77,7 +79,6 @@ export function IntegratedEnrollmentForm({
       [docKey]: url,
     }));
     
-    // Si se sube un archivo, marcar automáticamente el checkbox
     if (url) {
       setDocuments((prev) => ({
         ...prev,
@@ -99,7 +100,6 @@ export function IntegratedEnrollmentForm({
   const completedDocs = Object.values(documents).filter(Boolean).length;
   const progress = Math.round((completedDocs / totalDocs) * 100);
 
-  // Documentos requeridos vs opcionales
   const requiredDocs = REQUIRED_DOCUMENTS.filter(doc => doc.required);
   const optionalDocs = REQUIRED_DOCUMENTS.filter(doc => !doc.required);
   const completedRequiredDocs = requiredDocs.filter(doc => documents[doc.key]).length;
@@ -133,14 +133,14 @@ export function IntegratedEnrollmentForm({
               <FileText className="h-5 w-5 mr-2" />
               Documentos
               <div className="ml-2 flex items-center gap-1">
-                <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${progress === 100 ? 'bg-green-100 text-green-800' :
-                  progress >= 70 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'
-                  }`}>
-                  {completedDocs}/{totalDocs}
-                </span>
-                {requiredProgress === 100 && (
-                  <CheckCircle className="h-4 w-4 text-green-500" />
-                )}
+                <div className="flex items-center gap-2">
+                  <Badge variant={progress === 100 ? "success" : progress >= 70 ? "warning" : "danger"} size="sm">
+                    {completedDocs}/{totalDocs}
+                  </Badge>
+                  {requiredProgress === 100 && (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  )}
+                </div>
               </div>
             </button>
           </nav>
@@ -232,9 +232,9 @@ export function IntegratedEnrollmentForm({
                 <div className="flex items-center gap-2">
                   <AlertCircle className="h-5 w-5 text-red-500" />
                   <h4 className="font-semibold text-gray-900">Documentos Obligatorios</h4>
-                  <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded-full">
+                  <Badge variant="danger" size="sm">
                     {requiredDocs.length} requeridos
-                  </span>
+                  </Badge>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -259,9 +259,9 @@ export function IntegratedEnrollmentForm({
                   <div className="flex items-center gap-2">
                     <FileText className="h-5 w-5 text-blue-500" />
                     <h4 className="font-semibold text-gray-900">Documentos Opcionales</h4>
-                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
+                    <Badge variant="primary" size="sm">
                       {optionalDocs.length} opcionales
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -300,58 +300,49 @@ export function IntegratedEnrollmentForm({
         </div>
       </div>
 
-      {/* Botones de acción */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      {/* Botones de acción con componentes compartidos */}
+      <Card>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 text-sm text-gray-600">
             <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${requiredProgress === 100 ? 'bg-green-500' : 'bg-red-500'
-                }`}></div>
-              <span>
+              <Badge variant={requiredProgress === 100 ? "success" : "danger"} size="sm" dot>
                 {requiredProgress === 100 ? 'Documentos obligatorios completos' : 'Faltan documentos obligatorios'}
-              </span>
+              </Badge>
             </div>
             <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${progress === 100 ? 'bg-green-500' : progress >= 50 ? 'bg-yellow-500' : 'bg-red-500'
-                }`}></div>
-              <span>{progress}% de documentos completados</span>
+              <Badge 
+                variant={progress === 100 ? "success" : progress >= 50 ? "warning" : "danger"} 
+                size="sm"
+              >
+                {progress}% completado
+              </Badge>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onCancel}
               disabled={isLoading}
-              className="px-6 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              icon={CheckCircle}
+              loading={isLoading}
               onClick={() => {
-                // Simular envío del formulario básico con documentos
                 const basicData = formData || {};
                 handleFormSubmit(basicData);
               }}
-              disabled={isLoading}
-              className="px-6 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
             >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  {enrollment?.id ? "Actualizando..." : "Creando..."}
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="h-4 w-4" />
-                  {enrollment?.id ? "Actualizar Matrícula" : "Crear Matrícula"}
-                </>
-              )}
-            </button>
+              {enrollment?.id ? "Actualizar Matrícula" : "Crear Matrícula"}
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -413,11 +404,9 @@ function DocumentCard({ doc, checked, onChange, documentUrl, onDocumentUrlChange
           </div>
           
           <div className="mb-3">
-            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-              required ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"
-            }`}>
+            <Badge variant={required ? "danger" : "primary"} size="sm">
               {required ? "Obligatorio" : "Opcional"}
-            </span>
+            </Badge>
           </div>
 
           {/* Uploader de documentos */}

@@ -3,9 +3,15 @@ import PropTypes from "prop-types";
 import { Eye, Edit, Trash2, CheckCircle, Clock } from "lucide-react";
 import { ENROLLMENT_STATUS_LABELS } from "../../models/enrollmentModel";
 import { ExportEnrollmentDetailButton } from "../shared/EnrollmentReportButton";
+import Badge from "@/shared/components/ui/Badge";
+import Button from "@/shared/components/ui/Button";
+import Card from "@/shared/components/ui/Card";
+import EmptyState from "@/shared/components/feedback/EmptyState";
+import SearchInput from "@/shared/components/form/SearchInput";
+import Spinner from "@/shared/components/ui/Spinner";
 
 /**
- * Lista de enrollments con filtros y acciones
+ * Lista de enrollments con componentes compartidos
  */
 export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActivate, onSetPending, isLoading = false, institution = null }) {
   const [searchTerm, setSearchTerm] = useState("");
@@ -101,20 +107,8 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
-          <svg
-            className="animate-spin h-8 w-8 text-blue-600 mx-auto mb-4"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          <p className="text-gray-600">Cargando matrículas...</p>
+          <Spinner size="lg" />
+          <p className="text-gray-600 mt-4">Cargando matrículas...</p>
         </div>
       </div>
     );
@@ -122,50 +116,35 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
 
   if (enrollments.length === 0) {
     return (
-      <div className="text-center py-12">
-        <svg
-          className="mx-auto h-12 w-12 text-gray-400"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-          />
-        </svg>
-        <h3 className="mt-2 text-sm font-medium text-gray-900">No hay matrículas</h3>
-        <p className="mt-1 text-sm text-gray-500">Comienza creando una nueva matrícula.</p>
-      </div>
+      <EmptyState
+        title="No hay matrículas"
+        description="Comienza creando una nueva matrícula"
+      />
     );
   }
 
   return (
     <div className="space-y-4">
-      {/* Filtros */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+      {/* Filtros con componentes compartidos */}
+      <Card>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Búsqueda */}
+          {/* Búsqueda con SearchInput compartido */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Buscar</label>
-            <input
-              type="text"
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Buscar</label>
+            <SearchInput
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Nombre, DNI, código de matrícula..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              onChange={setSearchTerm}
+              placeholder="Nombre, DNI, código..."
             />
           </div>
 
           {/* Filtro de estado */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Estado</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
             >
               <option value="">Todos los estados</option>
               {Object.entries(ENROLLMENT_STATUS_LABELS).map(([value, label]) => (
@@ -178,11 +157,11 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
 
           {/* Filtro de año */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Año Académico</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Año Académico</label>
             <select
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
             >
               <option value="">Todos los años</option>
               {uniqueYears.map((year) => (
@@ -198,7 +177,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
         <div className="mt-3 text-sm text-gray-600">
           Mostrando {filteredEnrollments.length} de {enrollments.length} matrículas
         </div>
-      </div>
+      </Card>
 
       {/* Tabla de enrollments */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
@@ -263,13 +242,9 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                     {enrollment.shift}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span
-                      className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadgeClass(
-                        enrollment.enrollmentStatus
-                      )}`}
-                    >
+                    <Badge variant={getStatusVariant(enrollment.enrollmentStatus)} size="sm">
                       {ENROLLMENT_STATUS_LABELS[enrollment.enrollmentStatus] || enrollment.enrollmentStatus}
-                    </span>
+                    </Badge>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex items-center justify-end gap-2">
@@ -351,7 +326,10 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
         {/* Mensaje cuando no hay resultados filtrados */}
         {filteredEnrollments.length === 0 && (
           <div className="text-center py-8">
-            <p className="text-gray-500">No se encontraron matrículas con los filtros aplicados.</p>
+            <EmptyState
+              title="No se encontraron matrículas"
+              description="Intenta con otros filtros"
+            />
           </div>
         )}
       </div>
@@ -371,14 +349,14 @@ EnrollmentList.propTypes = {
 };
 
 /**
- * Obtiene las clases CSS para el badge de estado
+ * Mapea el status de enrollment a variante de Badge compartido
  */
-function getStatusBadgeClass(status) {
-  const classes = {
-    ACTIVE: "bg-green-100 text-green-800",
-    INACTIVE: "bg-gray-100 text-gray-800",
-    PENDING: "bg-yellow-100 text-yellow-800",
-    CANCELLED: "bg-red-100 text-red-800",
+function getStatusVariant(status) {
+  const variants = {
+    ACTIVE: "success",
+    INACTIVE: "gray",
+    PENDING: "warning",
+    CANCELLED: "danger",
   };
-  return classes[status] || "bg-gray-100 text-gray-800";
+  return variants[status] || "gray";
 }
