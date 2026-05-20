@@ -29,7 +29,7 @@ import {
      getCalendarDuration
 } from "../models/calendarModel";
 import { useAuth } from "@/core/auth/AuthContext";
-import { Button, Modal, Input, Select, Badge, Spinner } from "@/shared/components/ui";
+import { Button, Modal, Input, Select, Badge, Spinner, WhatsAppQRModal } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
 import { 
      alertSuccess, 
@@ -68,6 +68,7 @@ export default function EventsPage() {
      const [formData, setFormData] = useState(createEmptyEvent());
      const [saving, setSaving] = useState(false);
      const [reporting, setReporting] = useState(false);
+     const [qrModalOpen, setQrModalOpen] = useState(false);
      const [viewMode, setViewMode] = useState("list"); // "list", "calendar", o "year-cards"
 
      // ============================================
@@ -400,6 +401,8 @@ export default function EventsPage() {
                isRecurring: event.isRecurring || false,
                isNational: event.isNational || false,
                affectsClasses: event.affectsClasses || false,
+               notificationChannels: event.notificationChannels || [],
+               customMessage: event.customMessage || "",
           });
           setModalOpen(true);
      };
@@ -590,6 +593,14 @@ export default function EventsPage() {
                                         <span className="hidden sm:inline">Actualizar</span>
                                    </Button>
                                    <Button
+                                        onClick={() => setQrModalOpen(true)}
+                                        variant="outline"
+                                        size="sm"
+                                        className="border-green-600 text-green-600 hover:bg-green-50"
+                                   >
+                                        <span className="hidden sm:inline">Vincular WhatsApp</span>
+                                   </Button>
+                                   <Button
                                         onClick={handleOpenCreateCalendar}
                                         variant="primary"
                                         size="sm"
@@ -736,6 +747,7 @@ export default function EventsPage() {
                               )}
                          </div>
                     )}
+                    <WhatsAppQRModal isOpen={qrModalOpen} onClose={() => setQrModalOpen(false)} />
 
                     {/* Modal Crear/Editar Calendario */}
                     <Modal
@@ -1173,6 +1185,51 @@ export default function EventsPage() {
                                    placeholder="Descripción del evento..."
                               />
                          </div>
+                         
+                         {/* Sección de Notificaciones */}
+                         <div className="space-y-3 p-4 bg-blue-50 border border-blue-100 rounded-lg">
+                              <h4 className="text-sm font-bold text-blue-900">Notificaciones</h4>
+                              <div className="flex gap-4">
+                                   <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                             type="checkbox"
+                                             checked={formData.notificationChannels?.includes("EMAIL")}
+                                             onChange={(e) => {
+                                                  const channels = new Set(formData.notificationChannels || []);
+                                                  if (e.target.checked) channels.add("EMAIL");
+                                                  else channels.delete("EMAIL");
+                                                  setFormData({ ...formData, notificationChannels: Array.from(channels) });
+                                             }}
+                                             className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                                        />
+                                        <span className="text-sm text-gray-700">Email</span>
+                                   </label>
+                                   <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                             type="checkbox"
+                                             checked={formData.notificationChannels?.includes("WHATSAPP")}
+                                             onChange={(e) => {
+                                                  const channels = new Set(formData.notificationChannels || []);
+                                                  if (e.target.checked) channels.add("WHATSAPP");
+                                                  else channels.delete("WHATSAPP");
+                                                  setFormData({ ...formData, notificationChannels: Array.from(channels) });
+                                             }}
+                                             className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                                        />
+                                        <span className="text-sm text-gray-700">WhatsApp</span>
+                                   </label>
+                              </div>
+                              <div className="space-y-2">
+                                   <label className="block text-sm font-medium text-gray-700">Mensaje Personalizado (opcional)</label>
+                                   <textarea
+                                        value={formData.customMessage || ""}
+                                        onChange={(e) => setFormData({ ...formData, customMessage: e.target.value })}
+                                        rows="2"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        placeholder="Escribe el mensaje a enviar. Si se deja en blanco se usará la plantilla por defecto."
+                                   />
+                              </div>
+                         </div>
                          <div className="grid grid-cols-2 gap-4">
                               <label className="flex items-center gap-2 cursor-pointer">
                                    <input
@@ -1288,10 +1345,19 @@ export default function EventsPage() {
                                    <p className="text-xs text-gray-500">
                                         Estado: {EVENT_STATUS_LABELS[selectedEvent.status]}
                                    </p>
+                                   <p className="text-xs text-gray-500 mt-1">
+                                        Última actualización: {formatDate(selectedEvent.updatedAt)}
+                                   </p>
+                                   {selectedEvent.notificationChannels?.length > 0 && (
+                                        <p className="text-xs text-gray-500 mt-1">
+                                             Canales Notificación: {selectedEvent.notificationChannels.join(", ")}
+                                        </p>
+                                   )}
                               </div>
                          </div>
                     )}
                </Modal>
+               <WhatsAppQRModal isOpen={qrModalOpen} onClose={() => setQrModalOpen(false)} />
           </div>
      );
 }

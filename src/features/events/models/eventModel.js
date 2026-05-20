@@ -4,6 +4,7 @@ export const EVENT_TYPES = {
      CULTURAL: "CULTURAL",
      RELIGIOSO: "RELIGIOSO",
      INSTITUCIONAL: "INSTITUCIONAL",
+     INCIDENTE: "INCIDENTE",
 };
 
 export const EVENT_TYPE_LABELS = {
@@ -11,6 +12,7 @@ export const EVENT_TYPE_LABELS = {
      [EVENT_TYPES.CULTURAL]: "Cultural",
      [EVENT_TYPES.RELIGIOSO]: "Religioso",
      [EVENT_TYPES.INSTITUCIONAL]: "Institucional",
+     [EVENT_TYPES.INCIDENTE]: "Incidente",
 };
 
 export const EVENT_TYPE_OPTIONS = Object.keys(EVENT_TYPES).map((key) => ({
@@ -88,6 +90,8 @@ export function createEmptyEvent() {
           isRecurring: false,
           isNational: false,
           affectsClasses: false,
+          notificationChannels: [],
+          customMessage: "",
      };
 }
 
@@ -105,6 +109,8 @@ export function createEmptyEventWithYear(academicYear) {
           isRecurring: false,
           isNational: false,
           affectsClasses: false,
+          notificationChannels: [],
+          customMessage: "",
      };
 }
 
@@ -121,6 +127,8 @@ export function formatEventForCreate(event, institutionId, userId) {
           isRecurring: event.isRecurring || false,
           isNational: event.isNational || false,
           affectsClasses: event.affectsClasses || false,
+          notificationChannels: event.notificationChannels || [],
+          customMessage: event.customMessage || "",
           createdBy: userId,
      };
 }
@@ -137,5 +145,7 @@ export function formatEventForUpdate(event) {
           isRecurring: event.isRecurring || false,
           isNational: event.isNational || false,
           affectsClasses: event.affectsClasses || false,
+          notificationChannels: event.notificationChannels || [],
+          customMessage: event.customMessage || "",
      };
 }
