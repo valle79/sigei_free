@@ -17,6 +17,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [yearFilter, setYearFilter] = useState("");
+  const [classroomFilter, setClassroomFilter] = useState("");
   const [deletingIds, setDeletingIds] = useState(new Set());
   const [activatingIds, setActivatingIds] = useState(new Set());
   const [pendingIds, setPendingIds] = useState(new Set());
@@ -24,7 +25,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
   // Filtrar enrollments
   const filteredEnrollments = useMemo(() => {
     return enrollments.filter((enrollment) => {
-      // Filtro de búsqueda - buscar en nombre de estudiante, ID, documento y código
+      // Filtro de búsqueda
       if (searchTerm) {
         const term = searchTerm.toLowerCase();
         const studentId = enrollment.studentId?.toLowerCase() || "";
@@ -54,14 +55,34 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
         return false;
       }
 
+      // Filtro de aula
+      if (classroomFilter && enrollment.classroomId !== classroomFilter) {
+        return false;
+      }
+
       return true;
     });
-  }, [enrollments, searchTerm, statusFilter, yearFilter]);
+  }, [enrollments, searchTerm, statusFilter, yearFilter, classroomFilter]);
 
   // Obtener años únicos para el filtro
   const uniqueYears = useMemo(() => {
     const years = [...new Set(enrollments.map((e) => e.academicYear))];
     return years.sort((a, b) => b.localeCompare(a));
+  }, [enrollments]);
+
+  // Obtener aulas únicas para el filtro
+  const uniqueClassrooms = useMemo(() => {
+    const classrooms = enrollments
+      .filter(e => e.classroomId && e.classroomName)
+      .map(e => ({ id: e.classroomId, name: e.classroomName }));
+    
+    // Eliminar duplicados por ID
+    const uniqueMap = new Map();
+    classrooms.forEach(c => uniqueMap.set(c.id, c));
+    
+    return Array.from(uniqueMap.values()).sort((a, b) => 
+      a.name.localeCompare(b.name)
+    );
   }, [enrollments]);
 
   const handleDelete = async (id) => {
@@ -127,7 +148,7 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
     <div className="space-y-4">
       {/* Filtros con componentes compartidos */}
       <Card>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Búsqueda con SearchInput compartido */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Buscar</label>
@@ -171,11 +192,45 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
               ))}
             </select>
           </div>
+
+          {/* Filtro de aula */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Aula</label>
+            <select
+              value={classroomFilter}
+              onChange={(e) => setClassroomFilter(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
+            >
+              <option value="">Todas las aulas</option>
+              {uniqueClassrooms.map((classroom) => (
+                <option key={classroom.id} value={classroom.id}>
+                  {classroom.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        {/* Contador de resultados */}
-        <div className="mt-3 text-sm text-gray-600">
-          Mostrando {filteredEnrollments.length} de {enrollments.length} matrículas
+        {/* Contador de resultados y botón limpiar */}
+        <div className="mt-3 flex items-center justify-between">
+          <div className="text-sm text-gray-600">
+            Mostrando {filteredEnrollments.length} de {enrollments.length} matrículas
+          </div>
+          
+          {(searchTerm || statusFilter || yearFilter || classroomFilter) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchTerm("");
+                setStatusFilter("");
+                setYearFilter("");
+                setClassroomFilter("");
+              }}
+            >
+              Limpiar filtros
+            </Button>
+          )}
         </div>
       </Card>
 

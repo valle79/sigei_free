@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect } from "react";
 import PropTypes from "prop-types";
-import { Edit, Trash2, Calendar, Users, Lock, AlertCircle, XCircle, PlayCircle, Maximize2 } from "lucide-react";
+import { Edit, Trash2, Calendar, Users, Lock, AlertCircle, XCircle, PlayCircle, Clock } from "lucide-react";
 import { PERIOD_STATUS_LABELS, getEnrollmentPeriodStatus } from "../../models/academicPeriodModel";
 import { enrollmentService } from "../../services/enrollmentService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { AcademicPeriodDetailModal } from "./AcademicPeriodDetailModal";
+import { ExportPeriodDetailButton } from "../shared/AcademicPeriodReportButton";
 import Badge from "@/shared/components/ui/Badge";
 import Button from "@/shared/components/ui/Button";
 import Card from "@/shared/components/ui/Card";
@@ -21,9 +22,11 @@ export function AcademicPeriodList({
   onActivate,
   onClose,
   isLoading = false,
+  institution = {},
 }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [yearFilter, setYearFilter] = useState("");
   const [enrollmentCounts, setEnrollmentCounts] = useState({});
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [detailModalPeriod, setDetailModalPeriod] = useState(null);
@@ -80,9 +83,20 @@ export function AcademicPeriodList({
         return false;
       }
 
+      // Filtro de año
+      if (yearFilter && period.academicYear !== yearFilter) {
+        return false;
+      }
+
       return true;
     });
-  }, [periods, searchTerm, statusFilter]);
+  }, [periods, searchTerm, statusFilter, yearFilter]);
+
+  // Obtener años únicos para el filtro
+  const uniqueYears = useMemo(() => {
+    const years = [...new Set(periods.map((p) => p.academicYear))];
+    return years.sort((a, b) => b.localeCompare(a));
+  }, [periods]);
 
   // Skeleton loading
   if (isLoading) {
@@ -142,7 +156,7 @@ export function AcademicPeriodList({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="sm:w-56 px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white"
+          className="sm:w-48 px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white"
         >
           <option value="">Todos los estados</option>
           {Object.entries(PERIOD_STATUS_LABELS).map(([value, label]) => (
@@ -152,14 +166,29 @@ export function AcademicPeriodList({
           ))}
         </select>
 
+        {/* Filtro de año */}
+        <select
+          value={yearFilter}
+          onChange={(e) => setYearFilter(e.target.value)}
+          className="sm:w-40 px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white"
+        >
+          <option value="">Todos los años</option>
+          {uniqueYears.map((year) => (
+            <option key={year} value={year}>
+              {year}
+            </option>
+          ))}
+        </select>
+
         {/* Limpiar filtros */}
-        {(searchTerm || statusFilter) && (
+        {(searchTerm || statusFilter || yearFilter) && (
           <Button
             variant="ghost"
             size="md"
             onClick={() => {
               setSearchTerm("");
               setStatusFilter("");
+              setYearFilter("");
             }}
           >
             Limpiar
@@ -322,76 +351,9 @@ export function AcademicPeriodList({
                   </div>
                 )}
 
-                {/* Detalles expandibles */}
-                {isExpanded && (
-                  <div className="mt-4 pt-4 border-t-2 border-gray-200 animate-fadeIn">
-                    <div className="bg-gray-50 rounded-xl p-4 space-y-3">
-                      <h5 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <Eye size={16} className="text-blue-600" />
-                        Información Adicional
-                      </h5>
-                      <div className="grid grid-cols-1 gap-3">
-                        <div className="bg-white p-3 rounded-lg border border-gray-200">
-                          <p className="text-xs text-gray-500 mb-1">ID del Período</p>
-                          <p className="text-sm font-mono font-semibold text-gray-900">{period.id}</p>
-                        </div>
-                        <div className="bg-white p-3 rounded-lg border border-gray-200">
-                          <p className="text-xs text-gray-500 mb-1">ID de Institución</p>
-                          <p className="text-sm font-mono font-semibold text-gray-900">{period.institutionId}</p>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="bg-white p-3 rounded-lg border border-gray-200">
-                            <p className="text-xs text-gray-500 mb-1">Creado</p>
-                            <p className="text-sm font-semibold text-gray-900">
-                              {period.createdAt ? new Date(period.createdAt).toLocaleDateString("es-PE") : "N/A"}
-                            </p>
-                          </div>
-                          <div className="bg-white p-3 rounded-lg border border-gray-200">
-                            <p className="text-xs text-gray-500 mb-1">Actualizado</p>
-                            <p className="text-sm font-semibold text-gray-900">
-                              {period.updatedAt ? new Date(period.updatedAt).toLocaleDateString("es-PE") : "N/A"}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Contenido compacto */}
-              <div className="p-5 space-y-4">
-                {/* Fechas principales */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-500">Período</span>
-                    <span className="font-medium text-gray-900">
-                      {new Date(period.startDate).toLocaleDateString("es-PE", { day: '2-digit', month: 'short' })}
-                      {" - "}
-                      {new Date(period.endDate).toLocaleDateString("es-PE", { day: '2-digit', month: 'short' })}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-500">Matrícula</span>
-                    <span className="font-medium text-gray-900">
-                      {new Date(period.enrollmentPeriodStart).toLocaleDateString("es-PE", { day: '2-digit', month: 'short' })}
-                      {" - "}
-                      {new Date(period.enrollmentPeriodEnd).toLocaleDateString("es-PE", { day: '2-digit', month: 'short' })}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Matrícula tardía */}
-                {period.allowLateEnrollment && period.lateEnrollmentEndDate && (
-                  <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">
-                    <AlertCircle size={14} />
-                    <span>Tardía hasta {new Date(period.lateEnrollmentEndDate).toLocaleDateString("es-PE", { day: '2-digit', month: 'short' })}</span>
-                  </div>
-                )}
-
                 {/* Advertencia protección */}
                 {hasEnrollments && (
-                  <div className="flex items-center gap-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
+                  <div className="mt-3 flex items-center gap-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
                     <Lock size={14} />
                     <span>Protegido ({enrollmentCount} {enrollmentCount === 1 ? "matrícula" : "matrículas"})</span>
                   </div>
@@ -409,6 +371,14 @@ export function AcademicPeriodList({
                 </Button>
 
                 <div className="flex items-center gap-1">
+                  {/* Exportar PDF */}
+                  <ExportPeriodDetailButton
+                    period={period}
+                    institution={institution}
+                    enrollmentCount={enrollmentCount}
+                    iconOnly={true}
+                  />
+
                   {/* Editar */}
                   <button
                     onClick={() => onEdit(period)}
@@ -493,6 +463,7 @@ export function AcademicPeriodList({
         <AcademicPeriodDetailModal
           period={detailModalPeriod}
           enrollmentCount={enrollmentCounts[detailModalPeriod.id] || 0}
+          institution={institution}
           onClose={() => setDetailModalPeriod(null)}
         />
       )}
@@ -507,6 +478,7 @@ AcademicPeriodList.propTypes = {
   onActivate: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   isLoading: PropTypes.bool,
+  institution: PropTypes.object,
 };
 
 /**

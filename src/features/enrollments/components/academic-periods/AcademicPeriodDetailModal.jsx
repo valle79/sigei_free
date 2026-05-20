@@ -1,11 +1,12 @@
 import PropTypes from "prop-types";
 import { Calendar, Clock, Users, AlertCircle, Info, X } from "lucide-react";
 import { PERIOD_STATUS_LABELS, getEnrollmentPeriodStatus } from "../../models/academicPeriodModel";
+import { ExportPeriodDetailButton } from "../shared/AcademicPeriodReportButton";
 
 /**
  * Modal minimalista para ver detalles de un período académico
  */
-export function AcademicPeriodDetailModal({ period, enrollmentCount = 0, onClose }) {
+export function AcademicPeriodDetailModal({ period, enrollmentCount = 0, onClose, institution = {} }) {
   if (!period) return null;
 
   const enrollmentStatus = getEnrollmentPeriodStatus(period);
@@ -203,10 +204,17 @@ export function AcademicPeriodDetailModal({ period, enrollmentCount = 0, onClose
           </div>
 
           {/* Footer */}
-          <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4">
+          <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 flex items-center gap-3">
+            <ExportPeriodDetailButton
+              period={period}
+              institution={institution}
+              enrollmentCount={enrollmentCount}
+              iconOnly={false}
+              className="flex-1"
+            />
             <button
               onClick={onClose}
-              className="w-full px-4 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors font-medium text-sm"
+              className="flex-1 px-4 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors font-medium text-sm"
             >
               Cerrar
             </button>
@@ -221,6 +229,7 @@ AcademicPeriodDetailModal.propTypes = {
   period: PropTypes.object,
   enrollmentCount: PropTypes.number,
   onClose: PropTypes.func.isRequired,
+  institution: PropTypes.object,
 };
 
 /**
