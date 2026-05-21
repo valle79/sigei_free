@@ -212,4 +212,11 @@ export const ENDPOINTS = {
           BY_DATE_RANGE: (startDate, endDate) => `/api/civic-dates/range?startDate=${startDate}&endDate=${endDate}`,
           HOLIDAYS: (year) => `/api/civic-dates/year/${year}/holidays`,
      },
+     ADMIN: {
+          BACKUPS: "/api/admin/backups",
+          BACKUP_CREATE: "/api/admin/backups/create",
+          BACKUP_RESTORE: (id) => `/api/admin/backups/${id}/restore`,
+          BACKUP_DOWNLOAD: (id) => `/api/admin/backups/${id}/download`,
+          RESET_SYSTEM: "/api/admin/reset-system",
+     },
 };
