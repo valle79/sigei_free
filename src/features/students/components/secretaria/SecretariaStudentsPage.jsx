@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { GraduationCap, Plus, RefreshCw, ArrowLeft, UserPlus, FileDown } from "lucide-react";
-import { Button, Card, Modal } from "@/shared/components/ui";
+import { Button, Card, Modal, PhotoUploadModal } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
 import { LoadingScreen, alertConfirmUpdate } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
@@ -18,6 +18,9 @@ import { institutionService } from "@/features/institutions/services/institution
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
 import { generateStudentsListReport, generateStudentDetailReport } from "../../services/studentReportService";
 import { userService } from "@/features/users/services/userService";
+import { studentService } from "../../services/studentService";
+import { guardianService } from "../../services/guardianService";
+import toast from "react-hot-toast";
 
 function getClassroomLabel(classroom) {
      const name = classroom?.classroomName || classroom?.name || "Aula";
@@ -58,6 +61,7 @@ export default function SecretariaStudentsPage() {
      const [loadingDetailClassrooms, setLoadingDetailClassrooms] = useState(false);
      const [institution, setInstitution] = useState({});
      const [classroomMap, setClassroomMap] = useState({});
+     const [photoModal, setPhotoModal] = useState({ open: false, entity: null, type: null });
 
      useEffect(() => {
           if (institutionId) {
@@ -264,6 +268,25 @@ export default function SecretariaStudentsPage() {
           }
      }
 
+     async function handleUploadPhoto(file) {
+          try {
+               if (photoModal.type === "student") {
+                    await studentService.uploadPhoto(photoModal.entity.id, file);
+               } else {
+                    await guardianService.uploadPhoto(photoModal.entity.id, file);
+               }
+               toast.success("Foto actualizada correctamente");
+               if (photoModal.type === "student") {
+                    refreshList();
+               } else if (detailStudent?.id) {
+                    fetchByStudent(detailStudent.id);
+               }
+          } catch (err) {
+               console.error(err);
+               throw err;
+          }
+     }
+
      if (loading && students.length === 0) {
           return <LoadingScreen />;
      }
@@ -333,6 +356,7 @@ export default function SecretariaStudentsPage() {
                                    guardians={guardians}
                                    onEdit={handleEditGuardian}
                                    onDelete={handleDeleteGuardian}
+                                   onUploadPhoto={(g) => setPhotoModal({ open: true, entity: g, type: "guardian" })}
                               />
                          </Card>
                     </div>
@@ -403,6 +427,7 @@ export default function SecretariaStudentsPage() {
                     onView={handleView}
                     onEdit={handleEdit}
                     onRestore={handleRestore}
+                    onUploadPhoto={(s) => setPhotoModal({ open: true, entity: s, type: "student" })}
                />
 
                <StudentModal
@@ -411,6 +436,14 @@ export default function SecretariaStudentsPage() {
                     student={selectedStudent}
                     institutionId={institutionId}
                     onSave={handleSaveStudent}
+               />
+
+               <PhotoUploadModal
+                    isOpen={photoModal.open}
+                    onClose={() => setPhotoModal({ open: false, entity: null, type: null })}
+                    onUpload={handleUploadPhoto}
+                    title={photoModal.type === "student" ? "Foto del estudiante" : "Foto del apoderado"}
+                    currentPhotoUrl={photoModal.entity?.photoUrl}
                />
           </div>
      );

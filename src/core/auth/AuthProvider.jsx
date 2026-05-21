@@ -152,6 +152,14 @@ export function AuthProvider({ children }) {
           return role ? roles.includes(role) : false;
      };
 
+     const updateProfile = useCallback((updatedFields) => {
+          setUser((prev) => {
+               const updated = { ...prev, ...updatedFields };
+               localStorage.setItem("user_profile", JSON.stringify(updated));
+               return updated;
+          });
+     }, []);
+
      const value = {
           user,
           role,
@@ -159,6 +167,7 @@ export function AuthProvider({ children }) {
           login,
           logout,
           hasRole,
+          updateProfile,
           isAuthenticated: !!user && !!role,
      };
 

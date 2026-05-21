@@ -69,4 +69,15 @@ export const teacherAssignmentService = {
           );
           return data;
      },
+
+     uploadTeacherPhoto: async (assignmentId, file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const { data } = await apiClient.post(
+               ENDPOINTS.TEACHER_ASSIGNMENTS.UPLOAD_PHOTO(assignmentId),
+               formData,
+               { headers: { "Content-Type": "multipart/form-data" } }
+          );
+          return data;
+     },
 };

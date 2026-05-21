@@ -46,4 +46,13 @@ export const guardianService = {
           const { data } = await apiClient.get(ENDPOINTS.GUARDIANS.EXISTS_WHATSAPP(whatsapp));
           return data;
      },
+
+     uploadPhoto: async (id, file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const { data } = await apiClient.post(ENDPOINTS.GUARDIANS.UPLOAD_PHOTO(id), formData, {
+               headers: { "Content-Type": "multipart/form-data" },
+          });
+          return data;
+     },
 };

@@ -17,4 +17,13 @@ export const authService = {
           return data;
      },
 
+     changePassword: async (username, currentPassword, newPassword) => {
+          const { data } = await apiClient.post(ENDPOINTS.AUTH.CHANGE_PASSWORD, {
+               username,
+               currentPassword,
+               newPassword,
+          });
+          return data;
+     },
+
 };

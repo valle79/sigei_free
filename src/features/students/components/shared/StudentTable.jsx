@@ -1,6 +1,6 @@
 import { Badge, PaginatedTable } from "@/shared/components/ui";
 import { STUDENT_STATUS, STUDENT_STATUS_LABELS } from "../../models/studentModel";
-import { Eye, Pencil, RotateCcw } from "lucide-react";
+import { Eye, Pencil, RotateCcw, Camera } from "lucide-react";
 
 const STATUS_VARIANT = {
      [STUDENT_STATUS.ACTIVE]: "success",
@@ -20,6 +20,7 @@ export default function StudentTable({
      onView,
      onEdit,
      onRestore,
+     onUploadPhoto,
      readOnly = false,
 }) {
      const columns = [
@@ -37,13 +38,24 @@ export default function StudentTable({
                key: "fullName",
                label: "Estudiante",
                render: (row) => (
-                    <div>
-                         <p className="font-medium text-gray-800">
-                              {`${row.lastName || ""} ${row.motherLastName || ""} ${row.firstName || ""}`.trim()}
-                         </p>
-                         <p className="text-xs text-gray-400">
-                              {row.documentType}: {row.documentNumber}
-                         </p>
+                    <div className="flex items-center gap-3">
+                         {row.photoUrl ? (
+                              <img src={row.photoUrl} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border border-gray-200" />
+                         ) : (
+                              <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center shrink-0">
+                                   <span className="text-primary-600 text-xs font-semibold">
+                                        {(row.firstName?.[0] || "?").toUpperCase()}
+                                   </span>
+                              </div>
+                         )}
+                         <div>
+                              <p className="font-medium text-gray-800">
+                                   {`${row.lastName || ""} ${row.motherLastName || ""} ${row.firstName || ""}`.trim()}
+                              </p>
+                              <p className="text-xs text-gray-400">
+                                   {row.documentType}: {row.documentNumber}
+                              </p>
+                         </div>
                     </div>
                ),
           },
@@ -99,6 +111,18 @@ export default function StudentTable({
                          >
                               <Eye className="w-4 h-4" />
                          </button>
+                         {!readOnly && onUploadPhoto && (
+                              <button
+                                   onClick={(e) => {
+                                        e.stopPropagation();
+                                        onUploadPhoto(row);
+                                   }}
+                                   className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                   title="Subir foto"
+                              >
+                                   <Camera className="w-4 h-4" />
+                              </button>
+                         )}
                          {!readOnly && row.status === STUDENT_STATUS.ACTIVE && (
                               <button
                                    onClick={(e) => {

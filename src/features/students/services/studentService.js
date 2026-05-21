@@ -66,4 +66,13 @@ export const studentService = {
           const { data } = await apiClient.get(ENDPOINTS.STUDENTS.EXISTS_DOCUMENT(documentNumber));
           return data;
      },
+
+     uploadPhoto: async (id, file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const { data } = await apiClient.post(ENDPOINTS.STUDENTS.UPLOAD_PHOTO(id), formData, {
+               headers: { "Content-Type": "multipart/form-data" },
+          });
+          return data;
+     },
 };

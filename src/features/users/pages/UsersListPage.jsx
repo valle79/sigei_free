@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Users, RefreshCw, FileDown } from "lucide-react";
-import { Badge, Button, Card, PaginatedTable } from "@/shared/components/ui";
+import { Users, RefreshCw, FileDown, Camera } from "lucide-react";
+import { Badge, Button, Card, PaginatedTable, PhotoUploadModal } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
 import { LoadingScreen, alertApiError } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
@@ -11,6 +11,7 @@ import { institutionService } from "@/features/institutions/services/institution
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
 import { ROLE_LABELS } from "@/core/utils/constants";
 import { generateUsersListReport, generateUserDetailReport } from "../services/userReportService";
+import toast from "react-hot-toast";
 
 const ROLE_TABS = [
      { key: null, label: "Todos" },
@@ -45,6 +46,7 @@ export default function UsersListPage() {
      const [search, setSearch] = useState("");
      const [activeRole, setActiveRole] = useState(null);
      const [institution, setInstitution] = useState({});
+     const [photoModal, setPhotoModal] = useState({ open: false, userId: null, currentUrl: null });
 
      const fetchUsers = useCallback(async () => {
           if (!institutionId) return;
@@ -93,11 +95,22 @@ export default function UsersListPage() {
                key: "fullName",
                label: "Apellidos y Nombres",
                render: (row) => (
-                    <div>
-                         <p className="font-medium text-gray-900">
-                              {`${row.lastName || ""} ${row.firstName || ""}`.trim() || "-"}
-                         </p>
-                         <p className="text-xs text-gray-500">{row.email || row.username || "Sin correo"}</p>
+                    <div className="flex items-center gap-3">
+                         {row.photoUrl ? (
+                              <img src={row.photoUrl} alt="" className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-200" />
+                         ) : (
+                              <div className="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center shrink-0">
+                                   <span className="text-primary-600 text-sm font-semibold">
+                                        {(row.firstName?.[0] || row.lastName?.[0] || "?").toUpperCase()}
+                                   </span>
+                              </div>
+                         )}
+                         <div>
+                              <p className="font-medium text-gray-900">
+                                   {`${row.lastName || ""} ${row.firstName || ""}`.trim() || "-"}
+                              </p>
+                              <p className="text-xs text-gray-500">{row.email || row.username || "Sin correo"}</p>
+                         </div>
                     </div>
                ),
           },
@@ -138,17 +151,30 @@ export default function UsersListPage() {
                key: "actions",
                label: "Acciones",
                render: (row) => (
-                    <Button
-                         size="sm"
-                         variant="ghost"
-                         icon={FileDown}
-                         onClick={(e) => {
-                              e.stopPropagation();
-                              generateUserDetailReport(row, institution);
-                         }}
-                    >
-                         Ficha
-                    </Button>
+                    <div className="flex items-center gap-1">
+                         <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={Camera}
+                              onClick={(e) => {
+                                   e.stopPropagation();
+                                   setPhotoModal({ open: true, userId: row.id, currentUrl: row.photoUrl });
+                              }}
+                         >
+                              Foto
+                         </Button>
+                         <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={FileDown}
+                              onClick={(e) => {
+                                   e.stopPropagation();
+                                   generateUserDetailReport(row, institution);
+                              }}
+                         >
+                              Ficha
+                         </Button>
+                    </div>
                ),
           },
      ];
@@ -156,6 +182,17 @@ export default function UsersListPage() {
      if (loading && users.length === 0) {
           return <LoadingScreen />;
      }
+
+     const handleUploadPhoto = async (file) => {
+          try {
+               await userService.uploadPhoto(photoModal.userId, file);
+               toast.success("Foto actualizada correctamente");
+               fetchUsers();
+          } catch (err) {
+               alertApiError(err);
+               throw err;
+          }
+     };
 
      return (
           <div className="space-y-6">
@@ -217,5 +254,12 @@ export default function UsersListPage() {
                     />
                </Card>
           </div>
+          <PhotoUploadModal
+               isOpen={photoModal.open}
+               onClose={() => setPhotoModal({ open: false, userId: null, currentUrl: null })}
+               onUpload={handleUploadPhoto}
+               title="Foto del usuario"
+               currentPhotoUrl={photoModal.currentUrl}
+          />
      );
 }

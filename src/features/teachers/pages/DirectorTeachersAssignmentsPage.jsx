@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
      BookOpen,
      CalendarDays,
+     Camera,
      ChevronRight,
      Clock,
      ClipboardList,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { SearchInput } from "@/shared/components/form";
-import { Badge, Button, Card, Input, Modal, PaginatedTable, Select, Table } from "@/shared/components/ui";
+import { Badge, Button, Card, Input, Modal, PaginatedTable, PhotoUploadModal, Select, Table } from "@/shared/components/ui";
 import {
      LoadingScreen,
      alertApiError,
@@ -44,6 +45,7 @@ import {
 } from "@/core/utils/validators";
 import { useTeacherAssignments } from "../hooks/useTeacherAssignments";
 import { userService } from "@/features/users/services/userService";
+import { teacherAssignmentService } from "../services/teacherAssignmentService";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
@@ -64,6 +66,7 @@ import {
 } from "../models/teacherModel";
 import { generateTeachersListReport, generateTeacherScheduleReport } from "../services/teacherReportService";
 import { generateUsersListReport } from "@/features/users/services/userReportService";
+import toast from "react-hot-toast";
 
 const PERSONAL_ROLE_TABS = [
      {
@@ -454,6 +457,8 @@ export default function DirectorTeachersAssignmentsPage() {
      const [selectedStaffUser, setSelectedStaffUser] = useState(null);
      const [staffForm, setStaffForm] = useState(createEmptyTeacherUser(institutionId));
      const [staffErrors, setStaffErrors] = useState({});
+     const [photoModal, setPhotoModal] = useState({ open: false, assignmentId: null, currentUrl: null });
+     const [userPhotoModal, setUserPhotoModal] = useState({ open: false, userId: null, currentUrl: null });
 
      const fetchAllStaffRoles = useCallback(async () => {
           if (!institutionId) return;
@@ -675,9 +680,20 @@ export default function DirectorTeachersAssignmentsPage() {
                key: "fullName",
                label: "Docente",
                render: (row) => (
-                    <div>
-                         <p className="font-medium text-gray-900">{row.fullName || "-"}</p>
-                         <p className="text-xs text-gray-500">{row.email || row.userName || "Sin correo"}</p>
+                    <div className="flex items-center gap-3">
+                         {row.photoUrl ? (
+                              <img src={row.photoUrl} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border border-gray-200" />
+                         ) : (
+                              <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
+                                   <span className="text-indigo-600 text-xs font-semibold">
+                                        {(row.fullName?.[0] || "?").toUpperCase()}
+                                   </span>
+                              </div>
+                         )}
+                         <div>
+                              <p className="font-medium text-gray-900">{row.fullName || "-"}</p>
+                              <p className="text-xs text-gray-500">{row.email || row.userName || "Sin correo"}</p>
+                         </div>
                     </div>
                ),
           },
@@ -705,6 +721,16 @@ export default function DirectorTeachersAssignmentsPage() {
                label: "Acciones",
                render: (row) => (
                     <div className="flex items-center gap-1">
+                         <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={Camera}
+                              onClick={(event) => {
+                                   event.stopPropagation();
+                                   setUserPhotoModal({ open: true, userId: row.id, currentUrl: row.photoUrl });
+                              }}
+                              title="Subir foto"
+                         />
                          <Button
                               size="sm"
                               variant="ghost"
@@ -781,6 +807,16 @@ export default function DirectorTeachersAssignmentsPage() {
                label: "Acciones",
                render: (row) => (
                     <div className="flex items-center gap-1">
+                         <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={Camera}
+                              onClick={(event) => {
+                                   event.stopPropagation();
+                                   setUserPhotoModal({ open: true, userId: row.id, currentUrl: row.photoUrl });
+                              }}
+                              title="Subir foto"
+                         />
                          <Button
                               size="sm"
                               variant="ghost"
@@ -899,6 +935,16 @@ export default function DirectorTeachersAssignmentsPage() {
                          >
                               Horarios
                          </Button>
+                         <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={Camera}
+                              onClick={(event) => {
+                                   event.stopPropagation();
+                                   setPhotoModal({ open: true, assignmentId: row.id, currentUrl: row.photoUrl });
+                              }}
+                              title="Subir foto"
+                         />
                          {row.status === ASSIGNMENT_STATUS.DELETED ? (
                               <Button
                                    size="sm"
@@ -1066,6 +1112,29 @@ export default function DirectorTeachersAssignmentsPage() {
                await fetchTeachers();
           } catch (error) {
                alertApiError(error);
+          }
+     }
+
+     async function handleUploadTeacherPhoto(file) {
+          try {
+               await teacherAssignmentService.uploadTeacherPhoto(photoModal.assignmentId, file);
+               toast.success("Foto del docente actualizada");
+               await fetchAssignments();
+          } catch (error) {
+               alertApiError(error);
+               throw error;
+          }
+     }
+
+     async function handleUploadUserPhoto(file) {
+          try {
+               await userService.uploadPhoto(userPhotoModal.userId, file);
+               toast.success("Foto actualizada");
+               await fetchTeachers();
+               await fetchAllStaffRoles();
+          } catch (error) {
+               alertApiError(error);
+               throw error;
           }
      }
 
@@ -2200,6 +2269,22 @@ export default function DirectorTeachersAssignmentsPage() {
                          </div>
                     </form>
                </Modal>
+
+               <PhotoUploadModal
+                    isOpen={photoModal.open}
+                    onClose={() => setPhotoModal({ open: false, assignmentId: null, currentUrl: null })}
+                    onUpload={handleUploadTeacherPhoto}
+                    title="Foto del docente"
+                    currentPhotoUrl={photoModal.currentUrl}
+               />
+
+               <PhotoUploadModal
+                    isOpen={userPhotoModal.open}
+                    onClose={() => setUserPhotoModal({ open: false, userId: null, currentUrl: null })}
+                    onUpload={handleUploadUserPhoto}
+                    title="Foto del usuario"
+                    currentPhotoUrl={userPhotoModal.currentUrl}
+               />
           </div>
      );
 }

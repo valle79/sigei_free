@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Menu, ChevronDown, User, Bell } from "lucide-react";
+import { LogOut, Menu, ChevronDown, User, Bell, UserCircle } from "lucide-react";
 import { alertConfirmLogout, alertSuccess } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
-import { getRoleLabel } from "@/core/utils/constants";
+import { getRoleLabel, ROLE_ROUTES } from "@/core/utils/constants";
 
 export default function Header({ onMenuToggle, themeColor, institutionName }) {
      const { user, role, logout } = useAuth();
@@ -145,6 +145,17 @@ export default function Header({ onMenuToggle, themeColor, institutionName }) {
                                    <div className="h-px bg-gray-100 mx-3" />
 
                                    <div className="p-1.5">
+                                        <button
+                                             onClick={() => {
+                                                  setDropdownOpen(false);
+                                                  const base = ROLE_ROUTES[role] || "";
+                                                  navigate(`${base}/perfil`);
+                                             }}
+                                             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer font-medium"
+                                        >
+                                             <UserCircle className="w-4 h-4 text-gray-500" />
+                                             Mi Perfil
+                                        </button>
                                         <button
                                              onClick={handleLogout}
                                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] text-red-600 hover:bg-red-50 transition-colors cursor-pointer font-medium"

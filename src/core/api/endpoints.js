@@ -3,6 +3,7 @@ export const ENDPOINTS = {
           LOGIN: "/api/auth/login",
           REFRESH: "/api/auth/refresh",
           LOGOUT: "/api/auth/logout",
+          CHANGE_PASSWORD: "/api/auth/change-password",
      },
      USERS: {
           BASE: "/api/users",
@@ -12,6 +13,7 @@ export const ENDPOINTS = {
           BY_ROLE_STATUS: (role, status) => `/api/users/role/${role}/status/${status}`,
           BY_INSTITUTION: (institutionId) => `/api/users/institution/${institutionId}`,
           RESTORE: (id) => `/api/users/${id}/restore`,
+          UPLOAD_PHOTO: (id) => `/api/users/${id}/photo`,
      },
      TEACHER_ASSIGNMENTS: {
           BASE: "/api/teacher-assignments",
@@ -22,6 +24,7 @@ export const ENDPOINTS = {
           BY_STATUS: (status) => `/api/teacher-assignments/status/${status}`,
           BY_TYPE: (type) => `/api/teacher-assignments/type/${type}`,
           RESTORE: (id) => `/api/teacher-assignments/${id}/restore`,
+          UPLOAD_PHOTO: (id) => `/api/teacher-assignments/${id}/photo`,
      },
      ASSIGNMENTS_MANAGEMENT: {
           BASE: "/api/assignments-management",
@@ -55,6 +58,7 @@ export const ENDPOINTS = {
           RESTORE: (id) => `/api/students/${id}/restore`,
           EXISTS_CUI: (cui) => `/api/students/exists/cui/${cui}`,
           EXISTS_DOCUMENT: (doc) => `/api/students/exists/document/${doc}`,
+          UPLOAD_PHOTO: (id) => `/api/students/${id}/photo`,
      },
      GUARDIANS: {
           BASE: "/api/guardians",
@@ -64,6 +68,7 @@ export const ENDPOINTS = {
           EXISTS_PHONE: (phone) => `/api/guardians/exists/phone/${phone}`,
           EXISTS_EMAIL: (email) => `/api/guardians/exists/email/${email}`,
           EXISTS_WHATSAPP: (whatsapp) => `/api/guardians/exists/whatsapp/${whatsapp}`,
+          UPLOAD_PHOTO: (id) => `/api/guardians/${id}/photo`,
      },
      ENROLLMENTS: {
           BASE: "/api/v1/enrollments",

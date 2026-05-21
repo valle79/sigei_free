@@ -41,6 +41,7 @@ import AcademicByAgePage from "@/features/academic/pages/AcademicByAgePage";
 import CourseDetailPage from "@/features/academic/pages/CourseDetailPage";
 import { TeachersListPage, TeacherSchedulePage } from "@/features/teachers";
 import { getRouteByRole } from "@/core/utils/constants";
+import ProfilePage from "@/features/profile/pages/ProfilePage";
 
 
 import DailyEvaluationFlow from "@/features/grades/pages/DailyEvaluationFlow";
@@ -118,6 +119,7 @@ export default function AppRouter() {
                     <Route path="usuarios" element={<EnDesarrollo titulo="Usuarios" />} />
                     <Route path="roles" element={<EnDesarrollo titulo="Roles" />} />
                     <Route path="configuracion" element={<EnDesarrollo titulo="Configuración" />} />
+                    <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
                <Route
@@ -138,6 +140,7 @@ export default function AppRouter() {
                     <Route path="academic" element={<AcademicPage />} />
                     <Route path="academic/:age" element={<AcademicByAgePage />} />
                     <Route path="academic/:age/:courseId" element={<CourseDetailPage />} />
+                    <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
                <Route
@@ -159,6 +162,7 @@ export default function AppRouter() {
                     <Route path="documentos" element={<EnDesarrollo titulo="Documentos" />} />
                     <Route path="horarios" element={<EnDesarrollo titulo="Horarios" />} />
                     <Route path="eventos" element={<EventsPage />} />
+                    <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
                <Route
@@ -183,13 +187,14 @@ export default function AppRouter() {
                     <Route path="calificaciones" element={<GradesPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     {notesRoutes}
-                    
+
                     <Route path="evaluaciones-diarias" element={<DailyEvaluationList />} />
                     <Route path="evaluaciones-diarias/nueva" element={<DailyEvaluationFlow />} />
                     <Route path="evaluaciones-diarias/:id/editar" element={<DailyEvaluationEdit />} />
                     <Route path="evaluaciones-diarias/:id" element={<DailyEvaluationDetail />} />
-                    
+
                     <Route path="horario" element={<TeacherSchedulePage />} />
+                    <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
                <Route
@@ -207,6 +212,7 @@ export default function AppRouter() {
                     <Route path="incidencias" element={<EnDesarrollo titulo="Incidencias" />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
+                    <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
                <Route
@@ -225,6 +231,7 @@ export default function AppRouter() {
                     <Route path="evaluaciones/edit/:id" element={<EditEvaluationPage />} />
                     <Route path="evaluaciones/view/:id" element={<ViewEvaluationPage />} />
                     <Route path="informes" element={<EnDesarrollo titulo="Informes" />} />
+                    <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
                <Route

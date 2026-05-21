@@ -46,4 +46,13 @@ export const userService = {
           const { data } = await apiClient.patch(ENDPOINTS.USERS.RESTORE(id));
           return data;
      },
+
+     uploadPhoto: async (id, file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const { data } = await apiClient.post(ENDPOINTS.USERS.UPLOAD_PHOTO(id), formData, {
+               headers: { "Content-Type": "multipart/form-data" },
+          });
+          return data;
+     },
 };
