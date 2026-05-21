@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Eye, Edit, Trash2, CheckCircle, Clock } from "lucide-react";
 import { ENROLLMENT_STATUS_LABELS } from "../../models/enrollmentModel";
-import { ExportEnrollmentDetailButton } from "../shared/EnrollmentReportButton";
+import { ExportEnrollmentDetailButton, ExportEnrollmentsButton } from "../shared/EnrollmentReportButton";
 import Badge from "@/shared/components/ui/Badge";
 import Button from "@/shared/components/ui/Button";
 import Card from "@/shared/components/ui/Card";
@@ -211,26 +211,43 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
           </div>
         </div>
 
-        {/* Contador de resultados y botón limpiar */}
+        {/* Contador de resultados, botón exportar y botón limpiar */}
         <div className="mt-3 flex items-center justify-between">
           <div className="text-sm text-gray-600">
             Mostrando {filteredEnrollments.length} de {enrollments.length} matrículas
           </div>
           
-          {(searchTerm || statusFilter || yearFilter || classroomFilter) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchTerm("");
-                setStatusFilter("");
-                setYearFilter("");
-                setClassroomFilter("");
-              }}
-            >
-              Limpiar filtros
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {/* Botón de exportar solo los datos filtrados */}
+            {filteredEnrollments.length > 0 && institution && (
+              <ExportEnrollmentsButton
+                enrollments={filteredEnrollments}
+                institution={institution}
+                filters={{
+                  searchTerm,
+                  statusFilter,
+                  yearFilter,
+                  classroomFilter
+                }}
+                className="text-sm"
+              />
+            )}
+            
+            {(searchTerm || statusFilter || yearFilter || classroomFilter) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchTerm("");
+                  setStatusFilter("");
+                  setYearFilter("");
+                  setClassroomFilter("");
+                }}
+              >
+                Limpiar filtros
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 

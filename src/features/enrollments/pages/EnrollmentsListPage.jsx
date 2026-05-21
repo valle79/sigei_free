@@ -6,7 +6,6 @@ import { useEnrollments } from "../hooks/useEnrollments";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { EnrollmentList } from "../components/enrollment-forms/EnrollmentList";
-import { ExportEnrollmentsButton } from "../components/shared/EnrollmentReportButton";
 import Button from "@/shared/components/ui/Button";
 
 /**
@@ -110,15 +109,6 @@ export default function EnrollmentsListPage() {
             </div>
             
             <div className="flex items-center gap-3">
-              {/* Botón de exportar PDF */}
-              {enrollments.length > 0 && institution && (
-                <ExportEnrollmentsButton
-                  enrollments={enrollments}
-                  institution={institution}
-                  filters={{}}
-                  className="text-sm"
-                />
-              )}
               <Button
                 variant="primary"
                 size="md"

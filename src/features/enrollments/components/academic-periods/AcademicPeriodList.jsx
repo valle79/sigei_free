@@ -5,7 +5,7 @@ import { PERIOD_STATUS_LABELS, getEnrollmentPeriodStatus } from "../../models/ac
 import { enrollmentService } from "../../services/enrollmentService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import { AcademicPeriodDetailModal } from "./AcademicPeriodDetailModal";
-import { ExportPeriodDetailButton } from "../shared/AcademicPeriodReportButton";
+import { ExportPeriodDetailButton, ExportPeriodsButton } from "../shared/AcademicPeriodReportButton";
 import Badge from "@/shared/components/ui/Badge";
 import Button from "@/shared/components/ui/Button";
 import Card from "@/shared/components/ui/Card";
@@ -196,12 +196,25 @@ export function AcademicPeriodList({
         )}
       </div>
 
-      {/* Contador de resultados */}
+      {/* Contador de resultados y botón de exportar */}
       <div className="flex items-center justify-between text-sm text-gray-600">
         <span>
           {filteredPeriods.length} {filteredPeriods.length === 1 ? "período" : "períodos"}
           {filteredPeriods.length !== periods.length && ` de ${periods.length}`}
         </span>
+        
+        {/* Botón de exportar solo los datos filtrados */}
+        {filteredPeriods.length > 0 && (
+          <ExportPeriodsButton
+            periods={filteredPeriods}
+            institution={institution}
+            filters={{
+              searchTerm,
+              statusFilter,
+              yearFilter
+            }}
+          />
+        )}
       </div>
 
       {/* Lista de períodos - Grid con Cards compartidos */}

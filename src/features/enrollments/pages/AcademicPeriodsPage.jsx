@@ -4,7 +4,6 @@ import { useAuth } from "@/core/auth/AuthContext";
 import { useAcademicPeriods } from "../hooks/useAcademicPeriods";
 import { AcademicPeriodList } from "../components/academic-periods/AcademicPeriodList";
 import { AcademicPeriodForm } from "../components/academic-periods/AcademicPeriodForm";
-import { ExportPeriodsButton } from "../components/shared/AcademicPeriodReportButton";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 import Modal from "@/shared/components/ui/Modal";
@@ -144,15 +143,6 @@ export default function AcademicPeriodsPage() {
             </div>
             
             <div className="flex items-center gap-3">
-              {/* Botón de exportar lista */}
-              {periods.length > 0 && !loadingInstitution && (
-                <ExportPeriodsButton
-                  periods={periods}
-                  institution={institution}
-                  filters={{}}
-                />
-              )}
-              
               {/* Botón de nuevo período */}
               <Button
                 variant="primary"
