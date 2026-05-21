@@ -7,6 +7,7 @@ import {
 import { eventService } from "../services/eventService";
 import { calendarService } from "../services/calendarService";
 import { eventReportService } from "../services/eventReportService";
+import { institutionService } from "@/features/institutions/services/institutionService";
 import { 
      createEmptyEvent,
      createEmptyEventWithYear,
@@ -29,7 +30,7 @@ import {
      getCalendarDuration
 } from "../models/calendarModel";
 import { useAuth } from "@/core/auth/AuthContext";
-import { Button, Modal, Input, Select, Badge, Spinner, WhatsAppQRModal } from "@/shared/components/ui";
+import { Button, Modal, Input, Select, Badge, Spinner, WhatsAppQRModal, PaginatedTable } from "@/shared/components/ui";
 import MessageModal from "@/shared/components/ui/MessageModal";
 import { SearchInput } from "@/shared/components/form";
 import { 
@@ -531,6 +532,16 @@ export default function EventsPage() {
           try {
                setReporting(true);
 
+               let institutionData = {};
+               if (user?.institutionId) {
+                    try {
+                         const res = await institutionService.getById(user.institutionId);
+                         institutionData = res?.data || res || {};
+                    } catch (e) {
+                         console.error("Error obteniendo institución para el reporte:", e);
+                    }
+               }
+
                const reportPayload = {
                     events: filteredEvents,
                     calendar: selectedCalendar,
@@ -539,6 +550,7 @@ export default function EventsPage() {
                          typeFilter,
                          searchTerm,
                     },
+                    institution: institutionData,
                     generatedBy: user?.username || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sistema",
                };
 
@@ -1034,123 +1046,124 @@ export default function EventsPage() {
                     />
                ) : (
                     /* Vista de lista */
-                    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                         <div className="overflow-x-auto">
-                              <table className="w-full">
-                                   <thead className="bg-gray-50 border-b border-gray-200">
-                                        <tr>
-                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                  Evento
-                                             </th>
-                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                  Tipo
-                                             </th>
-                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                  Fechas
-                                             </th>
-                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                  Estado
-                                             </th>
-                                             <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                  Acciones
-                                             </th>
-                                        </tr>
-                                   </thead>
-                                   <tbody className="divide-y divide-gray-200">
-                                        {filteredEvents.length === 0 ? (
-                                             <tr>
-                                                  <td colSpan="5" className="px-6 py-12 text-center text-gray-400">
-                                                       No se encontraron eventos para este calendario
-                                                  </td>
-                                             </tr>
-                                        ) : (
-                                             filteredEvents.map((event) => (
-                                                  <tr key={event.id} className="hover:bg-gray-50">
-                                                       <td className="px-6 py-4">
-                                                            <div className="flex items-center gap-3">
-                                                                 <Calendar className="w-5 h-5 text-primary-500" />
-                                                                 <div>
-                                                                      <p className="font-medium text-gray-900">{event.title}</p>
-                                                                      {event.description && (
-                                                                           <p className="text-sm text-gray-500 line-clamp-1">
-                                                                                {event.description}
-                                                                           </p>
-                                                                      )}
-                                                                 </div>
-                                                            </div>
-                                                       </td>
-                                                       <td className="px-6 py-4">
-                                                            <Badge color={getTypeBadgeColor(event.eventType)} size="sm">
-                                                                 {EVENT_TYPE_LABELS[event.eventType]}
-                                                            </Badge>
-                                                       </td>
-                                                       <td className="px-6 py-4">
-                                                            <div className="text-sm">
-                                                                 <p className="text-gray-900">{formatDateShortMonth(event.startDate)}</p>
-                                                                 {event.endDate && event.endDate !== event.startDate && (
-                                                                      <p className="text-gray-500">{formatDateShortMonth(event.endDate)}</p>
-                                                                 )}
-                                                            </div>
-                                                       </td>
-                                                       <td className="px-6 py-4">
-                                                            <Badge 
-                                                                 color={event.status === "ACTIVE" ? "green" : "gray"} 
-                                                                 size="sm"
-                                                            >
-                                                                 {EVENT_STATUS_LABELS[event.status]}
-                                                            </Badge>
-                                                       </td>
-                                                       <td className="px-6 py-4 text-right">
-                                                            <div className="flex items-center justify-end gap-2">
-                                                                 <button
-                                                                      onClick={() => handleOpenView(event)}
-                                                                      className="p-2 text-gray-400 hover:text-primary-600 transition-colors"
-                                                                      title="Ver detalles"
-                                                                 >
-                                                                      <Eye className="w-4 h-4" />
-                                                                 </button>
-                                                                 <button
-                                                                      onClick={() => handleOpenMessage(event)}
-                                                                      className="p-2 text-gray-400 hover:text-green-600 transition-colors"
-                                                                      title="Enviar mensaje"
-                                                                 >
-                                                                      <Send className="w-4 h-4" />
-                                                                 </button>
-                                                                 {event.status === "ACTIVE" ? (
-                                                                      <>
-                                                                           <button
-                                                                                onClick={() => handleOpenEdit(event)}
-                                                                                className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
-                                                                                title="Editar"
-                                                                           >
-                                                                                <Edit className="w-4 h-4" />
-                                                                           </button>
-                                                                           <button
-                                                                                onClick={() => handleDelete(event)}
-                                                                                className="p-2 text-gray-400 hover:text-red-600 transition-colors"
-                                                                                title="Eliminar"
-                                                                           >
-                                                                                <Trash2 className="w-4 h-4" />
-                                                                           </button>
-                                                                      </>
-                                                                 ) : (
-                                                                      <button
-                                                                           onClick={() => handleRestore(event)}
-                                                                           className="p-2 text-gray-400 hover:text-green-600 transition-colors"
-                                                                           title="Restaurar"
-                                                                      >
-                                                                           <RotateCcw className="w-4 h-4" />
-                                                                      </button>
-                                                                 )}
-                                                            </div>
-                                                       </td>
-                                                  </tr>
-                                             ))
-                                        )}
-                                   </tbody>
-                              </table>
-                         </div>
-                    </div>
+                    <PaginatedTable
+                         data={filteredEvents}
+                         showStatusFilter={false} // Ya tenemos filtros personalizados arriba
+                         emptyMessage="No se encontraron eventos para este calendario"
+                         columns={[
+                              {
+                                   key: 'evento',
+                                   label: 'Evento',
+                                   render: (event) => {
+                                        const typeColors = {
+                                             CIVICO: "text-blue-600 bg-blue-50",
+                                             CULTURAL: "text-purple-600 bg-purple-50",
+                                             RELIGIOSO: "text-orange-600 bg-orange-50",
+                                             INSTITUCIONAL: "text-green-600 bg-green-50",
+                                        };
+                                        const colorClasses = typeColors[event.eventType] || "text-gray-600 bg-gray-50";
+                                        const [textClass, bgClass] = colorClasses.split(' ');
+
+                                        return (
+                                             <div className="flex items-center gap-4 py-1">
+                                                  <div className={`flex items-center justify-center w-10 h-10 rounded-xl ${bgClass}`}>
+                                                       <Calendar className={`w-5 h-5 ${textClass}`} />
+                                                  </div>
+                                                  <div>
+                                                       <p className="font-semibold text-gray-900">{event.title}</p>
+                                                       {event.description && (
+                                                            <p className="text-sm text-gray-500 line-clamp-1 mt-0.5">
+                                                                 {event.description}
+                                                            </p>
+                                                       )}
+                                                  </div>
+                                             </div>
+                                        );
+                                   }
+                              },
+                              {
+                                   key: 'tipo',
+                                   label: 'Tipo',
+                                   render: (event) => (
+                                        <Badge color={getTypeBadgeColor(event.eventType)} size="sm">
+                                             {EVENT_TYPE_LABELS[event.eventType]}
+                                        </Badge>
+                                   )
+                              },
+                              {
+                                   key: 'fechas',
+                                   label: 'Fechas',
+                                   render: (event) => (
+                                        <div className="text-sm font-medium">
+                                             <p className="text-gray-900">{formatDateShortMonth(event.startDate)}</p>
+                                             {event.endDate && event.endDate !== event.startDate && (
+                                                  <p className="text-gray-500 text-xs mt-0.5">{formatDateShortMonth(event.endDate)}</p>
+                                             )}
+                                        </div>
+                                   )
+                              },
+                              {
+                                   key: 'estado',
+                                   label: 'Estado',
+                                   render: (event) => (
+                                        <Badge 
+                                             color={event.status === "ACTIVE" ? "green" : "gray"} 
+                                             size="sm"
+                                        >
+                                             {EVENT_STATUS_LABELS[event.status]}
+                                        </Badge>
+                                   )
+                              },
+                              {
+                                   key: 'acciones',
+                                   label: 'Acciones',
+                                   render: (event) => (
+                                        <div className="flex items-center justify-end gap-1">
+                                             <button
+                                                  onClick={() => handleOpenView(event)}
+                                                  className="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                                                  title="Ver detalles"
+                                             >
+                                                  <Eye className="w-4 h-4" />
+                                             </button>
+                                             <button
+                                                  onClick={() => handleOpenMessage(event)}
+                                                  className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                                                  title="Enviar mensaje"
+                                             >
+                                                  <Send className="w-4 h-4" />
+                                             </button>
+                                             {event.status === "ACTIVE" ? (
+                                                  <>
+                                                       <button
+                                                            onClick={() => handleOpenEdit(event)}
+                                                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                            title="Editar"
+                                                       >
+                                                            <Edit className="w-4 h-4" />
+                                                       </button>
+                                                       <button
+                                                            onClick={() => handleDelete(event)}
+                                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                            title="Eliminar"
+                                                       >
+                                                            <Trash2 className="w-4 h-4" />
+                                                       </button>
+                                                  </>
+                                             ) : (
+                                                  <button
+                                                       onClick={() => handleRestore(event)}
+                                                       className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                                                       title="Restaurar"
+                                                  >
+                                                       <RotateCcw className="w-4 h-4" />
+                                                  </button>
+                                             )}
+                                        </div>
+                                   )
+                              }
+                         ]}
+                    />
                )}
 
                {/* Modal Crear/Editar Evento */}

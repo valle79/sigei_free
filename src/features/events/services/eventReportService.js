@@ -75,21 +75,6 @@ function buildFileStamp() {
      return `${yyyy}${mm}${dd}_${hh}${min}`;
 }
 
-function addPdfLine(doc, text, yRef, options = {}) {
-     const margin = 40;
-     const pageHeight = doc.internal.pageSize.getHeight();
-     const maxWidth = options.maxWidth || doc.internal.pageSize.getWidth() - margin * 2;
-     const lines = doc.splitTextToSize(text, maxWidth);
-
-     if (yRef.value + lines.length * 14 > pageHeight - 40) {
-          doc.addPage();
-          yRef.value = 40;
-     }
-
-     doc.text(lines, margin, yRef.value);
-     yRef.value += lines.length * 14 + 4;
-}
-
 function mapEventRow(event) {
      const startDate = formatDateValue(event.startDate);
      const endDate = formatDateValue(event.endDate);
@@ -246,64 +231,8 @@ export const eventReportService = {
                     const fileName = `reporte_eventos_${calendar?.academicYear || "general"}_${buildFileStamp()}.pdf`;
                     doc.save(fileName);
                } catch (error) {
-                    console.error("Error al generar PDF avanzado:", error);
-                    // Fallback al método anterior
-                    generatePdfReportFallback({ events, calendar, generatedBy });
+                    console.error("Error al generar PDF:", error);
                }
           })();
-     },
-
-     // Método fallback por si falla el avanzado
-     generatePdfReportFallback({ events, calendar, generatedBy }) {
-          const rows = events.map(mapEventRow);
-          const summary = buildSummary(events);
-          const generatedAt = new Date().toLocaleString("es-PE");
-
-          const doc = new jsPDF({ unit: "pt", format: "a4" });
-          const yRef = { value: 48 };
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(16);
-          addPdfLine(doc, "Reporte de Eventos", yRef);
-
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(11);
-          addPdfLine(doc, `Calendario: Anio ${calendar?.academicYear || "N/A"}`, yRef);
-          addPdfLine(doc, `Rango: ${formatDateValue(calendar?.startDate)} - ${formatDateValue(calendar?.endDate)}`, yRef);
-          addPdfLine(doc, `Generado por: ${generatedBy || "Sistema"}`, yRef);
-          addPdfLine(doc, `Fecha de generacion: ${generatedAt}`, yRef);
-          addPdfLine(doc, `Total eventos: ${summary.total}`, yRef);
-
-          addPdfLine(doc, "", yRef);
-          doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Resumen por tipo:", yRef);
-          doc.setFont("helvetica", "normal");
-          Object.entries(summary.byType).forEach(([type, count]) => {
-               addPdfLine(doc, `- ${type}: ${count}`, yRef);
-          });
-
-          doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Resumen por estado:", yRef);
-          doc.setFont("helvetica", "normal");
-          Object.entries(summary.byStatus).forEach(([status, count]) => {
-               addPdfLine(doc, `- ${status}: ${count}`, yRef);
-          });
-
-          addPdfLine(doc, "", yRef);
-          doc.setFont("helvetica", "bold");
-          addPdfLine(doc, "Detalle de eventos:", yRef);
-          doc.setFont("helvetica", "normal");
-
-          rows.forEach((row, index) => {
-               addPdfLine(doc, `${index + 1}. ${row.title}`, yRef);
-               addPdfLine(doc, `   Fecha: ${row.dateRange}`, yRef);
-               addPdfLine(doc, `   Tipo: ${row.type} | Estado: ${row.status}`, yRef);
-               if (row.flags) addPdfLine(doc, `   Caracteristicas: ${row.flags}`, yRef);
-               if (row.description) addPdfLine(doc, `   Descripcion: ${row.description}`, yRef, { maxWidth: 500 });
-               addPdfLine(doc, "", yRef);
-          });
-
-          const fileName = `reporte_eventos_${calendar?.academicYear || "general"}_${buildFileStamp()}.pdf`;
-          doc.save(fileName);
-     },
+     }
 };
