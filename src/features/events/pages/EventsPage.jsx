@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
      Plus, Calendar, RefreshCw, Trash2, Edit, RotateCcw, Eye, 
-     List, CalendarDays, LayoutGrid, ArrowLeft, CalendarRange, FileDown
+     List, CalendarDays, LayoutGrid, ArrowLeft, CalendarRange, FileDown, Send
 } from "lucide-react";
 import { eventService } from "../services/eventService";
 import { calendarService } from "../services/calendarService";
@@ -30,6 +30,7 @@ import {
 } from "../models/calendarModel";
 import { useAuth } from "@/core/auth/AuthContext";
 import { Button, Modal, Input, Select, Badge, Spinner, WhatsAppQRModal } from "@/shared/components/ui";
+import MessageModal from "@/shared/components/ui/MessageModal";
 import { SearchInput } from "@/shared/components/form";
 import { 
      alertSuccess, 
@@ -69,6 +70,8 @@ export default function EventsPage() {
      const [saving, setSaving] = useState(false);
      const [reporting, setReporting] = useState(false);
      const [qrModalOpen, setQrModalOpen] = useState(false);
+     const [messageModalOpen, setMessageModalOpen] = useState(false);
+     const [messageEventForModal, setMessageEventForModal] = useState(null);
      const [viewMode, setViewMode] = useState("list"); // "list", "calendar", o "year-cards"
 
      // ============================================
@@ -410,6 +413,11 @@ export default function EventsPage() {
      const handleOpenView = (event) => {
           setSelectedEvent(event);
           setViewModalOpen(true);
+     };
+
+     const handleOpenMessage = (event) => {
+          setMessageEventForModal(event);
+          setMessageModalOpen(true);
      };
 
      const handleSubmit = async (e) => {
@@ -1101,6 +1109,13 @@ export default function EventsPage() {
                                                                  >
                                                                       <Eye className="w-4 h-4" />
                                                                  </button>
+                                                                 <button
+                                                                      onClick={() => handleOpenMessage(event)}
+                                                                      className="p-2 text-gray-400 hover:text-green-600 transition-colors"
+                                                                      title="Enviar mensaje"
+                                                                 >
+                                                                      <Send className="w-4 h-4" />
+                                                                 </button>
                                                                  {event.status === "ACTIVE" ? (
                                                                       <>
                                                                            <button
@@ -1358,6 +1373,19 @@ export default function EventsPage() {
                     )}
                </Modal>
                <WhatsAppQRModal isOpen={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+               <MessageModal 
+                    isOpen={messageModalOpen}
+                    onClose={() => {
+                         setMessageModalOpen(false);
+                         setMessageEventForModal(null);
+                    }}
+                    context="event"
+                    contextId={messageEventForModal?.id?.toString()}
+                    eventData={messageEventForModal}
+                    onSuccess={() => {
+                         alertSuccess("Mensaje enviado correctamente");
+                    }}
+               />
           </div>
      );
 }
