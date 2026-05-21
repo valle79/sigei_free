@@ -10,8 +10,9 @@ import { validateStudentForm, validateGuardianForm, isValidCUI, isValidDocumentN
 import { studentService } from "../../services/studentService";
 import { guardianService } from "../../services/guardianService";
 import { classroomService } from "../../services/classroomService";
-import { ChevronRight, ChevronLeft, Plus, Trash2, UserPlus, Check } from "lucide-react";
+import { ChevronRight, ChevronLeft, Plus, Trash2, UserPlus, Check, Camera } from "lucide-react";
 import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 
 const STEPS = [
      { number: 1, label: "Estudiante" },
@@ -76,6 +77,9 @@ export default function StudentModal({
      const [saving, setSaving] = useState(false);
      const [classroomOptions, setClassroomOptions] = useState([]);
      const [loadingClassrooms, setLoadingClassrooms] = useState(false);
+     const [studentPhotoFile, setStudentPhotoFile] = useState(null);
+     const [studentPhotoPreview, setStudentPhotoPreview] = useState(null);
+     const [guardianPhotoFiles, setGuardianPhotoFiles] = useState([null]);
 
      const formDataRef = useRef(formData);
      const guardiansRef = useRef(guardians);
@@ -97,11 +101,14 @@ export default function StudentModal({
                setStep(1);
                setErrors({});
                setAsyncErrors({});
+               setStudentPhotoFile(null);
+               setStudentPhotoPreview(null);
 
                if (!student?.id && !guardians.some((g) => g.firstName?.trim())) {
                     setGuardians([createEmptyGuardian()]);
                     setGuardianErrors([{}]);
                     setAsyncGuardianErrors([{}]);
+                    setGuardianPhotoFiles([null]);
                     guardiansRef.current = [createEmptyGuardian()];
                }
           }
@@ -295,6 +302,7 @@ export default function StudentModal({
           });
           setGuardianErrors((prev) => [...prev, {}]);
           setAsyncGuardianErrors((prev) => [...prev, {}]);
+          setGuardianPhotoFiles((prev) => [...prev, null]);
      }
 
      function removeGuardian(index) {
@@ -306,6 +314,7 @@ export default function StudentModal({
           });
           setGuardianErrors((prev) => prev.filter((_, i) => i !== index));
           setAsyncGuardianErrors((prev) => prev.filter((_, i) => i !== index));
+          setGuardianPhotoFiles((prev) => prev.filter((_, i) => i !== index));
      }
 
      function validateStep1() {
@@ -340,7 +349,7 @@ export default function StudentModal({
                if (!validateStep1()) return;
                setSaving(true);
                try {
-                    await onSave(student.id, formatStudentUpdateForApi(formDataRef.current), null);
+                    await onSave(student.id, formatStudentUpdateForApi(formDataRef.current), null, studentPhotoFile, null);
                     onClose();
                } catch (err) {
                     alertApiError(err);
@@ -355,7 +364,7 @@ export default function StudentModal({
           setSaving(true);
           try {
                const guardiansPayload = guardiansRef.current.map((g) => formatGuardianForApi(g));
-               await onSave(null, formatStudentForApi(formDataRef.current), guardiansPayload);
+               await onSave(null, formatStudentForApi(formDataRef.current), guardiansPayload, studentPhotoFile, guardianPhotoFiles);
 
                const savedGuardians = [...guardiansRef.current];
 
@@ -402,14 +411,45 @@ export default function StudentModal({
                     )}
 
                     {(step === 1 || isEditing) && (
-                         <StudentForm
-                              student={formData}
-                              onChange={handleFieldChange}
-                              errors={{ ...errors, ...asyncErrors }}
-                              onFieldBlur={handleStudentFieldBlur}
-                              classroomOptions={classroomOptions}
-                              loadingClassrooms={loadingClassrooms}
-                         />
+                         <div className="space-y-4">
+                              <div className="flex flex-col items-center gap-2">
+                                   <div className="relative">
+                                        {studentPhotoPreview ? (
+                                             <img src={studentPhotoPreview} alt="" className="w-20 h-20 rounded-full object-cover border-2 border-primary-200" />
+                                        ) : (
+                                             <div className="w-20 h-20 rounded-full bg-primary-50 border-2 border-dashed border-primary-200 flex items-center justify-center">
+                                                  <Camera className="w-7 h-7 text-primary-300" />
+                                             </div>
+                                        )}
+                                   </div>
+                                   <label className="cursor-pointer text-xs font-medium text-primary-600 hover:text-primary-800 transition-colors">
+                                        {studentPhotoPreview ? "Cambiar foto" : "Agregar foto del estudiante (opcional)"}
+                                        <input
+                                             type="file"
+                                             accept="image/png,image/jpeg,image/jpg"
+                                             className="hidden"
+                                             onChange={(e) => {
+                                                  const file = e.target.files?.[0];
+                                                  if (!file) return;
+                                                  if (file.size > 5 * 1024 * 1024) { toast.error("La foto no debe superar 5MB"); return; }
+                                                  setStudentPhotoFile(file);
+                                                  setStudentPhotoPreview(URL.createObjectURL(file));
+                                             }}
+                                        />
+                                   </label>
+                                   {studentPhotoPreview && (
+                                        <button type="button" onClick={() => { setStudentPhotoFile(null); setStudentPhotoPreview(null); }} className="text-xs text-gray-400 hover:text-red-500 transition-colors">Quitar foto</button>
+                                   )}
+                              </div>
+                              <StudentForm
+                                   student={formData}
+                                   onChange={handleFieldChange}
+                                   errors={{ ...errors, ...asyncErrors }}
+                                   onFieldBlur={handleStudentFieldBlur}
+                                   classroomOptions={classroomOptions}
+                                   loadingClassrooms={loadingClassrooms}
+                              />
+                         </div>
                     )}
 
                     {step === 2 && !isEditing && (
@@ -464,6 +504,38 @@ export default function StudentModal({
                                              )}
                                         </div>
 
+                                        <div className="flex flex-col items-center gap-1 pb-3">
+                                             <div className="relative">
+                                                  {guardianPhotoFiles[index] ? (
+                                                       <img src={URL.createObjectURL(guardianPhotoFiles[index])} alt="" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-200" />
+                                                  ) : (
+                                                       <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-dashed border-emerald-200 flex items-center justify-center">
+                                                            <Camera className="w-5 h-5 text-emerald-300" />
+                                                       </div>
+                                                  )}
+                                             </div>
+                                             <label className="cursor-pointer text-xs font-medium text-emerald-600 hover:text-emerald-800 transition-colors">
+                                                  {guardianPhotoFiles[index] ? "Cambiar foto" : "Foto del apoderado (opcional)"}
+                                                  <input
+                                                       type="file"
+                                                       accept="image/png,image/jpeg,image/jpg"
+                                                       className="hidden"
+                                                       onChange={(e) => {
+                                                            const file = e.target.files?.[0];
+                                                            if (!file) return;
+                                                            if (file.size > 5 * 1024 * 1024) { toast.error("La foto no debe superar 5MB"); return; }
+                                                            setGuardianPhotoFiles((prev) => {
+                                                                 const updated = [...prev];
+                                                                 updated[index] = file;
+                                                                 return updated;
+                                                            });
+                                                       }}
+                                                  />
+                                             </label>
+                                             {guardianPhotoFiles[index] && (
+                                                  <button type="button" onClick={() => setGuardianPhotoFiles((prev) => { const updated = [...prev]; updated[index] = null; return updated; })} className="text-xs text-gray-400 hover:text-red-500 transition-colors">Quitar foto</button>
+                                             )}
+                                        </div>
                                         <GuardianForm
                                              guardian={guardian}
                                              onChange={(field, value) => handleGuardianFieldChange(index, field, value)}

@@ -76,6 +76,7 @@ export function parseGuardianFromApi(data) {
           isEmergencyContact: data.isEmergencyContact || data.emergencyContact || false,
           whatsapp: data.whatsapp || "",
           status: data.status || "A",
+          photoUrl: data.photoUrl || "",
           createdAt: data.createdAt || null,
           updatedAt: data.updatedAt || null,
      };

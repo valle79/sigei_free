@@ -10,3 +10,4 @@ export { default as Spinner } from "./Spinner";
 export { default as Toast } from "./Toast";
 export { default as WhatsAppQRModal } from "./WhatsAppQRModal";
 export { default as PhotoUploadModal } from "./PhotoUploadModal";
+export { default as CredentialsModal } from "./CredentialsModal";

@@ -95,7 +95,7 @@ export function useTeacherAssignments(institutionId) {
 
      const createTeacher = useCallback(async (payload) => {
           try {
-               await teacherAssignmentService.createTeacherUser({
+               const result = await teacherAssignmentService.createTeacherUser({
                     ...payload,
                     institutionId,
                     role: TEACHER_USER_ROLE,
@@ -104,6 +104,7 @@ export function useTeacherAssignments(institutionId) {
                });
                alertCreated("Docente");
                await fetchTeachers();
+               return result;
           } catch (error) {
                alertApiError(error);
                throw error;

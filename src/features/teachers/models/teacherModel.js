@@ -72,6 +72,7 @@ export function parseTeacherUserFromApi(apiData = {}) {
           userName: apiData.userName || apiData.username || "",
           role: apiData.role || "",
           status: apiData.status || TEACHER_STATUS.ACTIVE,
+          photoUrl: apiData.photoUrl || "",
           fullName: [apiData.firstName, apiData.lastName, apiData.motherLastName]
                .filter(Boolean)
                .join(" "),

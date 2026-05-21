@@ -66,5 +66,6 @@ export function parseUserFromApi(apiData) {
           status: apiData.status || USER_STATUS.ACTIVE,
           createdAt: apiData.createdAt || null,
           updatedAt: apiData.updatedAt || null,
+          photoUrl: apiData.photoUrl || "",
      };
 }

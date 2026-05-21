@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { SearchInput } from "@/shared/components/form";
-import { Badge, Button, Card, Input, Modal, PaginatedTable, PhotoUploadModal, Select, Table } from "@/shared/components/ui";
+import { Badge, Button, Card, CredentialsModal, Input, Modal, PaginatedTable, PhotoUploadModal, Select, Table } from "@/shared/components/ui";
 import {
      LoadingScreen,
      alertApiError,
@@ -457,8 +457,13 @@ export default function DirectorTeachersAssignmentsPage() {
      const [selectedStaffUser, setSelectedStaffUser] = useState(null);
      const [staffForm, setStaffForm] = useState(createEmptyTeacherUser(institutionId));
      const [staffErrors, setStaffErrors] = useState({});
+     const [teacherPhotoFile, setTeacherPhotoFile] = useState(null);
+     const [teacherPhotoPreview, setTeacherPhotoPreview] = useState(null);
+     const [staffPhotoFile, setStaffPhotoFile] = useState(null);
+     const [staffPhotoPreview, setStaffPhotoPreview] = useState(null);
      const [photoModal, setPhotoModal] = useState({ open: false, assignmentId: null, currentUrl: null });
      const [userPhotoModal, setUserPhotoModal] = useState({ open: false, userId: null, currentUrl: null });
+     const [credentialsModal, setCredentialsModal] = useState({ open: false, credentials: null });
 
      const fetchAllStaffRoles = useCallback(async () => {
           if (!institutionId) return;
@@ -991,6 +996,8 @@ export default function DirectorTeachersAssignmentsPage() {
                role: activePersonalRole,
           });
           setStaffErrors({});
+          setStaffPhotoFile(null);
+          setStaffPhotoPreview(null);
           setStaffModalOpen(true);
      }
 
@@ -1003,12 +1010,16 @@ export default function DirectorTeachersAssignmentsPage() {
                role: staffUser.role || activePersonalRole,
           });
           setStaffErrors({});
+          setStaffPhotoFile(null);
+          setStaffPhotoPreview(null);
           setStaffModalOpen(true);
      }
 
      function closeStaffModal() {
           setStaffModalOpen(false);
           setStaffErrors({});
+          setStaffPhotoFile(null);
+          setStaffPhotoPreview(null);
           setSelectedStaffUser(null);
      }
 
@@ -1050,10 +1061,23 @@ export default function DirectorTeachersAssignmentsPage() {
                     );
                     alertUpdated(activeRoleConfig.singularLabel);
                } else {
-                    await userService.create(
+                    const response = await userService.create(
                          buildCreateUserPayload(staffForm, activePersonalRole, institutionId)
                     );
-                    alertCreated(activeRoleConfig.singularLabel);
+                    const newUser = isSuccessResponse(response) ? extractData(response) : response;
+                    if (staffPhotoFile && newUser?.id) {
+                         try { await userService.uploadPhoto(newUser.id, staffPhotoFile); } catch { /* ignorar error de foto */ }
+                    }
+                    // Mostrar credenciales
+                    setCredentialsModal({
+                         open: true,
+                         credentials: {
+                              fullName: [staffForm.firstName, staffForm.lastName, staffForm.motherLastName].filter(Boolean).join(" "),
+                              username: newUser?.userName || newUser?.username || "",
+                              password: staffForm.documentNumber,
+                              role: activeRoleConfig?.singularLabel || activePersonalRole,
+                         },
+                    });
                }
 
                closeStaffModal();
@@ -1143,6 +1167,8 @@ export default function DirectorTeachersAssignmentsPage() {
           setSelectedTeacher(null);
           setTeacherForm(createEmptyTeacherUser(institutionId));
           setTeacherErrors({});
+          setTeacherPhotoFile(null);
+          setTeacherPhotoPreview(null);
           setTeacherModalOpen(true);
      }
 
@@ -1155,6 +1181,8 @@ export default function DirectorTeachersAssignmentsPage() {
                role: TEACHER_USER_ROLE,
           });
           setTeacherErrors({});
+          setTeacherPhotoFile(null);
+          setTeacherPhotoPreview(null);
           setTeacherModalOpen(true);
      }
 
@@ -1163,6 +1191,8 @@ export default function DirectorTeachersAssignmentsPage() {
           setTeacherModalMode("create");
           setTeacherErrors({});
           setSelectedTeacher(null);
+          setTeacherPhotoFile(null);
+          setTeacherPhotoPreview(null);
      }
 
      function openAssignmentModal() {
@@ -1359,7 +1389,21 @@ export default function DirectorTeachersAssignmentsPage() {
                     alertUpdated("Docente");
                     await fetchTeachers();
                } else {
-                    await createTeacher(teacherForm);
+                    const response = await createTeacher(teacherForm);
+                    const newTeacher = isSuccessResponse(response) ? extractData(response) : response;
+                    if (teacherPhotoFile && newTeacher?.id) {
+                         try { await userService.uploadPhoto(newTeacher.id, teacherPhotoFile); } catch { /* ignorar error de foto */ }
+                    }
+                    // Mostrar credenciales
+                    setCredentialsModal({
+                         open: true,
+                         credentials: {
+                              fullName: [teacherForm.firstName, teacherForm.lastName, teacherForm.motherLastName].filter(Boolean).join(" "),
+                              username: newTeacher?.userName || newTeacher?.username || "",
+                              password: teacherForm.documentNumber,
+                              role: "Docente",
+                         },
+                    });
                }
 
                setTeacherModalOpen(false);
@@ -1367,6 +1411,8 @@ export default function DirectorTeachersAssignmentsPage() {
                setSelectedTeacher(null);
                setTeacherForm(createEmptyTeacherUser(institutionId));
                setTeacherErrors({});
+               setTeacherPhotoFile(null);
+               setTeacherPhotoPreview(null);
           } catch (error) {
                if (!(teacherModalMode === "edit" && selectedTeacher?.id)) {
                     return;
@@ -2008,6 +2054,35 @@ export default function DirectorTeachersAssignmentsPage() {
                     size="lg"
                >
                     <form onSubmit={handleSubmitTeacher} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                         <div className="md:col-span-2 flex flex-col items-center gap-2 pb-2">
+                              <div className="relative">
+                                   {teacherPhotoPreview ? (
+                                        <img src={teacherPhotoPreview} alt="" className="w-20 h-20 rounded-full object-cover border-2 border-indigo-200" />
+                                   ) : (
+                                        <div className="w-20 h-20 rounded-full bg-indigo-50 border-2 border-dashed border-indigo-200 flex items-center justify-center">
+                                             <Camera className="w-7 h-7 text-indigo-300" />
+                                        </div>
+                                   )}
+                              </div>
+                              <label className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+                                   {teacherPhotoPreview ? "Cambiar foto" : "Agregar foto (opcional)"}
+                                   <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/jpg"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                             const file = e.target.files?.[0];
+                                             if (!file) return;
+                                             if (file.size > 5 * 1024 * 1024) { toast.error("La foto no debe superar 5MB"); return; }
+                                             setTeacherPhotoFile(file);
+                                             setTeacherPhotoPreview(URL.createObjectURL(file));
+                                        }}
+                                   />
+                              </label>
+                              {teacherPhotoPreview && (
+                                   <button type="button" onClick={() => { setTeacherPhotoFile(null); setTeacherPhotoPreview(null); }} className="text-xs text-gray-400 hover:text-red-500 transition-colors">Quitar foto</button>
+                              )}
+                         </div>
                          <Input
                               label="Nombres"
                               value={teacherForm.firstName}
@@ -2094,6 +2169,35 @@ export default function DirectorTeachersAssignmentsPage() {
                     size="lg"
                >
                     <form onSubmit={handleSubmitStaff} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                         <div className="md:col-span-2 flex flex-col items-center gap-2 pb-2">
+                              <div className="relative">
+                                   {staffPhotoPreview ? (
+                                        <img src={staffPhotoPreview} alt="" className="w-20 h-20 rounded-full object-cover border-2 border-indigo-200" />
+                                   ) : (
+                                        <div className="w-20 h-20 rounded-full bg-indigo-50 border-2 border-dashed border-indigo-200 flex items-center justify-center">
+                                             <Camera className="w-7 h-7 text-indigo-300" />
+                                        </div>
+                                   )}
+                              </div>
+                              <label className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+                                   {staffPhotoPreview ? "Cambiar foto" : "Agregar foto (opcional)"}
+                                   <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/jpg"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                             const file = e.target.files?.[0];
+                                             if (!file) return;
+                                             if (file.size > 5 * 1024 * 1024) { toast.error("La foto no debe superar 5MB"); return; }
+                                             setStaffPhotoFile(file);
+                                             setStaffPhotoPreview(URL.createObjectURL(file));
+                                        }}
+                                   />
+                              </label>
+                              {staffPhotoPreview && (
+                                   <button type="button" onClick={() => { setStaffPhotoFile(null); setStaffPhotoPreview(null); }} className="text-xs text-gray-400 hover:text-red-500 transition-colors">Quitar foto</button>
+                              )}
+                         </div>
                          <Input
                               label="Nombres"
                               value={staffForm.firstName}
@@ -2284,6 +2388,12 @@ export default function DirectorTeachersAssignmentsPage() {
                     onUpload={handleUploadUserPhoto}
                     title="Foto del usuario"
                     currentPhotoUrl={userPhotoModal.currentUrl}
+               />
+
+               <CredentialsModal
+                    isOpen={credentialsModal.open}
+                    onClose={() => setCredentialsModal({ open: false, credentials: null })}
+                    credentials={credentialsModal.credentials}
                />
           </div>
      );

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { GraduationCap, Plus, RefreshCw, ArrowLeft, UserPlus, FileDown } from "lucide-react";
-import { Button, Card, Modal, PhotoUploadModal } from "@/shared/components/ui";
+import { Button, Card, Modal, PhotoUploadModal, CredentialsModal } from "@/shared/components/ui";
 import { SearchInput } from "@/shared/components/form";
 import { LoadingScreen, alertConfirmUpdate } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
@@ -62,6 +62,7 @@ export default function SecretariaStudentsPage() {
      const [institution, setInstitution] = useState({});
      const [classroomMap, setClassroomMap] = useState({});
      const [photoModal, setPhotoModal] = useState({ open: false, entity: null, type: null });
+     const [credentialsModal, setCredentialsModal] = useState({ open: false, credentials: null });
 
      useEffect(() => {
           if (institutionId) {
@@ -168,26 +169,47 @@ export default function SecretariaStudentsPage() {
           setDetailStudent(parseStudentFromApi(student));
      }
 
-     async function handleSaveStudent(id, data, guardiansPayload) {
+     async function handleSaveStudent(id, data, guardiansPayload, studentPhotoFile, guardianPhotoFiles) {
           if (id) {
                const confirm = await alertConfirmUpdate("estudiante");
                if (!confirm.isConfirmed) return;
                await updateStudent(id, data);
+               if (studentPhotoFile) {
+                    try { await studentService.uploadPhoto(id, studentPhotoFile); } catch { /* ignorar error de foto */ }
+               }
           } else {
                const response = await createStudent(data);
-               if (guardiansPayload?.length && response) {
-                    try {
-                         const studentData = isSuccessResponse(response) ? extractData(response) : response;
-                         const studentId = studentData?.id || studentData;
-                         if (studentId) {
-                              await Promise.all(
-                                   guardiansPayload.map((gPayload) =>
-                                        createGuardian({ ...gPayload, studentId })
-                                   )
-                              );
+               if (response) {
+                    const studentData = isSuccessResponse(response) ? extractData(response) : response;
+                    const studentId = studentData?.id || studentData;
+                    if (studentId) {
+                         if (studentPhotoFile) {
+                              try { await studentService.uploadPhoto(studentId, studentPhotoFile); } catch { /* ignorar error de foto */ }
                          }
-                    } catch (error) {
-                         console.error("Error al crear apoderados:", error);
+                         if (guardiansPayload?.length) {
+                              try {
+                                   const createdGuardians = await Promise.all(
+                                        guardiansPayload.map((gPayload) =>
+                                             createGuardian({ ...gPayload, studentId })
+                                        )
+                                   );
+                                   if (Array.isArray(guardianPhotoFiles)) {
+                                        await Promise.all(
+                                             createdGuardians.map(async (gRes, idx) => {
+                                                  const photoFile = guardianPhotoFiles[idx];
+                                                  if (!photoFile || !gRes) return;
+                                                  const gData = isSuccessResponse(gRes) ? extractData(gRes) : gRes;
+                                                  const gId = gData?.id || gData;
+                                                  if (gId) {
+                                                       try { await guardianService.uploadPhoto(gId, photoFile); } catch { /* ignorar error de foto */ }
+                                                  }
+                                             })
+                                        );
+                                   }
+                              } catch (error) {
+                                   console.error("Error al crear apoderados:", error);
+                              }
+                         }
                     }
                }
           }
@@ -217,7 +239,7 @@ export default function SecretariaStudentsPage() {
           setGuardianModalOpen(true);
      }
 
-     async function handleSaveGuardian(id, data) {
+     async function handleSaveGuardian(id, data, photoFile) {
           try {
                let guardianResult;
                if (id) {
@@ -225,25 +247,42 @@ export default function SecretariaStudentsPage() {
                } else {
                     guardianResult = await createGuardian(data);
 
-                    if (guardianResult && detailStudent?.id) {
-                         const userPayload = {
-                              institutionId: detailStudent.institutionId,
-                              firstName: data.firstName,
-                              lastName: data.lastName,
-                              motherLastName: data.motherLastName || data.lastName,
-                              documentType: data.documentType,
-                              documentNumber: data.documentNumber,
-                              phone: data.phone,
-                              email: data.email || "",
-                              role: mapRelationshipToUserRole(data.relationship),
-                         };
-
-                         try {
-                              await userService.create(userPayload);
-                              console.log("Usuario creado exitosamente para el apoderado");
-                         } catch (userError) {
-                              console.error("Error creando usuario para apoderado:", userError);
-                              console.log("El apoderado se guardó en la BD pero el usuario NO fue creado");
+                    if (guardianResult) {
+                         if (photoFile) {
+                              const gData = isSuccessResponse(guardianResult) ? extractData(guardianResult) : guardianResult;
+                              const gId = gData?.id || gData;
+                              if (gId) {
+                                   try { await guardianService.uploadPhoto(gId, photoFile); } catch { /* ignorar error de foto */ }
+                              }
+                         }
+                         if (detailStudent?.id) {
+                              const userPayload = {
+                                   institutionId: detailStudent.institutionId,
+                                   firstName: data.firstName,
+                                   lastName: data.lastName,
+                                   motherLastName: data.motherLastName || data.lastName,
+                                   documentType: data.documentType,
+                                   documentNumber: data.documentNumber,
+                                   phone: data.phone,
+                                   email: data.email || "",
+                                   role: mapRelationshipToUserRole(data.relationship),
+                              };
+                              try {
+                                   const createdUserResult = await userService.create(userPayload);
+                                   const createdUserData = isSuccessResponse(createdUserResult) ? extractData(createdUserResult) : createdUserResult;
+                                   setCredentialsModal({
+                                        open: true,
+                                        credentials: {
+                                             fullName: [data.firstName, data.lastName, data.motherLastName].filter(Boolean).join(" "),
+                                             username: createdUserData?.userName || createdUserData?.username || "",
+                                             password: data.documentNumber,
+                                             role: data.relationship || "Apoderado",
+                                        },
+                                   });
+                              } catch (userError) {
+                                   console.error("Error creando usuario para apoderado:", userError);
+                                   console.log("El apoderado se guardó en la BD pero el usuario NO fue creado");
+                              }
                          }
                     }
                }
@@ -368,6 +407,12 @@ export default function SecretariaStudentsPage() {
                          studentId={detailStudent.id}
                          onSave={handleSaveGuardian}
                     />
+
+                    <CredentialsModal
+                         isOpen={credentialsModal.open}
+                         onClose={() => setCredentialsModal({ open: false, credentials: null })}
+                         credentials={credentialsModal.credentials}
+                    />
                </div>
           );
      }
@@ -444,6 +489,12 @@ export default function SecretariaStudentsPage() {
                     onUpload={handleUploadPhoto}
                     title={photoModal.type === "student" ? "Foto del estudiante" : "Foto del apoderado"}
                     currentPhotoUrl={photoModal.entity?.photoUrl}
+               />
+
+               <CredentialsModal
+                    isOpen={credentialsModal.open}
+                    onClose={() => setCredentialsModal({ open: false, credentials: null })}
+                    credentials={credentialsModal.credentials}
                />
           </div>
      );

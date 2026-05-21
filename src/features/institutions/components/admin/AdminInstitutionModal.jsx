@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Modal, Button } from "@/shared/components/ui";
+import { Modal, Button, CredentialsModal } from "@/shared/components/ui";
 import InstitutionForm from "../shared/InstitutionForm";
 import { ROLES } from "@/core/utils/constants";
 import { createEmptyInstitution, formatInstitutionForApi } from "../../models/institutionModel";
@@ -20,6 +20,7 @@ export default function AdminInstitutionModal({
      const [errors, setErrors] = useState({});
      const [saving, setSaving] = useState(false);
      const [availableDirectors, setAvailableDirectors] = useState([]);
+     const [credentialsModal, setCredentialsModal] = useState({ open: false, credentials: null });
      const formDataRef = useRef(formData);
 
      useEffect(() => {
@@ -30,7 +31,7 @@ export default function AdminInstitutionModal({
                setFormData(data);
                formDataRef.current = data;
                setErrors({});
-               
+
                userService.getAll().then((res) => {
                     const extracted = res?.data || res;
                     if (Array.isArray(extracted)) {
@@ -107,7 +108,7 @@ export default function AdminInstitutionModal({
           }
 
           if (!isEditing || (isEditing && current.isChangingDirector)) {
-               
+
                if (current.directorAction === "NEW") {
                     if (!current.directorData?.firstName?.trim()) newErrors["directorData.firstName"] = "Requerido";
                     if (!current.directorData?.lastName?.trim()) newErrors["directorData.lastName"] = "Requerido";
@@ -131,7 +132,7 @@ export default function AdminInstitutionModal({
                     if (!s.shift) newErrors[`schedules.${index}.shift`] = "Requerido";
                     if (!s.startTime) newErrors[`schedules.${index}.startTime`] = "Requerido";
                     if (!s.endTime) newErrors[`schedules.${index}.endTime`] = "Requerido";
-                    
+
                     if (s.startTime && s.endTime) {
                          if (s.startTime >= s.endTime) {
                               newErrors[`schedules.${index}.endTime`] = "Debe ser posterior al inicio";
@@ -164,9 +165,10 @@ export default function AdminInstitutionModal({
           if (!validate()) return;
 
           setSaving(true);
+          let pendingCredentials = null;
           try {
                const current = formDataRef.current;
-               
+
                if (current.logoFile) {
                     toast.loading("Subiendo logo...", { id: "upload-logo-modal" });
                     const uploadRes = await institutionService.uploadLogo(current.logoFile);
@@ -179,7 +181,7 @@ export default function AdminInstitutionModal({
                     let newDirectorId = current.director;
 
                     if (current.isChangingDirector) {
-                         
+
                          if (current.directorAction === "NEW") {
                               const userPayload = {
                                    userName: current.directorData.documentNumber,
@@ -195,9 +197,16 @@ export default function AdminInstitutionModal({
                               };
                               const createdUser = await userService.create(userPayload);
                               newDirectorId = createdUser?.data?.id || createdUser?.id;
+                              const directorDataEd = createdUser?.data || createdUser;
+                              pendingCredentials = {
+                                   fullName: [current.directorData.firstName, current.directorData.lastName, current.directorData.motherLastName].filter(Boolean).join(" "),
+                                   username: directorDataEd?.userName || directorDataEd?.username || "",
+                                   password: current.directorData.documentNumber,
+                                   role: "Director",
+                              };
                          }
 
-                         
+
                          await onSave(institution.id, { director: newDirectorId });
                     }
                } else {
@@ -222,8 +231,14 @@ export default function AdminInstitutionModal({
                          };
                          try {
                               const createdUser = await userService.create(userPayload);
-
-                              const userId = createdUser?.data?.id || createdUser?.id;
+                              const directorDataNew = createdUser?.data || createdUser;
+                              pendingCredentials = {
+                                   fullName: [current.directorData.firstName, current.directorData.lastName, current.directorData.motherLastName].filter(Boolean).join(" "),
+                                   username: directorDataNew?.userName || directorDataNew?.username || "",
+                                   password: current.directorData.documentNumber,
+                                   role: "Director",
+                              };
+                              const userId = directorDataNew?.id;
                               if (userId) {
                                    await institutionService.update(newInstId, { ...instPayload, directorId: userId });
                               }
@@ -233,7 +248,11 @@ export default function AdminInstitutionModal({
                          }
                     }
                }
-               onClose();
+               if (pendingCredentials) {
+                    setCredentialsModal({ open: true, credentials: pendingCredentials });
+               } else {
+                    onClose();
+               }
           } catch (err) {
                alertApiError(err);
           } finally {
@@ -242,43 +261,51 @@ export default function AdminInstitutionModal({
      }
 
      return (
-          <Modal
-               isOpen={isOpen}
-               onClose={onClose}
-               title={isEditing ? "Editar Institución" : "Nueva Institución"}
-               size="xl"
-          >
-               <div className="space-y-6">
-                    <InstitutionForm
-                         institution={formData}
-                         role={ROLES.ADMINISTRADOR}
-                         onChange={handleFieldChange}
-                         errors={errors}
-                         availableDirectors={availableDirectors}
-                    />
+          <>
+               <Modal
+                    isOpen={isOpen}
+                    onClose={onClose}
+                    title={isEditing ? "Editar Institución" : "Nueva Institución"}
+                    size="xl"
+               >
+                    <div className="space-y-6">
+                         <InstitutionForm
+                              institution={formData}
+                              role={ROLES.ADMINISTRADOR}
+                              onChange={handleFieldChange}
+                              errors={errors}
+                              availableDirectors={availableDirectors}
+                         />
 
-                    {isEditing && (
-                         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
-                              <p className="text-xs text-amber-700">
-                                   <strong>Nota:</strong> Como administrador, solo puede modificar el campo
-                                   "Director" de la institución.
-                              </p>
+                         {isEditing && (
+                              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                                   <p className="text-xs text-amber-700">
+                                        <strong>Nota:</strong> Como administrador, solo puede modificar el campo
+                                        "Director" de la institución.
+                                   </p>
+                              </div>
+                         )}
+
+                         <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+                              <Button variant="ghost" onClick={onClose} disabled={saving}>
+                                   Cancelar
+                              </Button>
+                              <Button
+                                   variant="primary"
+                                   onClick={handleSubmit}
+                                   loading={saving}
+                              >
+                                   {isEditing ? "Guardar Cambios" : "Crear Institución"}
+                              </Button>
                          </div>
-                    )}
-
-                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
-                         <Button variant="ghost" onClick={onClose} disabled={saving}>
-                              Cancelar
-                         </Button>
-                         <Button
-                              variant="primary"
-                              onClick={handleSubmit}
-                              loading={saving}
-                         >
-                              {isEditing ? "Guardar Cambios" : "Crear Institución"}
-                         </Button>
                     </div>
-               </div>
-          </Modal>
+               </Modal>
+
+               <CredentialsModal
+                    isOpen={credentialsModal.open}
+                    onClose={() => { setCredentialsModal({ open: false, credentials: null }); onClose(); }}
+                    credentials={credentialsModal.credentials}
+               />
+          </>
      );
 }
