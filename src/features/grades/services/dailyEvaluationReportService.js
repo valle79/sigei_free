@@ -2,8 +2,9 @@ import { jsPDF } from "jspdf";
 import {
   loadLogoBase64,
   drawHeader,
-  drawFooter,
-  drawListEntry,
+  drawTable,
+  drawSectionTitle,
+  drawField,
 } from "@/core/utils/reportGenerator";
 
 function fmtDate(d) {
@@ -16,26 +17,20 @@ function fmtDate(d) {
 }
 
 function estadoLabel(status) {
-  const map = {
-    FINALIZADO: "Finalizado",
-    EN_PROCESO: "En Proceso",
-    CANCELADO: "Cancelado",
-  };
+  const map = { FINALIZADO: "Finalizado", EN_PROCESO: "En Proceso", CANCELADO: "Cancelado" };
   return map[status] || status || "—";
 }
 
-/**
- * Genera PDF de reporte de evaluaciones diarias con el mismo estilo
- * que el reporte de estudiantes.
- *
- * @param {object} params
- * @param {Array}  params.evaluations  - Lista de evaluaciones del docente
- * @param {object} params.courses      - Mapa courseId → nombre
- * @param {object} params.competencies - Mapa competencyId → nombre
- * @param {object} params.institution  - Datos de la institución
- * @param {object} params.classroom    - Datos del aula
- * @param {object} params.user         - Datos del docente
- */
+function buildFileStamp() {
+  const now = new Date();
+  return `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}_${String(now.getHours()).padStart(2,"0")}${String(now.getMinutes()).padStart(2,"0")}`;
+}
+
+function truncate(text, maxLen = 60) {
+  if (!text) return "—";
+  return text.length > maxLen ? text.substring(0, maxLen - 1) + "…" : text;
+}
+
 export async function generateDailyEvaluationsReport({
   evaluations,
   courses = {},
@@ -46,38 +41,61 @@ export async function generateDailyEvaluationsReport({
 }) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const logoBase64 = await loadLogoBase64(institution.logoUrl);
-  const pageH = doc.internal.pageSize.getHeight();
 
   const finalizadas = evaluations.filter(e => e.status === "FINALIZADO").length;
   const enProceso   = evaluations.filter(e => e.status === "EN_PROCESO").length;
+  const aulaName    = classroom?.classroomName || classroom?.name || "—";
 
-  const title    = "Reporte de Evaluaciones Diarias";
-  const subtitle = `Total: ${evaluations.length} evaluación(es)  ·  Finalizadas: ${finalizadas}  ·  En proceso: ${enProceso}${classroom ? "  ·  Aula: " + (classroom.classroomName || classroom.name || "—") : ""}`;
+  const title    = "REPORTE DE EVALUACIONES DIARIAS";
+  const subtitle = `Total: ${evaluations.length} evaluación(es)  ·  Finalizadas: ${finalizadas}  ·  En proceso: ${enProceso}  ·  Aula: ${aulaName}`;
 
   let y = drawHeader(doc, institution, title, subtitle, logoBase64);
-  let pageNum = 1;
 
-  evaluations.forEach((ev, i) => {
-    if (y + 16 > pageH - 18) {
-      drawFooter(doc, institution, pageNum, "?");
-      doc.addPage();
-      pageNum++;
-      y = drawHeader(doc, institution, title, subtitle, logoBase64);
-    }
+  // Datos del aula
+  y += 5;
+  y = drawSectionTitle(doc, "Datos del Aula", y, institution);
+  y += 4;
+  drawField(doc, "Institución", institution.name || "—", 15, y, 25);
+  drawField(doc, "Aula", aulaName, 105, y, 22);
+  y += 7;
+  drawField(doc, "Docente", user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || "—" : "—", 15, y, 25);
+  drawField(doc, "Nivel", classroom?.classroomAge || "—", 105, y, 22);
+  y += 12;
 
-    const courseName     = courses[ev.courseId] || ev.courseId || "—";
-    const competencyId   = ev.details?.[0]?.competencyId;
-    const competencyName = competencyId ? (competencies[competencyId] || competencyId) : "—";
-    const totalStudents  = ev.details?.length || 0;
-    const calificados    = ev.details?.filter(d => d.achievementLevel && d.achievementLevel !== "SIN_CALIFICAR").length || 0;
-
-    const name = courseName;
-    const sub  = `Competencia: ${competencyName}  |  Fecha: ${fmtDate(ev.evaluationDate)}`;
-    const meta = `Estudiantes: ${calificados}/${totalStudents} calificados`;
-
-    y = drawListEntry(doc, i + 1, name, sub, meta, estadoLabel(ev.status), y, i % 2 !== 0);
+  // Agrupar evaluaciones por curso
+  const grouped = {};
+  evaluations.forEach(ev => {
+    const key = ev.courseId || "sin_curso";
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(ev);
   });
 
-  drawFooter(doc, institution, pageNum, pageNum);
-  doc.save(`reporte_evaluaciones_diarias_${Date.now()}.pdf`);
+  const headers   = ["#", "Fecha", "Competencia", "Calificados", "Estado"];
+  const colWidths = [10, 25, 80, 25, 30];
+
+  let globalIdx = 1;
+  for (const [courseId, evs] of Object.entries(grouped)) {
+    const courseName = courses[courseId] || courseId;
+    y = drawSectionTitle(doc, courseName, y, institution);
+    y += 4;
+
+    const rows = evs.map(ev => {
+      const competencyId   = ev.details?.[0]?.competencyId;
+      const competencyName = competencyId ? (competencies[competencyId] || competencyId) : "—";
+      const total      = ev.details?.length || 0;
+      const calificados = ev.details?.filter(d => d.achievementLevel && d.achievementLevel !== "SIN_CALIFICAR").length || 0;
+      return [
+        String(globalIdx++),
+        fmtDate(ev.evaluationDate),
+        truncate(competencyName, 50),
+        `${calificados}/${total}`,
+        estadoLabel(ev.status),
+      ];
+    });
+
+    y = drawTable(doc, headers, colWidths, rows, y, institution, title, subtitle, logoBase64);
+    y += 8;
+  }
+
+  doc.save(`reporte_evaluaciones_diarias_${buildFileStamp()}.pdf`);
 }

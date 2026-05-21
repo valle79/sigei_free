@@ -5,7 +5,8 @@ import { courseService } from "../services/academicService";
 import { AGE_LEVELS, AGE_LEVEL_LABELS } from "../models/academicModel";
 import CourseFormModal from "../components/CourseFormModal";
 import apiClient from "@/core/api/apiClient";
-import { Plus, ArrowRight, Lock } from "lucide-react";
+import { Plus, ArrowRight, Lock, BarChart2 } from "lucide-react";
+import { generateCoursesReport } from "../services/courseReportService";
 
 const BASE_ROUTE_BY_ROLE = {
   DOCENTE:     "/docente/cursos",
@@ -47,21 +48,32 @@ export default function AcademicPage() {
   const { user, role } = useAuth();
 
   const [courseCounts, setCourseCounts]         = useState({});
+  const [allCourses, setAllCourses]             = useState([]);
   const [loading, setLoading]                   = useState(false);
+  const [generatingReport, setGeneratingReport] = useState(false);
   const [showFormModal, setShowFormModal]        = useState(false);
   const [docenteAgeLevels, setDocenteAgeLevels] = useState([]);
+  const [institution, setInstitution]           = useState({});
 
   const canManage = MANAGE_ROLES.includes(role);
   const basePath  = BASE_ROUTE_BY_ROLE[role] ?? "/docente/cursos";
 
   useEffect(() => {
     if (!user?.institutionId) return;
+    loadInstitution();
     if (role === "DOCENTE") {
       loadDocenteClassrooms();
     } else {
       loadCourseCounts([]);
     }
   }, [user, role]);
+
+  const loadInstitution = async () => {
+    try {
+      const { data } = await apiClient.get(`/api/institutions/${user.institutionId}`);
+      setInstitution(data?.data || data || {});
+    } catch {}
+  };
 
   const loadDocenteClassrooms = async () => {
     try {
@@ -113,6 +125,7 @@ export default function AcademicPage() {
         ? await courseService.getAllByInstitution(user.institutionId)
         : await courseService.getActiveByInstitution(user.institutionId);
       const list = Array.isArray(data) ? data : data?.data || [];
+      setAllCourses(list);
       const counts = {};
       Object.values(AGE_LEVELS).forEach((level) => {
         const byLevel = list.filter((c) => c.ageLevel === level);
@@ -167,13 +180,37 @@ export default function AcademicPage() {
         </div>
 
         {canManage && (
-          <button
-            onClick={() => setShowFormModal(true)}
-            className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-700 active:scale-95 transition-all font-medium text-sm shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Nuevo curso
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={async () => {
+                setGeneratingReport(true);
+                try {
+                  const directorName = user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() : "";
+                  await generateCoursesReport({
+                    courses: allCourses,
+                    institution: { ...institution, directorName: institution.directorName || directorName }
+                  });
+                } finally {
+                  setGeneratingReport(false);
+                }
+              }}
+              disabled={generatingReport || !allCourses.length}
+              className="flex items-center gap-2 border border-blue-200 text-blue-600 bg-blue-50 hover:bg-blue-100 px-4 py-2.5 rounded-xl transition-all font-medium text-sm shadow-sm disabled:opacity-50"
+            >
+              {generatingReport
+                ? <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                : <BarChart2 className="w-4 h-4" />
+              }
+              Reporte
+            </button>
+            <button
+              onClick={() => setShowFormModal(true)}
+              className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-700 active:scale-95 transition-all font-medium text-sm shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Nuevo curso
+            </button>
+          </div>
         )}
       </div>
 

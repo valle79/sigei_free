@@ -80,9 +80,23 @@ export function ReportCardList() {
       } catch {}
       let cl = null
       try {
-        const { data: clData } = await apiClient.get(ENDPOINTS.CLASSROOMS.BY_INSTITUTION(user.institutionId))
-        const classrooms = clData?.data || clData || []
-        cl = Array.isArray(classrooms) ? classrooms[0] : null
+        // Buscar el aula asignada al profesor via teacher-assignments
+        const { data: assignData } = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+        const assignments = assignData?.data || assignData || []
+        const activeAssignment = Array.isArray(assignments)
+          ? assignments.find(a => a.status === 'ACTIVE') || assignments[0]
+          : null
+        const classroomId = activeAssignment?.classroomId
+
+        if (classroomId) {
+          const { data: clData } = await apiClient.get(ENDPOINTS.CLASSROOMS.BY_ID(classroomId))
+          cl = clData?.data || clData || null
+        } else {
+          // Fallback: primera aula de la institución
+          const { data: clData } = await apiClient.get(ENDPOINTS.CLASSROOMS.BY_INSTITUTION(user.institutionId))
+          const classrooms = clData?.data || clData || []
+          cl = Array.isArray(classrooms) ? classrooms[0] : null
+        }
         setClassroom(cl)
       } catch {}
       if (cl) {

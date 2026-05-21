@@ -35,6 +35,25 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
 
   const [loading, setLoading] = useState(false);
   const [errors,  setErrors]  = useState({});
+  const [availableCourses, setAvailableCourses] = useState(COURSE_CATALOG);
+
+  useEffect(() => {
+    if (!isEditing && form.ageLevel && user?.institutionId) {
+      loadAvailableCourses(form.ageLevel);
+    }
+  }, [form.ageLevel]);
+
+  const loadAvailableCourses = async (age) => {
+    try {
+      const existing = await courseService.getActiveByInstitution(user.institutionId);
+      const existingNames = existing
+        .filter(c => c.ageLevel === age)
+        .map(c => c.name.trim().toLowerCase());
+      setAvailableCourses(COURSE_CATALOG.filter(c => !existingNames.includes(c.name.trim().toLowerCase())));
+    } catch {
+      setAvailableCourses(COURSE_CATALOG);
+    }
+  };
 
   useEffect(() => {
     if (course) {
@@ -58,8 +77,9 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
 
   const handleAgeLevelChange = (selectedAge) => {
     const code = generateCode(form.name, selectedAge);
-    setForm((prev) => ({ ...prev, ageLevel: selectedAge, code }));
+    setForm((prev) => ({ ...prev, ageLevel: selectedAge, code, name: "", areaCurricular: "" }));
     setErrors((prev) => ({ ...prev, ageLevel: undefined }));
+    if (selectedAge && user?.institutionId) loadAvailableCourses(selectedAge);
   };
 
   const handleChange = (field, value) => {
@@ -133,7 +153,7 @@ export default function CourseFormModal({ course, ageLevel, onClose }) {
               }`}
             >
               <option value="">Selecciona un curso</option>
-              {COURSE_CATALOG.map((c) => (
+              {availableCourses.map((c) => (
                 <option key={c.name} value={c.name}>{c.name}</option>
               ))}
             </select>

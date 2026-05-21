@@ -58,8 +58,24 @@ export default function DailyEvaluationWizard() {
   const loadClassrooms = async () => {
     try {
       const { data } = await apiClient.get(`/api/classrooms?institutionId=${user.institutionId}`)
-      const list = data?.data || data || []
-      setClassrooms(list.filter(c => c.institutionId === user.institutionId))
+      const list = (data?.data || data || []).filter(c => c.institutionId === user.institutionId)
+      setClassrooms(list)
+
+      // Preseleccionar el aula del profesor via teacher-assignments
+      try {
+        const { data: assignData } = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+        const assignments = assignData?.data || assignData || []
+        const active = Array.isArray(assignments)
+          ? assignments.find(a => a.status === 'ACTIVE') || assignments[0]
+          : null
+        if (active?.classroomId) {
+          const classroom = list.find(c => c.id === active.classroomId)
+          if (classroom) {
+            setSelectedClassroom(classroom)
+            setClassroomId(classroom.id)
+          }
+        }
+      } catch {}
     } catch (err) {
       toast.error('Error al cargar aulas')
       console.error(err)

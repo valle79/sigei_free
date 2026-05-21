@@ -43,10 +43,21 @@ export default function DailyEvaluationList() {
           const { data: instData } = await apiClient.get(`/api/institutions/${user.institutionId}`)
           setInstitution(instData?.data || instData)
         } catch {}
+        // Buscar aula del profesor via teacher-assignments
         try {
-          const { data: clData } = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`)
-          const classrooms = clData?.data || clData || []
-          setClassroom(Array.isArray(classrooms) ? classrooms[0] : null)
+          const { data: assignData } = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+          const assignments = assignData?.data || assignData || []
+          const active = Array.isArray(assignments)
+            ? assignments.find(a => a.status === 'ACTIVE') || assignments[0]
+            : null
+          if (active?.classroomId) {
+            const { data: clData } = await apiClient.get(`/api/classrooms/${active.classroomId}`)
+            setClassroom(clData?.data || clData || null)
+          } else {
+            const { data: clData } = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`)
+            const classrooms = clData?.data || clData || []
+            setClassroom(Array.isArray(classrooms) ? classrooms[0] : null)
+          }
         } catch {}
       }
       const data = await dailyEvaluationService.list()
@@ -65,6 +76,7 @@ export default function DailyEvaluationList() {
       )
 
       const courseIds = [...new Set(mine.map(e => e.courseId).filter(Boolean))]
+      console.log('courseIds de evaluaciones:', courseIds)
       const competencyIds = [...new Set(
         evaluationsWithDetails.flatMap(ev => 
           ev.details.map(d => d.competencyId).filter(Boolean)
@@ -76,7 +88,8 @@ export default function DailyEvaluationList() {
           try {
             const response = await apiClient.get(`/api/v1/courses/${id}`)
             const course = response.data?.data || response.data
-            return { id, name: course?.name || course?.courseName || id }
+            const name = course?.name || course?.courseName || course?.title || null
+            return { id, name: name || id }
           } catch (err) {
             console.warn(`[DailyEvalList] Error cargando curso ${id}:`, err.message)
             return { id, name: id }

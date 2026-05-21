@@ -2,8 +2,9 @@ import { jsPDF } from "jspdf";
 import {
   loadLogoBase64,
   drawHeader,
-  drawFooter,
-  drawListEntry,
+  drawTable,
+  drawSectionTitle,
+  drawField,
 } from "@/core/utils/reportGenerator";
 
 function fmtDate(d) {
@@ -15,23 +16,16 @@ function fmtDate(d) {
   } catch { return d; }
 }
 
-function estadoLabel(tieneBoletaHoy) {
-  return tieneBoletaHoy ? "Generada" : "Pendiente";
+function buildFileStamp() {
+  const now = new Date();
+  return `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}_${String(now.getHours()).padStart(2,"0")}${String(now.getMinutes()).padStart(2,"0")}`;
 }
 
-/**
- * Genera un PDF de reporte de libretas de notas con el mismo estilo
- * que el reporte de estudiantes.
- *
- * @param {object} params
- * @param {Array}  params.students            - Lista de estudiantes
- * @param {object} params.classroom           - Datos del aula
- * @param {object} params.institution         - Datos de la institución
- * @param {object} params.boletasPorEstudiante - Mapa studentId → boletas[]
- * @param {number} params.periodNumber        - Número de bimestre
- * @param {number} params.academicYear        - Año académico
- * @param {string} params.periodLabel         - Ej: "1° Bimestre"
- */
+function truncate(text, maxLen = 60) {
+  if (!text) return "—";
+  return text.length > maxLen ? text.substring(0, maxLen - 1) + "…" : text;
+}
+
 export async function generateReportCardsReport({
   students,
   classroom,
@@ -43,40 +37,52 @@ export async function generateReportCardsReport({
 }) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const logoBase64 = await loadLogoBase64(institution.logoUrl);
-  const pageH = doc.internal.pageSize.getHeight();
 
-  const generadas = students.filter(s => {
+  const generadas  = students.filter(s => {
     const boletas = boletasPorEstudiante[s.id] || [];
-    return boletas.some(b => b.periodNumber === periodNumber && b.academicYear === academicYear);
+    return boletas.some(b => b.periodNumber === periodNumber && b.academicYear === academicYear && b.status !== 'DELETED');
   }).length;
+  const pendientes = students.length - generadas;
 
-  const title = "Reporte de Libretas de Notas";
-  const subtitle = `${periodLabel} ${academicYear}  ·  Aula: ${classroom?.classroomName || "—"}  ·  Total: ${students.length} estudiante(s)  ·  Generadas: ${generadas}  ·  Pendientes: ${students.length - generadas}`;
+  const title    = "REPORTE DE LIBRETAS DE NOTAS";
+  const subtitle = `${periodLabel} ${academicYear}  ·  Total: ${students.length} estudiante(s)  ·  Generadas: ${generadas}  ·  Pendientes: ${pendientes}`;
 
   let y = drawHeader(doc, institution, title, subtitle, logoBase64);
-  let pageNum = 1;
 
-  students.forEach((s, i) => {
-    if (y + 16 > pageH - 18) {
-      drawFooter(doc, institution, pageNum, "?");
-      doc.addPage();
-      pageNum++;
-      y = drawHeader(doc, institution, title, subtitle, logoBase64);
-    }
+  // Datos del aula
+  y += 5;
+  y = drawSectionTitle(doc, "Datos del Aula", y, institution);
+  y += 4;
 
-    const boletas = boletasPorEstudiante[s.id] || [];
-    const boletaActual = boletas.find(b => b.periodNumber === periodNumber && b.academicYear === academicYear);
-    const tieneBoletaHoy = !!boletaActual;
+  drawField(doc, "Institución", institution.name || "—", 15, y, 25);
+  drawField(doc, "Aula", classroom?.classroomName || classroom?.name || "—", 105, y, 22);
+  y += 7;
+  drawField(doc, "Período", `${periodLabel} ${academicYear}`, 15, y, 25);
+  drawField(doc, "Nivel", classroom?.classroomAge || "—", 105, y, 22);
+  y += 12;
 
-    const name = [s.firstName, s.lastName, s.motherLastName].filter(Boolean).join(" ");
-    const sub = `CUI: ${s.cui || "—"}  |  Periodo: ${periodLabel} ${academicYear}  |  Aula: ${classroom?.classroomName || "—"}`;
-    const meta = boletaActual?.createdAt
-      ? `Generada el: ${fmtDate(boletaActual.createdAt)}`
-      : "Sin boleta generada aún";
+  // Tabla de estudiantes
+  y = drawSectionTitle(doc, "Detalle de Estudiantes", y, institution);
+  y += 4;
 
-    y = drawListEntry(doc, i + 1, name, sub, meta, estadoLabel(tieneBoletaHoy), y, i % 2 !== 0);
+  const headers   = ["#", "Apellidos y Nombres", "CUI", "DNI", "Estado", "Fecha Generación"];
+  const colWidths = [10, 65, 25, 25, 25, 30];
+
+  const rows = students.map((s, i) => {
+    const boletas     = boletasPorEstudiante[s.id] || [];
+    const boletaActual = boletas.find(b => b.periodNumber === periodNumber && b.academicYear === academicYear && b.status !== 'DELETED');
+    const nombre      = [s.lastName, s.motherLastName, s.firstName].filter(Boolean).join(" ");
+    return [
+      String(i + 1),
+      truncate(nombre, 40),
+      s.cui || "—",
+      s.documentNumber || "—",
+      boletaActual ? "Generada" : "Pendiente",
+      boletaActual?.updatedAt ? fmtDate(boletaActual.updatedAt) : "—",
+    ];
   });
 
-  drawFooter(doc, institution, pageNum, pageNum);
-  doc.save(`reporte_libretas_${classroom?.classroomName || "aula"}_${Date.now()}.pdf`);
+  drawTable(doc, headers, colWidths, rows, y, institution, title, subtitle, logoBase64);
+
+  doc.save(`reporte_libretas_${classroom?.classroomName || "aula"}_${buildFileStamp()}.pdf`);
 }

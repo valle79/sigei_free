@@ -6,7 +6,8 @@ import { AGE_LEVELS, AGE_LEVEL_LABELS } from "../models/academicModel";
 import CoursesByAge from "../components/CoursesByAge";
 import CourseFormModal from "../components/CourseFormModal";
 import apiClient from "@/core/api/apiClient";
-import { ArrowLeft, Filter, Plus, Search } from "lucide-react";
+import { ArrowLeft, Filter, Plus, Search, BarChart2 } from "lucide-react";
+import { generateCourseCompetencyReport } from "../services/courseCompetencyReportService";
 
 const BACK_ROUTE_BY_ROLE = {
   DOCENTE:     "/docente/cursos",
@@ -48,6 +49,19 @@ export default function AcademicByAgePage() {
   const [statusFilter, setStatusFilter]   = useState(initialFilter);
   const [search, setSearch]               = useState("");
   const [showFormModal, setShowFormModal] = useState(false);
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [institution, setInstitution]     = useState({});
+
+  useEffect(() => {
+    if (user?.institutionId) loadInstitution();
+  }, [user]);
+
+  const loadInstitution = async () => {
+    try {
+      const { data } = await apiClient.get(`/api/institutions/${user.institutionId}`);
+      setInstitution(data?.data || data || {});
+    } catch {}
+  };
 
   useEffect(() => {
     if (ageLevel && user?.institutionId) loadCourses();
@@ -148,6 +162,31 @@ export default function AcademicByAgePage() {
           >
             <Plus className="w-4 h-4" />
             Agregar curso
+          </button>
+        )}
+
+        {!canManage && (
+          <button
+            onClick={async () => {
+              setGeneratingReport(true);
+              try {
+                await generateCourseCompetencyReport({
+                  courses: filteredCourses,
+                  institution,
+                  ageLevel: AGE_LEVEL_LABELS[ageLevel],
+                });
+              } finally {
+                setGeneratingReport(false);
+              }
+            }}
+            disabled={generatingReport || filteredCourses.length === 0}
+            className="flex items-center gap-2 border border-blue-200 text-blue-600 bg-blue-50 hover:bg-blue-100 px-4 py-2.5 rounded-xl transition-all font-medium text-sm shadow-sm disabled:opacity-50"
+          >
+            {generatingReport
+              ? <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+              : <BarChart2 className="w-4 h-4" />
+            }
+            Reporte
           </button>
         )}
       </div>
