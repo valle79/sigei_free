@@ -24,7 +24,6 @@ import { ROUTES } from "./routes";
 const adminMenu = [
      { label: "Dashboard", path: ROUTES.ADMIN.ROOT, icon: LayoutDashboard },
      { label: "Instituciones", path: ROUTES.ADMIN.INSTITUCIONES, icon: Building2 },
-     { label: "Usuarios", path: ROUTES.ADMIN.USUARIOS, icon: Users },
      { label: "Roles", path: ROUTES.ADMIN.ROLES, icon: Shield },
      { label: "Configuración", path: ROUTES.ADMIN.CONFIGURACION, icon: Settings },
 ];

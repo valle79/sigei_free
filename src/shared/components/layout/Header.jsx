@@ -1,14 +1,17 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Menu, ChevronDown, User, Bell, UserCircle } from "lucide-react";
+import { LogOut, Menu, ChevronDown, User, UserCircle } from "lucide-react";
 import { alertConfirmLogout, alertSuccess } from "@/shared/components/feedback";
 import { useAuth } from "@/core/auth/AuthContext";
 import { getRoleLabel, ROLE_ROUTES } from "@/core/utils/constants";
+import { userService } from "@/features/users/services/userService";
+import { isSuccessResponse, extractData } from "@/core/api/apiResponse";
 
 export default function Header({ onMenuToggle, themeColor, institutionName }) {
      const { user, role, logout } = useAuth();
      const navigate = useNavigate();
      const [dropdownOpen, setDropdownOpen] = useState(false);
+     const [photoUrl, setPhotoUrl] = useState(null);
      const dropdownRef = useRef(null);
 
      useEffect(() => {
@@ -20,6 +23,16 @@ export default function Header({ onMenuToggle, themeColor, institutionName }) {
           document.addEventListener("mousedown", handler);
           return () => document.removeEventListener("mousedown", handler);
      }, []);
+
+     useEffect(() => {
+          if (!user?.userId) return;
+          userService.getById(user.userId)
+               .then((res) => {
+                    const d = isSuccessResponse(res) ? extractData(res) : res;
+                    if (d?.photoUrl) setPhotoUrl(d.photoUrl);
+               })
+               .catch(() => { });
+     }, [user?.userId]);
 
      const handleLogout = async () => {
           setDropdownOpen(false);
@@ -74,11 +87,6 @@ export default function Header({ onMenuToggle, themeColor, institutionName }) {
                </div>
 
                <div className="flex items-center gap-2">
-                    <button className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600 cursor-pointer">
-                         <Bell className="w-4.5 h-4.5" />
-                         <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white" />
-                    </button>
-
                     <div className="w-px h-6 bg-gray-200 mx-1 hidden sm:block" />
 
                     <div className="relative" ref={dropdownRef}>
@@ -89,12 +97,16 @@ export default function Header({ onMenuToggle, themeColor, institutionName }) {
                                    dropdownOpen ? "bg-gray-100" : "hover:bg-gray-50",
                               ].join(" ")}
                          >
-                              <div
-                                   className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm"
-                                   style={{ backgroundColor: themeColor || "#2563eb" }}
-                              >
-                                   {initials || <User className="w-4 h-4" />}
-                              </div>
+                              {photoUrl ? (
+                                   <img src={photoUrl} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0 shadow-sm" />
+                              ) : (
+                                   <div
+                                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm"
+                                        style={{ backgroundColor: themeColor || "#2563eb" }}
+                                   >
+                                        {initials || <User className="w-4 h-4" />}
+                                   </div>
+                              )}
                               <div className="hidden sm:block text-left">
                                    <p className="text-[13px] font-semibold text-gray-800 leading-tight max-w-36 truncate">
                                         {displayName}
@@ -113,12 +125,16 @@ export default function Header({ onMenuToggle, themeColor, institutionName }) {
                               <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl shadow-black/8 border border-gray-200/80 overflow-hidden z-50">
                                    <div className="p-4">
                                         <div className="flex items-center gap-3">
-                                             <div
-                                                  className="w-11 h-11 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm"
-                                                  style={{ backgroundColor: themeColor || "#2563eb" }}
-                                             >
-                                                  {initials || <User className="w-5 h-5" />}
-                                             </div>
+                                             {photoUrl ? (
+                                                  <img src={photoUrl} alt="" className="w-11 h-11 rounded-lg object-cover shrink-0 shadow-sm" />
+                                             ) : (
+                                                  <div
+                                                       className="w-11 h-11 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm"
+                                                       style={{ backgroundColor: themeColor || "#2563eb" }}
+                                                  >
+                                                       {initials || <User className="w-5 h-5" />}
+                                                  </div>
+                                             )}
                                              <div className="overflow-hidden flex-1">
                                                   <p className="text-sm font-semibold text-gray-900 truncate">{displayName}</p>
                                                   <p className="text-xs text-gray-400 truncate mt-0.5">{user?.email || ""}</p>

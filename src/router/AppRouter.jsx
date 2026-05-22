@@ -42,6 +42,8 @@ import CourseDetailPage from "@/features/academic/pages/CourseDetailPage";
 import { TeachersListPage, TeacherSchedulePage } from "@/features/teachers";
 import { getRouteByRole } from "@/core/utils/constants";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
+import RolesPage from "@/features/admin/pages/RolesPage";
+import ConfiguracionPage from "@/features/admin/pages/ConfiguracionPage";
 
 
 import DailyEvaluationFlow from "@/features/grades/pages/DailyEvaluationFlow";
@@ -117,8 +119,8 @@ export default function AppRouter() {
                     <Route index element={<AdminDashboard />} />
                     <Route path="instituciones" element={<InstitutionsListPage />} />
                     <Route path="usuarios" element={<EnDesarrollo titulo="Usuarios" />} />
-                    <Route path="roles" element={<EnDesarrollo titulo="Roles" />} />
-                    <Route path="configuracion" element={<EnDesarrollo titulo="Configuración" />} />
+                    <Route path="roles" element={<RolesPage />} />
+                    <Route path="configuracion" element={<ConfiguracionPage />} />
                     <Route path="perfil" element={<ProfilePage />} />
                </Route>
 
