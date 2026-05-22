@@ -1,6 +1,6 @@
 const BIMESTRE_RANGES = {
   1: { startMonth: 3, startDay: 16, endMonth: 5,  endDay: 15,  label: '16 Mar - 15 May' },
-  2: { startMonth: 5, startDay: 25, endMonth: 7,  endDay: 24,  label: '25 May - 24 Jul' },
+  2: { startMonth: 5, startDay: 16, endMonth: 7,  endDay: 24,  label: '16 May - 24 Jul' },
   3: { startMonth: 8, startDay: 10, endMonth: 10, endDay: 9,   label: '10 Ago - 09 Oct' },
   4: { startMonth: 10, startDay: 19, endMonth: 12, endDay: 18, label: '19 Oct - 18 Dic' },
 }
@@ -62,6 +62,9 @@ const VENTANA_ESPECIAL_END   = new Date(2026, 3, 30, 23, 59, 59) // 23 de abril 
  * También se habilita durante la ventana especial del 21 al 23 de abril 2026.
  */
 export function isBoletaGenerationAllowed(periodType, periodNumber, year = new Date().getFullYear()) {
+  // TEMPORAL: habilitado para pruebas — revertir después
+  return true
+
   const now = new Date()
 
   // Ventana especial temporal (solicitud docente)
