@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Settings, Database, Trash2, Download, RefreshCw, AlertTriangle, Shield, Plus,
-  CheckCircle2, Clock, Loader2, XCircle, ChevronDown, ChevronUp,
+  CheckCircle2, Clock, Loader2, XCircle, ChevronLeft
 } from "lucide-react";
 import { Button, Card } from "@/shared/components/ui";
 import apiClient from "@/core/api/apiClient";
@@ -32,14 +32,11 @@ function formatDate(raw) {
   return new Date(raw).toLocaleString("es-PE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function DatabaseBackupCard({ db, allBackups, onRefresh }) {
+function DatabaseBackupDetail({ db, allBackups, onRefresh, onBack }) {
   const [creating, setCreating] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const pollingRef = useRef(null);
 
   const dbBackups = allBackups.filter((b) => b.dbName === db.key);
-  const visibleBackups = expanded ? dbBackups.slice(0, 20) : dbBackups.slice(0, 3);
-  const hasMore = dbBackups.length > 3;
   const anyProcessing = dbBackups.some((b) => b.status === "PROCESSING");
   const lastBackup = dbBackups.find((b) => b.status === "DONE");
 
@@ -89,80 +86,93 @@ function DatabaseBackupCard({ db, allBackups, onRefresh }) {
   }
 
   return (
-    <div className="border border-gray-200 rounded-xl overflow-hidden">
-      <div className="flex items-center gap-3 p-4 bg-white">
-        <div className="p-2 bg-primary-50 rounded-lg shrink-0">
-          <Database className="w-4 h-4 text-primary-500" />
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between p-5 border-b border-gray-100 bg-white">
+        <div className="flex items-center gap-3">
+          <button onClick={onBack} className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-gray-900 cursor-pointer">
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">{db.label}</h2>
+            <p className="text-sm text-gray-500">{db.description}</p>
+          </div>
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-800">{db.label}</p>
-          <p className="text-xs text-gray-400">{db.description}</p>
-          {lastBackup && (
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              Último: {formatDate(lastBackup.createdAt)} · {formatSize(lastBackup.sizeKb)}
-            </p>
-          )}
-        </div>
-        {anyProcessing && (
-          <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full font-medium shrink-0">
-            Procesando...
-          </span>
-        )}
         <button
           onClick={handleCreate}
           disabled={creating || anyProcessing}
-          className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-primary-500 hover:bg-primary-600 disabled:bg-gray-100 disabled:text-gray-400 text-white rounded-lg font-medium transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
+          className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-100 disabled:text-gray-400 text-white rounded-xl font-medium transition-colors cursor-pointer disabled:cursor-not-allowed shadow-sm hover:shadow-md"
         >
-          {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-          Respaldar
+          {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+          Crear Respaldo
         </button>
       </div>
 
-      {visibleBackups.length > 0 && (
-        <div className="border-t border-gray-100 divide-y divide-gray-50">
-          {visibleBackups.map((b, idx) => {
-            const isProcessing = b.status === "PROCESSING";
-            const isError = b.status === "ERROR";
-            const isDone = b.status === "DONE";
-            return (
-              <div key={b.id || idx} className="flex items-center gap-3 px-4 py-2.5 bg-gray-50 hover:bg-gray-100 transition-colors">
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isProcessing ? "bg-yellow-100" : isError ? "bg-red-100" : "bg-green-100"}`}>
-                  {isProcessing && <Loader2 className="w-3 h-3 text-yellow-600 animate-spin" />}
-                  {isError && <XCircle className="w-3 h-3 text-red-600" />}
-                  {isDone && <CheckCircle2 className="w-3 h-3 text-green-600" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-gray-700 truncate font-mono">{b.fileName}</p>
-                  <div className="flex items-center gap-1 mt-0.5">
-                    <Clock className="w-2.5 h-2.5 text-gray-400" />
-                    <p className="text-[11px] text-gray-400">{formatDate(b.createdAt)}</p>
-                    {isDone && b.sizeKb > 0 && (
-                      <span className="text-[11px] text-gray-400 ml-1">· {formatSize(b.sizeKb)}</span>
-                    )}
+      <div className="p-5 flex-1 bg-gray-50/50">
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+            <p className="text-xs text-gray-500 mb-1">Total de Respaldos</p>
+            <p className="text-2xl font-bold text-gray-900">{dbBackups.length}</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+            <p className="text-xs text-gray-500 mb-1">Último Respaldo Exitoso</p>
+            <p className="text-sm font-semibold text-gray-900 mt-1">{lastBackup ? formatDate(lastBackup.createdAt) : "Ninguno"}</p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+          <div className="px-4 py-3 bg-gray-50 border-b border-gray-200">
+            <h3 className="text-sm font-bold text-gray-700">Historial de Respaldos</h3>
+          </div>
+          {dbBackups.length === 0 ? (
+            <div className="p-8 text-center text-gray-500 text-sm">
+              No hay respaldos para este microservicio.
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {dbBackups.map((b, idx) => {
+                const isProcessing = b.status === "PROCESSING";
+                const isError = b.status === "ERROR";
+                const isDone = b.status === "DONE";
+                return (
+                  <div key={b.id || idx} className="flex items-center gap-4 px-4 py-3 hover:bg-gray-50 transition-colors">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isProcessing ? "bg-yellow-100" : isError ? "bg-red-100" : "bg-green-100"}`}>
+                      {isProcessing && <Loader2 className="w-4 h-4 text-yellow-600 animate-spin" />}
+                      {isError && <XCircle className="w-4 h-4 text-red-600" />}
+                      {isDone && <CheckCircle2 className="w-4 h-4 text-green-600" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-gray-800 truncate">{b.fileName}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Clock className="w-3 h-3 text-gray-400" />
+                        <p className="text-xs text-gray-500">{formatDate(b.createdAt)}</p>
+                        {isDone && b.sizeKb > 0 && (
+                          <>
+                            <span className="text-gray-300">•</span>
+                            <span className="text-xs text-gray-500 font-medium">{formatSize(b.sizeKb)}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="shrink-0 flex items-center gap-2">
+                      <span className={`text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider ${isProcessing ? "bg-yellow-100 text-yellow-700" : isError ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
+                        {b.status}
+                      </span>
+                      <button
+                        onClick={() => isDone && handleDownload(b)}
+                        disabled={!isDone}
+                        className={`p-2 rounded-lg transition-colors ${isDone ? "text-primary-600 hover:bg-primary-50 cursor-pointer" : "text-gray-300 cursor-not-allowed"}`}
+                        title="Descargar"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <button
-                  onClick={() => isDone && handleDownload(b)}
-                  disabled={!isDone}
-                  className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg transition-colors ${isDone ? "text-primary-600 hover:bg-primary-50 cursor-pointer" : "text-gray-300 cursor-not-allowed"}`}
-                >
-                  {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                  {isProcessing ? "Procesando" : "Descargar"}
-                </button>
-              </div>
-            );
-          })}
-          {hasMore && (
-            <button
-              onClick={() => setExpanded(!expanded)}
-              className="w-full flex items-center justify-center gap-1 py-2 text-xs text-gray-400 hover:text-gray-600 bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
-            >
-              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-              {expanded ? "Ver menos" : `Ver todos (${dbBackups.length})`}
-            </button>
+                );
+              })}
+            </div>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -170,6 +180,7 @@ function DatabaseBackupCard({ db, allBackups, onRefresh }) {
 export default function ConfiguracionPage() {
   const [backups, setBackups] = useState([]);
   const [loadingBackups, setLoadingBackups] = useState(false);
+  const [selectedDb, setSelectedDb] = useState(null);
   const [resetModal, setResetModal] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetting, setResetting] = useState(false);
@@ -216,8 +227,8 @@ export default function ConfiguracionPage() {
           <Settings className="w-6 h-6 text-gray-600" />
         </div>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-gray-900">Configuración</h1>
-          <p className="text-sm text-gray-500">Administración general del sistema SIGEI</p>
+          <h1 className="text-xl font-bold text-gray-900">Configuración del Sistema</h1>
+          <p className="text-sm text-gray-500">Administración general y respaldos de microservicios</p>
         </div>
         <Button variant="ghost" size="sm" icon={RefreshCw} onClick={fetchBackups} loading={loadingBackups}>
           Actualizar
@@ -239,29 +250,62 @@ export default function ConfiguracionPage() {
         </Card>
       </div>
 
-      <Card padding="p-0">
-        <div className="p-5 border-b border-gray-100 flex items-center gap-2">
-          <Database className="w-5 h-5 text-primary-500" />
-          <div>
-            <h2 className="text-base font-semibold text-gray-800">Respaldos por Base de Datos</h2>
-            <p className="text-xs text-gray-400 mt-0.5">Crea respaldos individuales por módulo del sistema</p>
-          </div>
-        </div>
-        {loadingBackups && backups.length === 0 ? (
-          <div className="flex items-center justify-center py-14">
-            <div className="w-7 h-7 border-2 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
-          </div>
+      <Card padding="p-0" className="overflow-hidden">
+        {selectedDb ? (
+          <DatabaseBackupDetail 
+            db={selectedDb} 
+            allBackups={backups} 
+            onRefresh={fetchBackups} 
+            onBack={() => setSelectedDb(null)} 
+          />
         ) : (
-          <div className="p-4 grid grid-cols-1 gap-3">
-            {ALL_DATABASES.map((db) => (
-              <DatabaseBackupCard
-                key={db.key}
-                db={db}
-                allBackups={backups}
-                onRefresh={fetchBackups}
-              />
-            ))}
-          </div>
+          <>
+            <div className="p-5 border-b border-gray-100 flex items-center gap-2">
+              <Database className="w-5 h-5 text-primary-500" />
+              <div>
+                <h2 className="text-base font-semibold text-gray-800">Respaldos por Microservicio</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Selecciona un módulo para gestionar su historial de copias de seguridad</p>
+              </div>
+            </div>
+            {loadingBackups && backups.length === 0 ? (
+              <div className="flex items-center justify-center py-14">
+                <div className="w-7 h-7 border-2 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
+              </div>
+            ) : (
+              <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-gray-50/50">
+                {ALL_DATABASES.map((db) => {
+                  const dbBackups = backups.filter(b => b.dbName === db.key);
+                  const last = dbBackups.find(b => b.status === "DONE");
+                  return (
+                    <div 
+                      key={db.key} 
+                      onClick={() => setSelectedDb(db)}
+                      className="group p-5 bg-white border border-gray-200 rounded-2xl hover:border-primary-400 hover:shadow-lg transition-all cursor-pointer flex flex-col h-full"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="w-10 h-10 bg-primary-50 text-primary-600 rounded-xl flex items-center justify-center group-hover:bg-primary-500 group-hover:text-white transition-colors">
+                          <Database className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-bold px-2.5 py-1 bg-gray-100 text-gray-600 rounded-full group-hover:bg-primary-50 group-hover:text-primary-700 transition-colors">
+                          {dbBackups.length} {dbBackups.length === 1 ? 'respaldo' : 'respaldos'}
+                        </span>
+                      </div>
+                      <h3 className="font-bold text-gray-900 text-base">{db.label}</h3>
+                      <p className="text-sm text-gray-500 mt-1 line-clamp-2 flex-1">{db.description}</p>
+                      <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-gray-400">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span className="text-[11px] font-medium">
+                            {last ? formatDate(last.createdAt) : "Sin respaldos"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </Card>
 
