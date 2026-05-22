@@ -21,6 +21,7 @@ export function createEmptyGuardian() {
           phone: "",
           email: "",
           isEmergencyContact: false,
+          emergencyPhone: "",
           whatsapp: "",
      };
 }
@@ -39,6 +40,7 @@ export function formatGuardianForApi(guardian) {
 
      if (guardian.motherLastName) payload.motherLastName = guardian.motherLastName;
      if (guardian.email) payload.email = guardian.email;
+     if (guardian.emergencyPhone) payload.emergencyPhone = guardian.emergencyPhone;
      if (guardian.whatsapp) payload.whatsapp = guardian.whatsapp;
 
      return payload;
@@ -49,7 +51,7 @@ export function formatGuardianUpdateForApi(guardian) {
      const fields = [
           "firstName", "lastName", "motherLastName", "relationship",
           "documentType", "documentNumber", "phone", "email",
-          "isEmergencyContact", "whatsapp",
+          "isEmergencyContact", "emergencyPhone", "whatsapp",
      ];
 
      fields.forEach((field) => {
@@ -74,6 +76,7 @@ export function parseGuardianFromApi(data) {
           phone: data.phone || "",
           email: data.email || "",
           isEmergencyContact: data.isEmergencyContact || data.emergencyContact || false,
+          emergencyPhone: data.emergencyPhone || "",
           whatsapp: data.whatsapp || "",
           status: data.status || "A",
           photoUrl: data.photoUrl || "",

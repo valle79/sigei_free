@@ -74,6 +74,7 @@ export default function StudentModal({
      const [guardianErrors, setGuardianErrors] = useState([{}]);
      const [asyncErrors, setAsyncErrors] = useState({});
      const [asyncGuardianErrors, setAsyncGuardianErrors] = useState([{}]);
+     const [siblingGuardianFields, setSiblingGuardianFields] = useState([]);
      const [saving, setSaving] = useState(false);
      const [classroomOptions, setClassroomOptions] = useState([]);
      const [loadingClassrooms, setLoadingClassrooms] = useState(false);
@@ -102,7 +103,7 @@ export default function StudentModal({
                setErrors({});
                setAsyncErrors({});
                setStudentPhotoFile(null);
-               setStudentPhotoPreview(null);
+               setStudentPhotoPreview(student?.photoUrl || null);
 
                if (!student?.id && !guardians.some((g) => g.firstName?.trim())) {
                     setGuardians([createEmptyGuardian()]);
@@ -168,13 +169,17 @@ export default function StudentModal({
           setStep(1);
           setErrors({});
           setAsyncErrors({});
-          setGuardians(prevGuardians.map((g) => ({
+          const mapped = prevGuardians.map((g) => ({
                ...g,
                id: null,
                studentId: "",
-          })));
-          setGuardianErrors(prevGuardians.map(() => ({})));
-          guardiansRef.current = prevGuardians;
+          }));
+          setGuardians(mapped);
+          setGuardianErrors(mapped.map(() => ({})));
+          setAsyncGuardianErrors(mapped.map(() => ({})));
+          setGuardianPhotoFiles(mapped.map(() => null));
+          setSiblingGuardianFields(mapped.map(() => new Set(["documentNumber", "phone", "whatsapp", "email"])));
+          guardiansRef.current = mapped;
      }, [institutionId]);
 
      function handleFieldChange(field, value) {
@@ -202,6 +207,15 @@ export default function StudentModal({
                guardiansRef.current = updated;
                return updated;
           });
+          if (siblingGuardianFields[index]?.has(field)) {
+               setSiblingGuardianFields((prev) => {
+                    const updated = [...prev];
+                    const newSet = new Set(updated[index]);
+                    newSet.delete(field);
+                    updated[index] = newSet;
+                    return updated;
+               });
+          }
           if (guardianErrors[index]?.[field]) {
                setGuardianErrors((prev) => {
                     const updated = [...prev];
@@ -251,6 +265,7 @@ export default function StudentModal({
      }
 
      async function handleGuardianFieldBlur(index, field) {
+          if (siblingGuardianFields[index]?.has(field)) return;
           const guardian = guardiansRef.current[index];
           if (!guardian) return;
           const value = guardian[field];

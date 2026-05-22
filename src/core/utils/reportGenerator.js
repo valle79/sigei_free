@@ -66,7 +66,7 @@ export async function loadLogoBase64(url) {
                     let width = img.width;
                     let height = img.height;
 
-                    const maxSize = 100;
+                    const maxSize = 60;
                     if (width > maxSize || height > maxSize) {
                          const ratio = Math.min(maxSize / width, maxSize / height);
                          width *= ratio;
@@ -81,10 +81,10 @@ export async function loadLogoBase64(url) {
                     ctx.fillRect(0, 0, width, height);
                     ctx.drawImage(img, 0, 0, width, height);
 
-                    let quality = 0.9;
+                    let quality = 0.85;
                     let dataUrl = canvas.toDataURL("image/jpeg", quality);
 
-                    while (dataUrl.length > 15000 && quality > 0.1) {
+                    while (dataUrl.length > 8000 && quality > 0.1) {
                          quality -= 0.1;
                          dataUrl = canvas.toDataURL("image/jpeg", quality);
                     }
@@ -98,7 +98,7 @@ export async function loadLogoBase64(url) {
                try {
                     const res = await fetch(url);
                     const blob = await res.blob();
-                    
+
                     const localImg = new Image();
                     localImg.onload = () => {
                          try {
@@ -106,7 +106,7 @@ export async function loadLogoBase64(url) {
                               let width = localImg.width;
                               let height = localImg.height;
 
-                              const maxSize = 100;
+                              const maxSize = 60;
                               if (width > maxSize || height > maxSize) {
                                    const ratio = Math.min(maxSize / width, maxSize / height);
                                    width *= ratio;
@@ -121,15 +121,15 @@ export async function loadLogoBase64(url) {
                               ctx.fillRect(0, 0, width, height);
                               ctx.drawImage(localImg, 0, 0, width, height);
 
-                              let quality = 0.9;
+                              let quality = 0.85;
                               let dataUrl = canvas.toDataURL("image/jpeg", quality);
 
-                              while (dataUrl.length > 15000 && quality > 0.1) {
+                              while (dataUrl.length > 8000 && quality > 0.1) {
                                    quality -= 0.1;
                                    dataUrl = canvas.toDataURL("image/jpeg", quality);
                               }
                               resolve(dataUrl);
-                         } catch(e) {
+                         } catch (e) {
                               resolve(null);
                          }
                     };

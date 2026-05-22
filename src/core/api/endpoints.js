@@ -215,6 +215,8 @@ export const ENDPOINTS = {
      ADMIN: {
           BACKUPS: "/api/admin/backups",
           BACKUP_CREATE: "/api/admin/backups/create",
+          BACKUP_CREATE_DB: (db) => `/api/admin/backups/create/${db}`,
+          BACKUP_LIST_DB: (db) => `/api/admin/backups/database/${db}`,
           BACKUP_RESTORE: (id) => `/api/admin/backups/${id}/restore`,
           BACKUP_DOWNLOAD: (id) => `/api/admin/backups/${id}/download`,
           RESET_SYSTEM: "/api/admin/reset-system",

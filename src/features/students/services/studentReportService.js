@@ -75,6 +75,7 @@ export async function generateStudentDetailReport(student, institution = {}) {
      const pageW = doc.internal.pageSize.getWidth();
      const pageH = doc.internal.pageSize.getHeight();
      const logoBase64 = await loadLogoBase64(institution.logoUrl);
+     const studentPhotoBase64 = await loadLogoBase64(student.photoUrl);
 
      const name = fullName(student);
      const title = "Ficha Individual del Estudiante";
@@ -87,20 +88,41 @@ export async function generateStudentDetailReport(student, institution = {}) {
      const col1X = MARGIN.left;
      const col2X = pageW / 2 + 4;
 
-     drawField(doc, "CUI", student.cui, col1X, y);
-     drawField(doc, "Apellidos", `${student.lastName} ${student.motherLastName || ""}`.trim(), col2X, y);
-     y += 6;
-     drawField(doc, "Nombres", student.firstName, col1X, y);
-     drawField(doc, "Género", genderLabel(student.gender), col2X, y);
-     y += 6;
-     drawField(doc, "Tipo Doc.", student.documentType, col1X, y);
-     drawField(doc, "N° Documento", student.documentNumber, col2X, y);
-     y += 6;
-     drawField(doc, "Fecha Nacimiento", fmtDate(student.dateOfBirth), col1X, y);
-     drawField(doc, "Estado", statusLabel(student.status), col2X, y);
-     y += 6;
-     drawField(doc, "Dirección", student.address || "—", col1X, y, 26);
-     y += 8;
+     if (studentPhotoBase64) {
+          const photoSize = 28;
+          const photoX = pageW - MARGIN.right - photoSize;
+          doc.addImage(studentPhotoBase64, "JPEG", photoX, y - 2, photoSize, photoSize);
+          const col2XWithPhoto = col2X;
+          drawField(doc, "CUI", student.cui, col1X, y);
+          drawField(doc, "Apellidos", `${student.lastName} ${student.motherLastName || ""}`.trim(), col2XWithPhoto, y);
+          y += 6;
+          drawField(doc, "Nombres", student.firstName, col1X, y);
+          drawField(doc, "Género", genderLabel(student.gender), col2XWithPhoto, y);
+          y += 6;
+          drawField(doc, "Tipo Doc.", student.documentType, col1X, y);
+          drawField(doc, "N° Documento", student.documentNumber, col2XWithPhoto, y);
+          y += 6;
+          drawField(doc, "Fecha Nacimiento", fmtDate(student.dateOfBirth), col1X, y);
+          drawField(doc, "Estado", statusLabel(student.status), col2XWithPhoto, y);
+          y += 6;
+          drawField(doc, "Dirección", student.address || "—", col1X, y, 26);
+          y = Math.max(y + 8, y - 6 + photoSize + 4);
+     } else {
+          drawField(doc, "CUI", student.cui, col1X, y);
+          drawField(doc, "Apellidos", `${student.lastName} ${student.motherLastName || ""}`.trim(), col2X, y);
+          y += 6;
+          drawField(doc, "Nombres", student.firstName, col1X, y);
+          drawField(doc, "Género", genderLabel(student.gender), col2X, y);
+          y += 6;
+          drawField(doc, "Tipo Doc.", student.documentType, col1X, y);
+          drawField(doc, "N° Documento", student.documentNumber, col2X, y);
+          y += 6;
+          drawField(doc, "Fecha Nacimiento", fmtDate(student.dateOfBirth), col1X, y);
+          drawField(doc, "Estado", statusLabel(student.status), col2X, y);
+          y += 6;
+          drawField(doc, "Dirección", student.address || "—", col1X, y, 26);
+          y += 8;
+     }
 
      y = drawSectionTitle(doc, "II. Datos Académicos", y);
      drawField(doc, "Institución", institution.name || "—", col1X, y);

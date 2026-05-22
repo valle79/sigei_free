@@ -150,6 +150,19 @@ export default function GuardianForm({
                               </label>
                               <span className="text-sm font-medium text-gray-700">Contacto de emergencia</span>
                          </div>
+                         {form.isEmergencyContact && (
+                              <Input
+                                   label="Teléfono de Emergencia"
+                                   value={form.emergencyPhone}
+                                   onChange={(e) => handleChange("emergencyPhone", e.target.value)}
+                                   onBlur={() => onFieldBlur?.("emergencyPhone")}
+                                   filter={filterPhoneInput}
+                                   disabled={readOnly}
+                                   error={errors.emergencyPhone}
+                                   placeholder="9XXXXXXXX"
+                                   maxLength={9}
+                              />
+                         )}
                     </div>
                </FormSection>
           </div>

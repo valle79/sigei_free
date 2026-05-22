@@ -79,6 +79,15 @@ export default function StudentForm({
      return (
           <div className="space-y-6">
                <FormSection title="Datos Personales" description="Información básica del estudiante">
+                    {readOnly && form.photoUrl && (
+                         <div className="flex justify-center mb-4">
+                              <img
+                                   src={form.photoUrl}
+                                   alt="Foto del estudiante"
+                                   className="w-24 h-24 rounded-full object-cover border-4 border-primary-200 shadow"
+                              />
+                         </div>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          <Input
                               label="CUI"
