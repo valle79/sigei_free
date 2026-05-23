@@ -7,6 +7,7 @@ import {
 import { eventService } from "../services/eventService";
 import { calendarService } from "../services/calendarService";
 import { eventReportService } from "../services/eventReportService";
+import { academicPeriodService } from "@/features/enrollments/services/academicPeriodService";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { 
      createEmptyEvent,
@@ -56,6 +57,10 @@ export default function EventsPage() {
      const [calendarModalOpen, setCalendarModalOpen] = useState(false);
      const [calendarFormData, setCalendarFormData] = useState(createEmptyCalendar());
      const [editingCalendarId, setEditingCalendarId] = useState(null);
+     
+     // Estados para períodos académicos
+     const [activeAcademicPeriods, setActiveAcademicPeriods] = useState([]);
+     const [selectedAcademicPeriodId, setSelectedAcademicPeriodId] = useState("");
      
      // Estados para eventos
      const [events, setEvents] = useState([]);
@@ -128,6 +133,20 @@ export default function EventsPage() {
 
           setFilteredCalendars(filtered);
      }, [calendars, calendarSearchTerm, calendarStatusFilter]);
+
+     // ============================================
+     // CARGA DE PERÍODOS ACADÉMICOS
+     // ============================================
+     const loadActiveAcademicPeriods = useCallback(async () => {
+          try {
+               const response = await academicPeriodService.getByStatus("ACTIVE");
+               const periodsData = Array.isArray(response) ? response : (response?.data || []);
+               setActiveAcademicPeriods(periodsData);
+          } catch (error) {
+               console.error("Error al cargar períodos académicos", error);
+               setActiveAcademicPeriods([]);
+          }
+     }, []);
 
      // ============================================
      // CARGA DE EVENTOS (por calendario)
@@ -297,7 +316,25 @@ export default function EventsPage() {
      const handleOpenCreateCalendar = () => {
           setEditingCalendarId(null);
           setCalendarFormData(createEmptyCalendar());
+          setSelectedAcademicPeriodId("");
+          loadActiveAcademicPeriods();
           setCalendarModalOpen(true);
+     };
+
+     const handleSelectAcademicPeriodChange = (periodId) => {
+          setSelectedAcademicPeriodId(periodId);
+          if (!periodId) return;
+
+          const period = activeAcademicPeriods.find(p => p.id?.toString() === periodId?.toString());
+          if (period) {
+               setCalendarFormData(prev => ({
+                    ...prev,
+                    academicYear: period.academicYear || prev.academicYear,
+                    academicYearName: period.periodName || prev.academicYearName,
+                    startDate: period.startDate || prev.startDate,
+                    endDate: period.endDate || prev.endDate,
+               }));
+          }
      };
 
      const handleSubmitCalendar = async (e) => {
@@ -777,6 +814,26 @@ export default function EventsPage() {
                          size="md"
                     >
                          <form onSubmit={handleSubmitCalendar} className="space-y-4">
+                              {!editingCalendarId && (
+                                   <div className="bg-blue-50 p-4 rounded-lg mb-4 border border-blue-100">
+                                        <Select
+                                             label="Crear desde Período Académico"
+                                             value={selectedAcademicPeriodId}
+                                             onChange={(e) => handleSelectAcademicPeriodChange(e.target.value)}
+                                             options={[
+                                                  { value: "", label: "Seleccione un período académico (Opcional)" },
+                                                  ...activeAcademicPeriods.map(p => ({
+                                                       value: p.id,
+                                                       label: `${p.academicYear} - ${p.periodName || 'Sin nombre'}`
+                                                  }))
+                                             ]}
+                                             className="mb-0"
+                                        />
+                                        <p className="text-xs text-blue-700 mt-2">
+                                             Seleccione un período activo para autocompletar los datos del calendario.
+                                        </p>
+                                   </div>
+                              )}
                               <Input
                                    label="Año Académico *"
                                    type="number"
