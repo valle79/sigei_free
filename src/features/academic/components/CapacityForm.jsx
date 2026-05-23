@@ -1,8 +1,49 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Target, Save, Loader2 } from "lucide-react";
+import { capacityService } from "../services/academicService";
+
+// Generar código automático: CAP-001, CAP-002, etc.
+const generateCapacityCode = (orderIndex) => {
+  const paddedNumber = String(orderIndex).padStart(3, '0');
+  return `CAP-${paddedNumber}`;
+};
 
 export default function CapacityForm({ capacity, onSave, onCancel, saving }) {
      const [formData, setFormData] = useState(capacity);
+     const [existingCapacities, setExistingCapacities] = useState([]);
+
+     const isEditing = !!(formData.id && formData.id.trim() !== "");
+
+     useEffect(() => {
+          if (!isEditing && capacity.competencyId) {
+               loadExistingCapacities();
+          }
+     }, [capacity.competencyId]);
+
+     const loadExistingCapacities = async () => {
+          try {
+               const data = await capacityService.getByCompetency(capacity.competencyId);
+               const existing = Array.isArray(data) ? data : (data?.data || []);
+               setExistingCapacities(existing);
+               
+               // Generar código y orden automáticamente
+               const nextOrder = existing.length + 1;
+               const code = generateCapacityCode(nextOrder);
+               
+               setFormData(prev => ({
+                    ...prev,
+                    code: code,
+                    orderIndex: nextOrder
+               }));
+          } catch (err) {
+               console.error("Error al cargar capacidades existentes:", err);
+               setFormData(prev => ({
+                    ...prev,
+                    code: generateCapacityCode(1),
+                    orderIndex: 1
+               }));
+          }
+     };
 
      const handleChange = (e) => {
           const { name, value } = e.target;
@@ -16,8 +57,6 @@ export default function CapacityForm({ capacity, onSave, onCancel, saving }) {
           e.preventDefault();
           onSave(formData);
      };
-
-     const isEditing = !!(formData.id && formData.id.trim() !== "");
 
      return (
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -37,24 +76,30 @@ export default function CapacityForm({ capacity, onSave, onCancel, saving }) {
 
                {}
                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Código - Generado automáticamente */}
                     <div>
                          <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-                              Código <span className="text-red-400">*</span>
+                              Código
+                              <span className="ml-2 text-xs text-gray-400 normal-case font-normal">(automático)</span>
                          </label>
                          <input
                               type="text"
                               name="code"
                               value={formData.code}
                               onChange={handleChange}
-                              required
+                              readOnly={!isEditing}
                               placeholder="Ej: CAP-001"
-                              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all"
+                              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all ${
+                                   isEditing ? 'border-gray-200 bg-white' : 'border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed'
+                              }`}
                          />
                     </div>
 
+                    {/* Orden - Generado automáticamente */}
                     <div>
                          <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                               Orden
+                              <span className="ml-2 text-xs text-gray-400 normal-case font-normal">(automático)</span>
                          </label>
                          <input
                               type="number"
@@ -62,10 +107,14 @@ export default function CapacityForm({ capacity, onSave, onCancel, saving }) {
                               value={formData.orderIndex}
                               onChange={handleChange}
                               min="1"
-                              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all"
+                              readOnly={!isEditing}
+                              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all ${
+                                   isEditing ? 'border-gray-200 bg-white' : 'border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed'
+                              }`}
                          />
                     </div>
 
+                    {/* Nombre - Manual */}
                     <div className="md:col-span-2">
                          <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                               Nombre <span className="text-red-400">*</span>
@@ -81,6 +130,7 @@ export default function CapacityForm({ capacity, onSave, onCancel, saving }) {
                          />
                     </div>
 
+                    {/* Descripción - Manual */}
                     <div className="md:col-span-2">
                          <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                               Descripción <span className="text-red-400">*</span>
