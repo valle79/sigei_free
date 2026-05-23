@@ -22,6 +22,7 @@ export default function DailyEvaluationList() {
   const [evaluations, setEvaluations] = useState([])
   const [courses, setCourses] = useState({})
   const [competencies, setCompetencies] = useState({})
+  const [capacities, setCapacities] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -60,9 +61,9 @@ export default function DailyEvaluationList() {
           }
         } catch {}
       }
+      
       const data = await dailyEvaluationService.list()
       const mine = data.filter(e => e.teacherId === user?.userId)
-      setEvaluations(mine)
 
       const evaluationsWithDetails = await Promise.all(
         mine.map(async (ev) => {
@@ -75,58 +76,76 @@ export default function DailyEvaluationList() {
         })
       )
 
-      const courseIds = [...new Set(mine.map(e => e.courseId).filter(Boolean))]
-      console.log('courseIds de evaluaciones:', courseIds)
-      const competencyIds = [...new Set(
-        evaluationsWithDetails.flatMap(ev => 
-          ev.details.map(d => d.competencyId).filter(Boolean)
-        )
-      )]
+      console.log('Evaluaciones con detalles:', evaluationsWithDetails);
 
-      const [courseData, competencyData] = await Promise.all([
-        Promise.all(courseIds.map(async id => {
-          try {
-            const response = await apiClient.get(`/api/v1/courses/${id}`)
-            const course = response.data?.data || response.data
-            const name = course?.name || course?.courseName || course?.title || null
-            return { id, name: name || id }
-          } catch (err) {
-            console.warn(`[DailyEvalList] Error cargando curso ${id}:`, err.message)
-            return { id, name: id }
-          }
-        })),
-        Promise.all(competencyIds.map(async id => {
-          try {
-            const response = await apiClient.get(`/api/v1/competencies/${id}`)
-            const competency = response.data?.data || response.data
-            return { id, name: competency?.name || competency?.competencyName || id }
-          } catch (err) {
-            console.warn(`[DailyEvalList] Error cargando competencia ${id}:`, err.message)
-            return { id, name: id }
-          }
-        }))
-      ])
+      // Obtener IDs únicos de cursos, competencias y capacidades desde los detalles
+      const courseIds = new Set()
+      const competencyIds = new Set()
+      const capacityIds = new Set()
 
-      setCourses(Object.fromEntries(courseData.map(c => [c.id, c.name])))
-      setCompetencies(Object.fromEntries(competencyData.map(c => [c.id, c.name])))
+      evaluationsWithDetails.forEach(ev => {
+        // Agregar IDs desde los detalles
+        if (ev.details && Array.isArray(ev.details)) {
+          ev.details.forEach(detail => {
+            // El courseId viene en los detalles, no en la evaluación
+            if (detail.courseId) courseIds.add(detail.courseId)
+            if (detail.competencyId) competencyIds.add(detail.competencyId)
+            if (detail.capacityId) capacityIds.add(detail.capacityId)
+          })
+        }
+      })
+
+      // Cargar cursos
+      const coursesMap = {}
+      for (const courseId of courseIds) {
+        try {
+          const { data: courseData } = await apiClient.get(`/api/v1/courses/${courseId}`)
+          const course = courseData?.data || courseData
+          const courseName = course?.name || course?.courseName || course?.title || courseId
+          coursesMap[courseId] = courseName
+        } catch (err) {
+          console.warn(`Error cargando curso ${courseId}:`, err.message)
+          coursesMap[courseId] = courseId
+        }
+      }
+
+      // Cargar competencias
+      const competenciesMap = {}
+      for (const compId of competencyIds) {
+        try {
+          const { data: compData } = await apiClient.get(`/api/v1/competencies/${compId}`)
+          const comp = compData?.data || compData
+          const compName = comp?.name || comp?.competencyName || comp?.description || compId
+          competenciesMap[compId] = compName
+        } catch (err) {
+          console.warn(`Error cargando competencia ${compId}:`, err.message)
+          competenciesMap[compId] = compId
+        }
+      }
+
+      // Cargar capacidades
+      const capacitiesMap = {}
+      for (const capId of capacityIds) {
+        try {
+          const { data: capData } = await apiClient.get(`/api/v1/capacities/${capId}`)
+          const cap = capData?.data || capData
+          const capName = cap?.name || cap?.capacityName || cap?.description || capId
+          capacitiesMap[capId] = capName
+        } catch (err) {
+          console.warn(`Error cargando capacidad ${capId}:`, err.message)
+          capacitiesMap[capId] = capId
+        }
+      }
+
+      setCourses(coursesMap)
+      setCompetencies(competenciesMap)
+      setCapacities(capacitiesMap)
       setEvaluations(evaluationsWithDetails)
     } catch (err) {
       console.error('[DailyEvalList] Error:', err)
       setError('Error al cargar las evaluaciones diarias.')
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleDelete = async (id) => {
-    const confirm = await alertConfirmDelete('evaluación')
-    if (!confirm.isConfirmed) return
-    try {
-      await dailyEvaluationService.delete(id)
-      await alertSuccess('Evaluación eliminada correctamente', '¡Eliminada!')
-      loadEvaluations()
-    } catch {
-      await alertError('Error al eliminar la evaluación.')
     }
   }
 
@@ -154,6 +173,7 @@ export default function DailyEvaluationList() {
         evaluations,
         courses,
         competencies,
+        capacities,
         institution,
         classroom,
         user,
@@ -169,16 +189,19 @@ export default function DailyEvaluationList() {
     let result = [...evaluations]
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
-      result = result.filter(e =>
-        (e.courseId || '').toLowerCase().includes(q) ||
-        (courses[e.courseId] || '').toLowerCase().includes(q) ||
-        (e.evaluationDate || '').toLowerCase().includes(q) ||
-        (e.status || '').toLowerCase().includes(q)
-      )
+      result = result.filter(e => {
+        const courseId = e.details?.[0]?.courseId
+        return (
+          (courseId || '').toLowerCase().includes(q) ||
+          (courses[courseId] || '').toLowerCase().includes(q) ||
+          (e.evaluationDate || '').toLowerCase().includes(q) ||
+          (e.status || '').toLowerCase().includes(q)
+        )
+      })
     }
     if (statusFilter) result = result.filter(e => e.status === statusFilter)
     return result
-  }, [evaluations, searchQuery, statusFilter])
+  }, [evaluations, searchQuery, statusFilter, courses])
 
   const totalPages = Math.max(1, Math.ceil(processed.length / PAGE_SIZE))
   const paginated = processed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
@@ -327,6 +350,7 @@ export default function DailyEvaluationList() {
             ) : (
               paginated.map(ev => {
                 const competencyId = ev.details?.[0]?.competencyId
+                const courseId = ev.details?.[0]?.courseId
                 return (
                   <tr key={ev.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-5 py-3.5">
@@ -337,7 +361,7 @@ export default function DailyEvaluationList() {
                           </svg>
                         </div>
                         <p className="text-sm font-medium text-gray-900">
-                          {courses[ev.courseId] || ev.courseId}
+                          {courses[courseId] || courseId || '—'}
                         </p>
                       </div>
                     </td>
@@ -388,17 +412,6 @@ export default function DailyEvaluationList() {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                               </svg>
                               Finalizar
-                            </button>
-                            {/* Botón de eliminar deshabilitado por políticas de transparencia */}
-                            <button
-                              disabled
-                              title="No se puede eliminar evaluaciones por políticas de transparencia y trazabilidad del sistema educativo"
-                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed opacity-50"
-                            >
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                              Eliminar
                             </button>
                           </>
                         )}

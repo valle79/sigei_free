@@ -35,6 +35,7 @@ export async function generateDailyEvaluationsReport({
   evaluations,
   courses = {},
   competencies = {},
+  capacities = {},
   institution = {},
   classroom = null,
   user = {},
@@ -65,29 +66,46 @@ export async function generateDailyEvaluationsReport({
   // Agrupar evaluaciones por curso
   const grouped = {};
   evaluations.forEach(ev => {
-    const key = ev.courseId || "sin_curso";
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(ev);
+    // El courseId viene en los detalles, no en la evaluación directamente
+    const courseId = ev.details?.[0]?.courseId;
+    // Solo agregar si tiene courseId válido
+    if (courseId) {
+      if (!grouped[courseId]) grouped[courseId] = [];
+      grouped[courseId].push(ev);
+    }
   });
 
-  const headers   = ["#", "Fecha", "Competencia", "Calificados", "Estado"];
-  const colWidths = [10, 25, 80, 25, 30];
+  const headers   = ["#", "Fecha", "Competencia / Capacidades", "Calificados", "Estado"];
+  const colWidths = [10, 25, 85, 25, 25];
 
   let globalIdx = 1;
   for (const [courseId, evs] of Object.entries(grouped)) {
-    const courseName = courses[courseId] || courseId;
+    const courseName = courses[courseId] || "Sin curso asignado";
     y = drawSectionTitle(doc, courseName, y, institution);
     y += 4;
 
     const rows = evs.map(ev => {
       const competencyId   = ev.details?.[0]?.competencyId;
       const competencyName = competencyId ? (competencies[competencyId] || competencyId) : "—";
+      
+      // Obtener capacidades únicas de esta evaluación
+      const capacityIds = [...new Set(ev.details?.map(d => d.capacityId).filter(Boolean) || [])];
+      const capacityNames = capacityIds.map(id => capacities[id] || id);
+      
+      // Construir texto de competencia + capacidades en una sola línea
+      let competencyText = competencyName;
+      if (capacityNames.length > 0) {
+        // Agregar capacidades separadas por " | "
+        const capsText = capacityNames.map(c => truncate(c, 35)).join(' | ');
+        competencyText = `${competencyName}\nCap: ${capsText}`;
+      }
+      
       const total      = ev.details?.length || 0;
       const calificados = ev.details?.filter(d => d.achievementLevel && d.achievementLevel !== "SIN_CALIFICAR").length || 0;
       return [
         String(globalIdx++),
         fmtDate(ev.evaluationDate),
-        truncate(competencyName, 50),
+        competencyText,
         `${calificados}/${total}`,
         estadoLabel(ev.status),
       ];

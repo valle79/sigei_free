@@ -145,11 +145,40 @@ export default function DailyEvaluationWizard() {
       try {
         setLoading(true)
         const capacitiesMap = {}
+        
+        // Cargar evaluaciones existentes para verificar capacidades ya evaluadas
+        const existingEvaluations = await dailyEvaluationService.getByTeacherAndClassroom(
+          user.userId,
+          classroomId
+        )
+        
+        // Obtener todas las capacidades ya evaluadas en la fecha seleccionada
+        const evaluatedCapacities = new Set()
+        for (const evaluation of existingEvaluations) {
+          if (evaluation.evaluationDate === evaluationDate) {
+            const details = await dailyEvaluationService.getDetails(evaluation.id)
+            details.forEach(detail => {
+              const key = `${detail.courseId}-${detail.competencyId}-${detail.capacityId}`
+              evaluatedCapacities.add(key)
+            })
+          }
+        }
+        
         for (const [courseId, compIds] of Object.entries(selectedCompetencies)) {
           for (const compId of compIds) {
             const { data } = await apiClient.get(`/api/v1/capacities/competency/${compId}/active`)
             const caps = data?.data || data || []
-            capacitiesMap[compId] = caps
+            
+            // Marcar capacidades ya evaluadas
+            const capsWithStatus = caps.map(cap => {
+              const key = `${courseId}-${compId}-${cap.id}`
+              return {
+                ...cap,
+                alreadyEvaluated: evaluatedCapacities.has(key)
+              }
+            })
+            
+            capacitiesMap[compId] = capsWithStatus
           }
         }
         setCapacitiesByCompetency(capacitiesMap)
@@ -167,6 +196,19 @@ export default function DailyEvaluationWizard() {
         toast.error('Debes seleccionar una capacidad por cada competencia')
         return
       }
+      
+      // Validar que no se hayan seleccionado capacidades ya evaluadas
+      const hasAlreadyEvaluated = Object.entries(selectedCapacities).some(([compId, capId]) => {
+        const capacities = capacitiesByCompetency[compId] || []
+        const capacity = capacities.find(c => c.id === capId)
+        return capacity?.alreadyEvaluated
+      })
+      
+      if (hasAlreadyEvaluated) {
+        toast.error('No puedes seleccionar capacidades que ya fueron evaluadas')
+        return
+      }
+      
       // Load students
       try {
         setLoading(true)
@@ -205,10 +247,10 @@ export default function DailyEvaluationWizard() {
             
             if (grade) {
               details.push({
-                courseId,
-                competencyId: compId,
-                capacityId,
-                studentId: student.id,
+                courseId: String(courseId),
+                competencyId: String(compId),
+                capacityId: String(capacityId),
+                studentId: String(student.id),
                 achievementLevel: grade,
                 observation: ''
               })
@@ -223,18 +265,23 @@ export default function DailyEvaluationWizard() {
       }
 
       const payload = {
-        classroomId,
-        teacherId: user.userId,
+        classroomId: String(classroomId),
+        teacherId: String(user.userId),
         evaluationDate,
-        academicPeriodId,
+        academicPeriodId: academicPeriodId ? String(academicPeriodId) : null,
         details
       }
+
+      console.log('Payload a enviar:', JSON.stringify(payload, null, 2))
+      console.log('Details count:', details.length)
 
       await dailyEvaluationService.create(payload)
       toast.success('Evaluación guardada exitosamente')
       navigate('/docente/evaluaciones-diarias')
     } catch (err) {
-      const errorMsg = err.response?.data?.message || err.message
+      console.error('Error completo:', err)
+      console.error('Response data:', err.response?.data)
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message
       toast.error(`Error al guardar: ${errorMsg}`)
     } finally {
       setLoading(false)

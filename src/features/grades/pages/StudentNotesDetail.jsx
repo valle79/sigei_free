@@ -44,23 +44,51 @@ export default function StudentNotesDetail() {
     try {
       setLoading(true)
 
-      // Get classroom
-      const { data: classroomsData } = await apiClient.get(`/api/classrooms?institutionId=${user.institutionId}`)
-      const classrooms = classroomsData?.data || classroomsData || []
-      
-      if (classrooms.length === 0) {
-        toast.error('No hay aulas asignadas')
-        return
+      // Get classroom from teacher assignment
+      let classroomId = null
+      try {
+        const { data: assignData } = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+        const assignments = assignData?.data || assignData || []
+        const activeAssignment = Array.isArray(assignments)
+          ? assignments.find(a => a.status === 'ACTIVE') || assignments[0]
+          : null
+        
+        if (activeAssignment?.classroomId) {
+          classroomId = activeAssignment.classroomId
+        }
+      } catch (err) {
+        console.warn('Error getting teacher assignment:', err)
       }
 
-      const classroomId = classrooms[0].id
+      // Fallback: get first classroom from institution
+      if (!classroomId) {
+        const { data: classroomsData } = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`)
+        const classrooms = classroomsData?.data || classroomsData || []
+        
+        if (classrooms.length === 0) {
+          toast.error('No hay aulas asignadas')
+          setLoading(false)
+          return
+        }
+
+        classroomId = classrooms[0].id
+      }
+
+      console.log('Classroom ID:', classroomId)
 
       // Get student info
       const { data: studentsData } = await apiClient.get(`/api/students/classroom/${classroomId}`)
       const studentsList = studentsData?.data || studentsData || []
       const student = studentsList.find(s => s.id === studentId)
+      
+      console.log('Student found:', student)
+      
       if (student) {
-        setStudentName(`${student.lastName} ${student.firstName}`)
+        const fullName = `${student.lastName || ''} ${student.secondLastName || ''}, ${student.firstName || ''}`.trim()
+        setStudentName(fullName || studentId)
+        console.log('Student name set:', fullName)
+      } else {
+        setStudentName(studentId)
       }
 
       // Get all evaluations
