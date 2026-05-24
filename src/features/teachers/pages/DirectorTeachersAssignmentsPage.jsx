@@ -464,6 +464,7 @@ export default function DirectorTeachersAssignmentsPage() {
      const [photoModal, setPhotoModal] = useState({ open: false, assignmentId: null, currentUrl: null });
      const [userPhotoModal, setUserPhotoModal] = useState({ open: false, userId: null, currentUrl: null });
      const [credentialsModal, setCredentialsModal] = useState({ open: false, credentials: null });
+     const [lastPhotoUploadTime, setLastPhotoUploadTime] = useState({});
 
      const fetchAllStaffRoles = useCallback(async () => {
           if (!institutionId) return;
@@ -684,23 +685,27 @@ export default function DirectorTeachersAssignmentsPage() {
           {
                key: "fullName",
                label: "Docente",
-               render: (row) => (
-                    <div className="flex items-center gap-3">
-                         {row.photoUrl ? (
-                              <img src={row.photoUrl} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border border-gray-200" />
-                         ) : (
-                              <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
-                                   <span className="text-indigo-600 text-xs font-semibold">
-                                        {(row.fullName?.[0] || "?").toUpperCase()}
-                                   </span>
+               render: (row) => {
+                    const timestamp = lastPhotoUploadTime[row.id];
+                    const photoSrc = row.photoUrl ? (timestamp ? `${row.photoUrl}${row.photoUrl.includes('?') ? '&' : '?'}t=${timestamp}` : row.photoUrl) : null;
+                    return (
+                         <div className="flex items-center gap-3">
+                              {photoSrc ? (
+                                   <img src={photoSrc} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border border-gray-200" />
+                              ) : (
+                                   <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
+                                        <span className="text-indigo-600 text-xs font-semibold">
+                                             {(row.fullName?.[0] || "?").toUpperCase()}
+                                        </span>
+                                   </div>
+                              )}
+                              <div>
+                                   <p className="font-medium text-gray-900">{row.fullName || "-"}</p>
+                                   <p className="text-xs text-gray-500">{row.email || row.userName || "Sin correo"}</p>
                               </div>
-                         )}
-                         <div>
-                              <p className="font-medium text-gray-900">{row.fullName || "-"}</p>
-                              <p className="text-xs text-gray-500">{row.email || row.userName || "Sin correo"}</p>
                          </div>
-                    </div>
-               ),
+                    );
+               },
           },
           {
                key: "documentNumber",
@@ -781,12 +786,27 @@ export default function DirectorTeachersAssignmentsPage() {
           {
                key: "fullName",
                label: activeRoleConfig.singularLabel,
-               render: (row) => (
-                    <div>
-                         <p className="font-medium text-gray-900">{row.fullName || "-"}</p>
-                         <p className="text-xs text-gray-500">{row.email || row.userName || "Sin correo"}</p>
-                    </div>
-               ),
+               render: (row) => {
+                    const timestamp = lastPhotoUploadTime[row.id];
+                    const photoSrc = row.photoUrl ? (timestamp ? `${row.photoUrl}${row.photoUrl.includes('?') ? '&' : '?'}t=${timestamp}` : row.photoUrl) : null;
+                    return (
+                         <div className="flex items-center gap-3">
+                              {photoSrc ? (
+                                   <img src={photoSrc} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border border-gray-200" />
+                              ) : (
+                                   <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
+                                        <span className="text-indigo-600 text-xs font-semibold">
+                                             {(row.fullName?.[0] || "?").toUpperCase()}
+                                        </span>
+                                   </div>
+                              )}
+                              <div>
+                                   <p className="font-medium text-gray-900">{row.fullName || "-"}</p>
+                                   <p className="text-xs text-gray-500">{row.email || row.userName || "Sin correo"}</p>
+                              </div>
+                         </div>
+                    );
+               },
           },
           {
                key: "documentNumber",
@@ -1154,6 +1174,7 @@ export default function DirectorTeachersAssignmentsPage() {
           try {
                await userService.uploadPhoto(userPhotoModal.userId, file);
                toast.success("Foto actualizada");
+               setLastPhotoUploadTime(prev => ({ ...prev, [userPhotoModal.userId]: Date.now() }));
                await fetchTeachers();
                await fetchAllStaffRoles();
           } catch (error) {

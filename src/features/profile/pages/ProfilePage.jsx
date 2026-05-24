@@ -90,7 +90,7 @@ function PasswordInput({ label, error, showPassword, onToggle, ...props }) {
 // ─────────────────────── componente principal ──────────────────────────────────
 
 export default function ProfilePage() {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, logout } = useAuth();
 
   // ── datos personales ──
   const [personalData, setPersonalData] = useState({
@@ -196,7 +196,7 @@ export default function ProfilePage() {
   const handleUploadPhoto = async (file) => {
     const response = await userService.uploadPhoto(user.userId, file);
     const newUrl = response?.data?.photoUrl || response?.data?.photo_url;
-    if (newUrl) setPhotoUrl(newUrl);
+    if (newUrl) setPhotoUrl(`${newUrl}?t=${new Date().getTime()}`);
     toast.success("Foto de perfil actualizada");
   };
 
@@ -225,7 +225,8 @@ export default function ProfilePage() {
       );
       setPasswords({ currentPassword: "", newPassword: "", confirmPassword: "" });
       setPasswordErrors({});
-      await alertUpdated("Contraseña actualizada correctamente");
+      await alertUpdated("Contraseña actualizada correctamente. Deberá iniciar sesión nuevamente.");
+      logout();
     } catch (err) {
       const status = err?.response?.status;
       if (status === 401) {

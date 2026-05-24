@@ -206,6 +206,13 @@ export default function AdminInstitutionModal({
                               };
                          }
 
+                         if (institution.director && institution.director !== newDirectorId) {
+                              try {
+                                   await userService.toggleStatus(institution.director, 'INACTIVE');
+                              } catch (e) {
+                                   console.warn("No se pudo inactivar al director antiguo:", e);
+                              }
+                         }
 
                          await onSave(institution.id, { director: newDirectorId });
                     }
