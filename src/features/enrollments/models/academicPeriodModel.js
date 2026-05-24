@@ -20,12 +20,13 @@ export const PERIOD_STATUS_LABELS = {
 
 /**
  * Crea una instancia vacía de período académico
+ * @param {string} institutionId - ID de la institución (opcional)
  * @returns {Object} Objeto academic period con valores por defecto
  */
-export function createEmptyAcademicPeriod() {
+export function createEmptyAcademicPeriod(institutionId = "") {
     return {
         id: null,
-        institutionId: "",
+        institutionId: institutionId,
         academicYear: new Date().getFullYear().toString(),
         periodName: "",
         startDate: "",
