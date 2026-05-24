@@ -32,11 +32,11 @@ apiClient.interceptors.request.use((config) => {
      return Promise.reject(error);
 });
 
+// Log para todas las responses
 apiClient.interceptors.response.use((response) => {
-     const isBinary = response.data instanceof Blob || response.data instanceof ArrayBuffer;
      console.log(`[API Response] ${response.status} ${response.config.method?.toUpperCase()} ${response.config.url}`, {
           status: response.status,
-          data: isBinary ? `[binary ${response.data.size ?? response.data.byteLength} bytes]` : JSON.parse(JSON.stringify(response.data))
+          data: JSON.parse(JSON.stringify(response.data))
      });
      return response;
 }, error => {
