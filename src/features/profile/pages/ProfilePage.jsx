@@ -141,7 +141,9 @@ export default function ProfilePage() {
         address: data.address || "",
       });
       if (data.photoUrl || data.photo_url) {
-        setPhotoUrl(data.photoUrl || data.photo_url);
+        const url = data.photoUrl || data.photo_url;
+        const ts = localStorage.getItem(`photo_timestamp_${user.userId}`);
+        setPhotoUrl(ts ? `${url}?t=${ts}` : url);
       }
     } catch (err) {
       alertApiError(err);
@@ -196,7 +198,12 @@ export default function ProfilePage() {
   const handleUploadPhoto = async (file) => {
     const response = await userService.uploadPhoto(user.userId, file);
     const newUrl = response?.data?.photoUrl || response?.data?.photo_url;
-    if (newUrl) setPhotoUrl(`${newUrl}?t=${new Date().getTime()}`);
+    if (newUrl) {
+      const ts = new Date().getTime();
+      localStorage.setItem(`photo_timestamp_${user.userId}`, ts);
+      setPhotoUrl(`${newUrl}?t=${ts}`);
+      window.dispatchEvent(new CustomEvent('photo-updated', { detail: { url: newUrl, ts } }));
+    }
     toast.success("Foto de perfil actualizada");
   };
 

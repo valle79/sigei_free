@@ -29,9 +29,19 @@ export default function Header({ onMenuToggle, themeColor, institutionName }) {
           userService.getById(user.userId)
                .then((res) => {
                     const d = isSuccessResponse(res) ? extractData(res) : res;
-                    if (d?.photoUrl) setPhotoUrl(d.photoUrl);
+                    if (d?.photoUrl) {
+                         const ts = localStorage.getItem(`photo_timestamp_${user.userId}`);
+                         setPhotoUrl(ts ? `${d.photoUrl}?t=${ts}` : d.photoUrl);
+                    }
                })
                .catch(() => { });
+
+          const handlePhotoUpdate = (e) => {
+               const { url, ts } = e.detail;
+               setPhotoUrl(`${url}?t=${ts}`);
+          };
+          window.addEventListener('photo-updated', handlePhotoUpdate);
+          return () => window.removeEventListener('photo-updated', handlePhotoUpdate);
      }, [user?.userId]);
 
      const handleLogout = async () => {
