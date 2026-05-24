@@ -206,7 +206,7 @@ export default function ConfiguracionPage() {
     if (resetConfirmText !== "ELIMINAR TODO") return;
     setResetting(true);
     try {
-      await apiClient.post(ENDPOINTS.ADMIN.RESET_SYSTEM);
+      await apiClient.delete(ENDPOINTS.ADMIN.RESET_SYSTEM);
       toast.success("Sistema reiniciado. Solo se conservó la cuenta administrador.");
       setResetModal(false);
       setResetConfirmText("");
@@ -252,11 +252,11 @@ export default function ConfiguracionPage() {
 
       <Card padding="p-0" className="overflow-hidden">
         {selectedDb ? (
-          <DatabaseBackupDetail 
-            db={selectedDb} 
-            allBackups={backups} 
-            onRefresh={fetchBackups} 
-            onBack={() => setSelectedDb(null)} 
+          <DatabaseBackupDetail
+            db={selectedDb}
+            allBackups={backups}
+            onRefresh={fetchBackups}
+            onBack={() => setSelectedDb(null)}
           />
         ) : (
           <>
@@ -277,8 +277,8 @@ export default function ConfiguracionPage() {
                   const dbBackups = backups.filter(b => b.dbName === db.key);
                   const last = dbBackups.find(b => b.status === "DONE");
                   return (
-                    <div 
-                      key={db.key} 
+                    <div
+                      key={db.key}
                       onClick={() => setSelectedDb(db)}
                       className="group p-5 bg-white border border-gray-200 rounded-2xl hover:border-primary-400 hover:shadow-lg transition-all cursor-pointer flex flex-col h-full"
                     >
