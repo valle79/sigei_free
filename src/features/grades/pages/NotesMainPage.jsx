@@ -43,28 +43,52 @@ export default function NotesMainPage() {
     try {
       setLoading(true)
 
-      // Get classroom
-      const { data: classroomsData } = await apiClient.get(`/api/classrooms?institutionId=${user.institutionId}`)
-      const classrooms = classroomsData?.data || classroomsData || []
-      
-      if (classrooms.length === 0) {
-        toast.error('No hay aulas asignadas')
-        return
+      // Get classroom from teacher assignment
+      let classroomId = null
+      try {
+        const { data: assignData } = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+        const assignments = assignData?.data || assignData || []
+        const activeAssignment = Array.isArray(assignments)
+          ? assignments.find(a => a.status === 'ACTIVE') || assignments[0]
+          : null
+        
+        if (activeAssignment?.classroomId) {
+          classroomId = activeAssignment.classroomId
+        }
+      } catch (err) {
+        console.warn('Error getting teacher assignment:', err)
       }
 
-      const classroomId = classrooms[0].id
+      // Fallback: get first classroom from institution
+      if (!classroomId) {
+        const { data: classroomsData } = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`)
+        const classrooms = classroomsData?.data || classroomsData || []
+        
+        if (classrooms.length === 0) {
+          toast.error('No hay aulas asignadas')
+          setLoading(false)
+          return
+        }
+
+        classroomId = classrooms[0].id
+      }
 
       // Get students
       const { data: studentsData } = await apiClient.get(`/api/students/classroom/${classroomId}`)
       const studentsList = studentsData?.data || studentsData || []
+      
+      console.log('Students loaded:', studentsList.length)
+      
       const studentsMap = {}
       studentsList.forEach(s => {
-        studentsMap[s.id] = `${s.lastName} ${s.firstName}`
+        studentsMap[s.id] = `${s.lastName || ''} ${s.secondLastName || ''}, ${s.firstName || ''}`.trim()
       })
       setStudents(studentsMap)
 
       // Get all evaluations
+      console.log('Loading evaluations for teacher:', user.userId, 'classroom:', classroomId)
       const evaluations = await dailyEvaluationService.getByTeacherAndClassroom(user.userId, classroomId)
+      console.log('Evaluations loaded:', evaluations.length)
 
       // Load details for each evaluation
       const evaluationsWithDetails = await Promise.all(
@@ -117,6 +141,8 @@ export default function NotesMainPage() {
         })
       })
 
+      console.log('Student data organized:', Object.keys(studentData).length, 'students')
+
       // Convert to array format for rendering
       const studentGradesArray = Object.entries(studentData).map(([studentId, coursesData]) => {
         const courseGrades = Object.entries(coursesData).map(([courseId, grades]) => ({
@@ -136,6 +162,7 @@ export default function NotesMainPage() {
         }
       })
 
+      console.log('Final student grades array:', studentGradesArray.length)
       setStudentGrades(studentGradesArray)
     } catch (err) {
       console.error('Error loading data:', err)

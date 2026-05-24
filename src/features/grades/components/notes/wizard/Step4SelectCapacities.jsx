@@ -55,14 +55,18 @@ export default function Step4SelectCapacities({
                       <div className="space-y-2">
                         {capacities.map(capacity => {
                           const isSelected = selectedCapacity === capacity.id
+                          const isAlreadyEvaluated = capacity.alreadyEvaluated
 
                           return (
                             <button
                               key={capacity.id}
-                              onClick={() => handleSelectCapacity(compId, capacity.id)}
+                              onClick={() => !isAlreadyEvaluated && handleSelectCapacity(compId, capacity.id)}
+                              disabled={isAlreadyEvaluated}
                               className={`
                                 w-full p-3 rounded-lg border text-left transition-all flex items-start gap-3
-                                ${isSelected
+                                ${isAlreadyEvaluated
+                                  ? 'border-gray-200 bg-gray-50 cursor-not-allowed opacity-60'
+                                  : isSelected
                                   ? 'border-green-500 bg-green-50'
                                   : 'border-gray-200 hover:border-green-300 hover:bg-green-50'
                                 }
@@ -70,24 +74,35 @@ export default function Step4SelectCapacities({
                             >
                               <div className={`
                                 w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5
-                                ${isSelected
+                                ${isAlreadyEvaluated
+                                  ? 'border-gray-300 bg-gray-200'
+                                  : isSelected
                                   ? 'border-green-500 bg-green-500'
                                   : 'border-gray-300'
                                 }
                               `}>
-                                {isSelected && (
+                                {isAlreadyEvaluated ? (
+                                  <svg className="w-3 h-3 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                  </svg>
+                                ) : isSelected ? (
                                   <div className="w-2 h-2 rounded-full bg-white" />
-                                )}
+                                ) : null}
                               </div>
                               <div className="flex-1">
                                 <div className="flex items-start gap-2">
-                                  <Target size={16} className="text-gray-400 mt-0.5 flex-shrink-0" />
+                                  <Target size={16} className={`mt-0.5 flex-shrink-0 ${isAlreadyEvaluated ? 'text-gray-400' : 'text-gray-400'}`} />
                                   <div>
-                                    <p className="text-sm font-medium text-gray-900">
+                                    <p className={`text-sm font-medium ${isAlreadyEvaluated ? 'text-gray-500' : 'text-gray-900'}`}>
                                       {capacity.name || capacity.capacityName}
+                                      {isAlreadyEvaluated && (
+                                        <span className="ml-2 text-xs font-semibold text-orange-600">
+                                          (Ya evaluada)
+                                        </span>
+                                      )}
                                     </p>
                                     {capacity.description && (
-                                      <p className="text-xs text-gray-500 mt-1">
+                                      <p className={`text-xs mt-1 ${isAlreadyEvaluated ? 'text-gray-400' : 'text-gray-500'}`}>
                                         {capacity.description}
                                       </p>
                                     )}
@@ -109,9 +124,14 @@ export default function Step4SelectCapacities({
 
       {/* Validation message */}
       {Object.keys(selectedCompetencies).length > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
-          ℹ️ Debes seleccionar una capacidad por cada competencia antes de continuar
-        </div>
+        <>
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
+            ℹ️ Debes seleccionar una capacidad por cada competencia antes de continuar
+          </div>
+          <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-sm text-orange-800">
+            ⚠️ Las capacidades marcadas como "Ya evaluada" no se pueden seleccionar porque ya fueron evaluadas
+          </div>
+        </>
       )}
     </div>
   )

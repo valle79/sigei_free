@@ -20,23 +20,29 @@ export default function Step5EnterGrades({
   }
 
   const getCourseName = (courseId) => {
-    const course = availableCourses.find(c => c.id === courseId)
+    const course = availableCourses.find(c => String(c.id) === String(courseId))
     return course?.name || course?.courseName || courseId
   }
 
   const getCompetencyName = (compId) => {
     for (const comps of Object.values(competenciesByCourse)) {
-      const comp = comps.find(c => c.id === compId)
+      const comp = comps.find(c => String(c.id) === String(compId))
       if (comp) return comp.name || comp.competencyName || compId
     }
     return compId
   }
 
   const getCapacityName = (capId) => {
+    // Buscar en todas las capacidades cargadas
     for (const caps of Object.values(capacitiesByCompetency)) {
-      const cap = caps.find(c => c.id === capId)
-      if (cap) return cap.name || cap.capacityName || capId
+      const cap = caps.find(c => String(c.id) === String(capId))
+      if (cap) {
+        const name = cap.name || cap.capacityName || cap.description
+        console.log('Capacidad encontrada:', { id: capId, name, cap })
+        return name || capId
+      }
     }
+    console.warn('Capacidad no encontrada:', capId)
     return capId
   }
 

@@ -90,6 +90,11 @@ export const attendanceService = {
           return data;
      },
 
+     getInstitutionDetail: async (id) => {
+          const { data } = await apiClient.get(ENDPOINTS.INSTITUTIONS.DETAIL(id));
+          return data;
+     },
+
      // References - Classrooms
      getAllClassrooms: async () => {
           const { data } = await apiClient.get(ENDPOINTS.CLASSROOMS.BASE);

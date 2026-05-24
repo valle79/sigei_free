@@ -283,7 +283,17 @@ export function drawTable(doc, headers, colWidths, rows, startY, institution, re
      y = renderHeader(y);
 
      rows.forEach((row, rowIdx) => {
-          if (y + rowH > pageH - footH) {
+          // Calcular altura de fila basada en el contenido
+          let maxLines = 1;
+          row.forEach((cell, i) => {
+               const text = String(cell ?? "");
+               const maxW = colWidths[i] - 5;
+               const lines = doc.splitTextToSize(text, maxW);
+               maxLines = Math.max(maxLines, Math.min(lines.length, 3)); // Máximo 3 líneas
+          });
+          const currentRowH = Math.max(rowH, maxLines * 4 + 2);
+
+          if (y + currentRowH > pageH - footH) {
                drawFooter(doc, institution, pageNum, "?");
                doc.addPage();
                pageNum++;
@@ -292,7 +302,7 @@ export function drawTable(doc, headers, colWidths, rows, startY, institution, re
           }
 
           const bg = rowIdx % 2 === 0 ? COLOR.ROW_ODD : COLOR.ROW_EVEN;
-          drawRect(doc, tableX, y, tableW, rowH, bg);
+          drawRect(doc, tableX, y, tableW, currentRowH, bg);
 
           doc.setFont("helvetica", "normal");
           doc.setFontSize(FONT.BODY);
@@ -303,15 +313,18 @@ export function drawTable(doc, headers, colWidths, rows, startY, institution, re
                const text = String(cell ?? "");
                const maxW = colWidths[i] - 5;
                const lines = doc.splitTextToSize(text, maxW);
-               doc.text(lines[0], x + 3, y + 4.8);
+               const linesToShow = lines.slice(0, 3); // Mostrar hasta 3 líneas
+               linesToShow.forEach((line, lineIdx) => {
+                    doc.text(line, x + 3, y + 4.8 + (lineIdx * 3.5));
+               });
                x += colWidths[i];
           });
 
           doc.setDrawColor(...COLOR.LINE);
           doc.setLineWidth(0.1);
-          doc.line(tableX, y + rowH, tableX + tableW, y + rowH);
+          doc.line(tableX, y + currentRowH, tableX + tableW, y + currentRowH);
 
-          y += rowH;
+          y += currentRowH;
      });
 
      doc.setDrawColor(...C.PRIMARY);

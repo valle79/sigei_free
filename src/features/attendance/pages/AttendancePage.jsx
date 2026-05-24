@@ -1,195 +1,404 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCw, Sparkles, AlertTriangle, School } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  BookOpen, Users, CheckCircle2, Clock, AlertCircle,
+  ChevronRight, Search, Activity, AlertTriangle, CalendarDays,
+  TrendingUp, RefreshCw,
+} from "lucide-react";
 import { useAuth } from "@/core/auth/AuthContext";
 import { useAttendance } from "../hooks/useAttendance";
+import { attendanceService } from "../services/attendanceService";
 import { calendarService } from "@/features/events/services/calendarService";
-import Swal from "sweetalert2";
 
-function Button({ variant = "primary", size = "md", icon: Icon, onClick, loading, disabled = false, children, className = "" }) {
-     const variants = {
-          primary: "bg-primary-600 hover:bg-primary-700 text-white",
-          ghost: "bg-white hover:bg-gray-50 text-gray-700 border border-gray-300",
-     };
-     const sizes = { sm: "px-3 py-1.5 text-sm", md: "px-4 py-2 text-sm" };
+/* ── Helpers ── */
+const TODAY = () => new Date().toISOString().split("T")[0];
+const LIMA_NOW = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Lima" }));
 
-     return (
-          <button
-               onClick={onClick}
-               disabled={loading || disabled}
-               className={`rounded-lg font-medium transition-colors flex items-center gap-2 ${variants[variant]} ${sizes[size]} ${loading || disabled ? "opacity-50 cursor-not-allowed" : ""} ${className}`}
-          >
-               {Icon && <Icon className="w-4 h-4" />}
-               {loading ? "Cargando..." : children}
-          </button>
-     );
+const STATUS = {
+  completed:   { label: "Completado", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500", bar: "bg-emerald-500" },
+  "in-progress":{ label: "En proceso", cls: "bg-blue-50 text-blue-700 ring-blue-200",     dot: "bg-blue-500",    bar: "bg-blue-500"    },
+  pending:     { label: "Pendiente",   cls: "bg-slate-100 text-slate-500 ring-slate-200",  dot: "bg-slate-400",   bar: "bg-slate-300"   },
+};
+
+/* ── Sub-components ── */
+function MetricCard({ icon: Icon, label, value, sub, color = "slate" }) {
+  const colors = {
+    slate:   "bg-slate-50 text-slate-400",
+    emerald: "bg-emerald-50 text-emerald-500",
+    blue:    "bg-blue-50 text-blue-500",
+    amber:   "bg-amber-50 text-amber-500",
+  };
+  return (
+    <div className="bg-white border border-slate-100 rounded-xl p-4 flex items-start gap-3 shadow-sm">
+      <div className={`p-2 rounded-lg ${colors[color]}`}>
+        <Icon size={16} strokeWidth={1.8} />
+      </div>
+      <div>
+        <p className="text-xs text-slate-400 mb-0.5">{label}</p>
+        <p className="text-2xl font-semibold text-slate-800 leading-none">{value}</p>
+        {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
+      </div>
+    </div>
+  );
 }
 
-function Card({ children, padding = "p-4" }) {
-     return <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${padding}`}>{children}</div>;
+function StatusBadge({ status }) {
+  const { label, cls, dot } = STATUS[status] || STATUS.pending;
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ring-1 ${cls}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+      {label}
+    </span>
+  );
 }
 
+function ProgressBar({ pct, status }) {
+  const { bar } = STATUS[status] || STATUS.pending;
+  return (
+    <div className="flex items-center gap-2 mt-1">
+      <div className="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden">
+        <motion.div
+          className={`h-full rounded-full ${bar}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+        />
+      </div>
+      <span className="text-xs text-slate-400 w-7 text-right">{pct}%</span>
+    </div>
+  );
+}
+
+function AlertBanner({ type, message }) {
+  const styles = {
+    holiday: "bg-red-50 border-red-200 text-red-700",
+    event:   "bg-amber-50 border-amber-200 text-amber-700",
+  };
+  const Icon = type === "holiday" ? AlertTriangle : CalendarDays;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`flex items-start gap-2.5 px-4 py-3 rounded-lg border text-sm mb-3 ${styles[type]}`}
+    >
+      <Icon size={15} className="mt-0.5 shrink-0" strokeWidth={2} />
+      <p>{message}</p>
+    </motion.div>
+  );
+}
+
+/* ── Main ── */
 export default function AttendancePage() {
-     const { user } = useAuth();
-     const navigate = useNavigate();
-     const {
-          classrooms,
-          loading,
-          fetchAll,
-          fetchClassroomsByInstitution,
-     } = useAttendance(user);
-     const [todayCelebrations, setTodayCelebrations] = useState([]);
-     const [attendanceBlockedReason, setAttendanceBlockedReason] = useState("");
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { classrooms, loading, fetchAll, fetchClassroomsByInstitution } = useAttendance(user);
 
-     useEffect(() => {
-          fetchAll();
-          // Cargar aulas según la institución del usuario
-          if (user?.institutionId) {
-               fetchClassroomsByInstitution(user.institutionId);
-          }
-     }, [fetchAll, fetchClassroomsByInstitution, user?.institutionId]);
+  const [celebrations, setCelebrations]   = useState([]);
+  const [blockedReason, setBlockedReason] = useState("");
+  const [search, setSearch]               = useState("");
+  const [filter, setFilter]               = useState("todos");
+  const [statuses, setStatuses]           = useState({});
+  const [progress, setProgress]           = useState({ completed: 0, total: 0, pct: 0, students: 0 });
+  const [schedules, setSchedules]         = useState([]);
+  const [lastSync, setLastSync]           = useState(new Date());
 
-     useEffect(() => {
-          const loadTodayCalendarContext = async () => {
-               try {
-                    const nowPeru = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Lima" }));
-                    const todayStr = nowPeru.toISOString().split("T")[0];
-                    setAttendanceBlockedReason("");
+  /* ── Helpers ── */
+  const getStudents = useCallback(async () => {
+    if (!user?.institutionId) return [];
+    const res = await attendanceService.getStudentsByInstitution(user.institutionId);
+    return res?.data || [];
+  }, [user?.institutionId]);
 
-                    if (!user?.institutionId) {
-                         setTodayCelebrations([]);
-                         return;
-                    }
+  const getAttendances = useCallback(async () => {
+    const res = await attendanceService.getByDate(TODAY());
+    return Array.isArray(res) ? res : (res?.data || []);
+  }, []);
 
-                    const calendars = await calendarService.getByInstitution(user.institutionId);
-                    const activeCalendar = (calendars || []).find((calendar) => {
-                         if (calendar.status !== "ACTIVE") return false;
-                         const start = String(calendar.startDate || "").slice(0, 10);
-                         const end = String(calendar.endDate || "").slice(0, 10);
-                         return start && end && todayStr >= start && todayStr <= end;
-                    });
+  const calcStatus = (cs, ca) => {
+    if (!cs.length || !ca.length) return "pending";
+    const exits = ca.filter(a => (a.status === "PRESENT" || a.status === "LATE") && a.departureTime).length;
+    const pct = Math.round(((exits / cs.length) * 50) + ((ca.length / cs.length) * 50));
+    if (pct >= 100) return "completed";
+    if (pct > 0)    return "in-progress";
+    return "pending";
+  };
 
-                    if (!activeCalendar?.id) {
-                         setTodayCelebrations([]);
-                         return;
-                    }
+  const calcPct = (cs, ca) => {
+    if (!cs.length) return 0;
+    const exits = ca.filter(a => (a.status === "PRESENT" || a.status === "LATE") && a.departureTime).length;
+    return Math.min(100, Math.round(((exits / cs.length) * 50) + ((ca.length / cs.length) * 50)));
+  };
 
-                    const calendarWithEvents = await calendarService.getWithEvents(activeCalendar.id);
-                    const todayEvents = (calendarWithEvents?.events || []).filter((event) => {
-                         if (event.status && event.status !== "ACTIVE") return false;
-                         const start = String(event.startDate || "").slice(0, 10);
-                         const end = String(event.endDate || event.startDate || "").slice(0, 10);
-                         if (!start) return false;
-                         return todayStr >= start && todayStr <= end;
-                    });
+  /* ── Load statuses + progress ── */
+  const loadData = useCallback(async () => {
+    if (!classrooms.length) return;
+    try {
+      const [students, attendances] = await Promise.all([getStudents(), getAttendances()]);
+      const newStatuses = {};
+      const newPcts = {};
+      let completed = 0;
 
-                    setTodayCelebrations(todayEvents);
+      classrooms.forEach(c => {
+        const cs = students.filter(s => s.classroomId === c.id);
+        const ca = attendances.filter(a => a.classroomId === c.id);
+        const st = calcStatus(cs, ca);
+        newStatuses[c.id] = st;
+        newPcts[c.id] = calcPct(cs, ca);
+        if (st === "completed") completed++;
+      });
 
-                    const holidayEvent = todayEvents.find((event) => event.isHoliday === true);
-                    if (holidayEvent) {
-                         setAttendanceBlockedReason(`Hoy es feriado: "${holidayEvent.title}". No se permite registrar asistencia.`);
-                    }
-               } catch (error) {
-                    console.error("Error loading calendar context for attendance:", error);
-                    setTodayCelebrations([]);
-               }
-          };
+      setStatuses({ ...newStatuses, _pcts: newPcts });
+      setProgress({
+        completed,
+        total: classrooms.length,
+        pct: classrooms.length ? Math.round((completed / classrooms.length) * 100) : 0,
+        students: students.length,
+      });
+      setLastSync(new Date());
+    } catch (e) {
+      console.error(e);
+    }
+  }, [classrooms, getStudents, getAttendances]);
 
-          loadTodayCalendarContext();
-     }, [user?.institutionId]);
+  /* ── Calendar context ── */
+  useEffect(() => {
+    if (!user?.institutionId) return;
+    (async () => {
+      try {
+        const todayStr = LIMA_NOW().toISOString().split("T")[0];
+        const calendars = await calendarService.getByInstitution(user.institutionId);
+        const active = (calendars || []).find(c =>
+          c.status === "ACTIVE" &&
+          todayStr >= String(c.startDate).slice(0, 10) &&
+          todayStr <= String(c.endDate).slice(0, 10)
+        );
+        if (!active?.id) return;
+        const { events = [] } = await calendarService.getWithEvents(active.id);
+        const todayEvents = events.filter(ev => {
+          if (ev.status && ev.status !== "ACTIVE") return false;
+          const s = String(ev.startDate).slice(0, 10);
+          const e = String(ev.endDate || ev.startDate).slice(0, 10);
+          return todayStr >= s && todayStr <= e;
+        });
+        setCelebrations(todayEvents);
+        const holiday = todayEvents.find(ev => ev.isHoliday);
+        if (holiday) setBlockedReason(`Feriado: "${holiday.title}". No se puede registrar asistencia.`);
+      } catch (e) { console.error(e); }
+    })();
+  }, [user?.institutionId]);
 
-     const isAttendanceBlocked = Boolean(attendanceBlockedReason);
+  /* ── Init & polling ── */
+  useEffect(() => {
+    fetchAll();
+    if (user?.institutionId) {
+      fetchClassroomsByInstitution(user.institutionId);
+      attendanceService.getInstitutionDetail?.(user.institutionId)
+        .then(d => setSchedules(d?.schedules || []))
+        .catch(() => {});
+    }
+    const id = setInterval(() => { fetchAll(); }, 30000);
+    return () => clearInterval(id);
+  }, [fetchAll, fetchClassroomsByInstitution, user?.institutionId]);
 
-     const handleOpenClassroom = (classroomId) => {
-          navigate(`/auxiliar/asistencia/aula/${classroomId}`);
-     };
+  useEffect(() => { loadData(); }, [loadData]);
 
-     if (loading && classrooms.length === 0) {
-          return (
-               <div className="flex items-center justify-center min-h-screen">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-               </div>
-          );
-     }
+  /* ── Derived ── */
+  const pcts     = statuses._pcts || {};
+  const FILTERS  = ["todos", "completed", "in-progress", "pending"];
+  const filtered = classrooms.filter(c => {
+    const name  = (c.classroomName || c.name || "").toLowerCase();
+    const matchQ = name.includes(search.toLowerCase());
+    const matchF = filter === "todos" || (statuses[c.id] || "pending") === filter;
+    return matchQ && matchF;
+  });
 
-     return (
-          <div className="space-y-5 p-6 bg-gradient-to-b from-slate-50 to-white min-h-screen">
-               {/* Header */}
-               <div className="flex items-center justify-between flex-wrap gap-3 bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
-                    <div className="flex items-start gap-3">
-                         <div className="hidden sm:flex p-2.5 rounded-xl bg-primary-100">
-                              <Sparkles className="w-5 h-5 text-primary-700" />
-                         </div>
-                         <div>
-                              <h1 className="text-2xl font-bold text-gray-900">Asistencia del día</h1>
-                              <p className="text-sm text-gray-600 mt-0.5">Inicia el día y marca presentes por aula</p>
-                              {todayCelebrations.length > 0 && (
-                                   <p className="text-sm text-indigo-700 mt-1.5 font-medium">
-                                        Hoy se celebra: {todayCelebrations.map((event) => event.title).join(" | ")}
-                                   </p>
-                              )}
-                         </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                         <button
-                              onClick={fetchAll}
-                              disabled={loading}
-                              className="p-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
-                              title="Actualizar"
-                         >
-                              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                         </button>
-                    </div>
-               </div>
+  const todayLabel = LIMA_NOW().toLocaleDateString("es-PE", {
+    weekday: "long", day: "numeric", month: "long",
+  }).replace(/^\w/, l => l.toUpperCase());
 
-               {isAttendanceBlocked && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-start gap-2">
-                         <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5" />
-                         <div>
-                              <p className="text-sm font-semibold text-amber-800">Registro de asistencia bloqueado</p>
-                              <p className="text-sm text-amber-700 mt-0.5">{attendanceBlockedReason}</p>
-                         </div>
-                    </div>
-               )}
+  /* ── Loading ── */
+  if (loading && !classrooms.length) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-slate-200 border-t-slate-600 rounded-full animate-spin" />
+          <p className="text-sm text-slate-400">Cargando panel…</p>
+        </div>
+      </div>
+    );
+  }
 
-               <Card padding="p-0">
-                    <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-                         <div>
-                              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Aulas de la institución</p>
-                              <p className="text-sm text-gray-700 mt-0.5">Selecciona un aula para ver todas las fechas y registrar el día.</p>
-                         </div>
-                         <div className="text-xs text-gray-500">Selecciona un aula para abrir la hoja</div>
-                    </div>
-                    <div className="p-5">
-                         {classrooms.length === 0 ? (
-                              <div className="text-center py-10 text-gray-600">
-                                   <School className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                                   <p className="font-semibold">No hay aulas disponibles</p>
-                                   <p className="text-sm mt-1">Verifica que tu institución tenga aulas activas.</p>
-                              </div>
-                         ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                   {classrooms.map((c) => (
-                                        <button
-                                             key={c.id}
-                                             onClick={() => handleOpenClassroom(c.id)}
-                                             className="text-left bg-white border border-gray-200 rounded-lg px-4 py-3 hover:border-primary-300 hover:shadow-sm transition-all"
-                                        >
-                                             <div className="flex items-start justify-between gap-2">
-                                                  <div>
-                                                       <p className="text-sm font-semibold text-gray-900">{c.classroomName}</p>
-                                                       <p className="text-xs text-gray-500 mt-0.5">Abrir hoja del día</p>
-                                                  </div>
-                                                  <div className="w-8 h-8 rounded-md bg-gray-100 flex items-center justify-center">
-                                                       <School className="w-4 h-4 text-gray-700" />
-                                                  </div>
-                                             </div>
-                                        </button>
-                                   ))}
-                              </div>
-                         )}
-                    </div>
-               </Card>
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {/* ── Topbar ── */}
+      <div className="bg-white border-b border-slate-100 sticky top-0 z-20">
+        <div className="max-w-full mx-auto px-5 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 bg-slate-800 rounded-md flex items-center justify-center">
+              <BookOpen size={13} color="white" strokeWidth={2} />
+            </div>
+            <span className="font-semibold text-slate-800 text-[15px]">Control de Asistencia</span>
+            {schedules.map((s, i) => (
+              <span key={i} className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-400 border border-slate-100 rounded-full px-2.5 py-0.5 ml-1">
+                <Clock size={10} /> {s.startTime}–{s.endTime} {s.shift === "MAÑANA" ? "M" : "T"}
+              </span>
+            ))}
           </div>
-     );
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-400 hidden sm:block">{todayLabel}</span>
+            <button
+              onClick={loadData}
+              className="text-slate-400 hover:text-slate-600 transition-colors"
+              title="Actualizar"
+            >
+              <RefreshCw size={14} />
+            </button>
+            <span className="flex items-center gap-1.5 text-xs text-slate-400">
+              <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
+              {lastSync.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="w-full px-6 py-6 space-y-5">
+
+        {/* ── Alerts ── */}
+        <AnimatePresence>
+          {blockedReason && <AlertBanner type="holiday" message={blockedReason} />}
+          {!blockedReason && celebrations.length > 0 && (
+            <AlertBanner type="event" message={celebrations.map(e => e.title).join(" · ")} />
+          )}
+        </AnimatePresence>
+
+        {/* ── Metrics ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <MetricCard icon={BookOpen}     label="Aulas"        value={progress.total}     color="slate"   />
+          <MetricCard icon={Users}        label="Estudiantes"  value={progress.students}  color="blue"    />
+          <MetricCard icon={CheckCircle2} label="Completadas"  value={progress.completed} color="emerald" sub={`${progress.pct}% del día`} />
+          <MetricCard icon={AlertCircle}  label="Pendientes"   value={progress.total - progress.completed} color="amber" />
+        </div>
+
+        {/* ── Progress overview ── */}
+        <div className="px-1">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+              <TrendingUp size={14} className="text-slate-400" /> Progreso global
+            </h2>
+            <span className="text-xs text-slate-400">{progress.completed}/{progress.total} aulas</span>
+          </div>
+          <div className="space-y-3">
+            {classrooms.map(c => {
+              const st  = statuses[c.id] || "pending";
+              const pct = pcts[c.id] ?? 0;
+              return (
+                <div key={c.id}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-700 truncate max-w-[60%]">
+                      {c.classroomName || c.name}
+                    </span>
+                    <StatusBadge status={st} />
+                  </div>
+                  <ProgressBar pct={pct} status={st} />
+                </div>
+              );
+            })}
+            {!classrooms.length && (
+              <p className="text-sm text-slate-400 text-center py-4">Sin aulas registradas</p>
+            )}
+          </div>
+        </div>
+
+        {/* ── Classrooms table ── */}
+        <div className="bg-white border border-slate-100 rounded-xl shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-50 flex flex-col sm:flex-row sm:items-center gap-3">
+            <h2 className="text-sm font-semibold text-slate-700 flex items-center gap-2 shrink-0">
+              <Activity size={14} className="text-slate-400" /> Aulas ({filtered.length})
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              {FILTERS.map(f => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  className={`text-xs px-3 py-1 rounded-full border transition-all ${
+                    filter === f
+                      ? "bg-slate-800 text-white border-slate-800"
+                      : "border-slate-200 text-slate-500 hover:border-slate-300"
+                  }`}
+                >
+                  {f === "todos" ? "Todos" : STATUS[f]?.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative sm:ml-auto w-full sm:w-48">
+              <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Buscar aula…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:border-slate-400 transition-colors"
+              />
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-slate-400 gap-2">
+              <BookOpen size={28} strokeWidth={1.2} />
+              <p className="text-sm">No se encontraron aulas</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-50">
+              <AnimatePresence>
+                {filtered.map((c, i) => {
+                  const st  = statuses[c.id] || "pending";
+                  const pct = pcts[c.id] ?? 0;
+                  return (
+                    <motion.div
+                      key={c.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.04 }}
+                      onClick={() => navigate(`/auxiliar/asistencia/aula/${c.id}`)}
+                      className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 cursor-pointer group transition-colors"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                        <BookOpen size={15} className="text-slate-500" strokeWidth={1.8} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-slate-800 truncate">
+                          {c.classroomName || c.name}
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <p className="text-xs text-slate-400">
+                            {[c.level, c.section].filter(Boolean).join(" · ") || "Sin nivel"}
+                          </p>
+                          <div className="flex-1 h-1 bg-slate-100 rounded-full max-w-[80px] overflow-hidden">
+                            <motion.div
+                              className={`h-full rounded-full ${STATUS[st]?.bar}`}
+                              initial={{ width: 0 }}
+                              animate={{ width: `${pct}%` }}
+                              transition={{ duration: 0.5, ease: "easeOut" }}
+                            />
+                          </div>
+                          <span className="text-xs text-slate-400">{pct}%</span>
+                        </div>
+                      </div>
+                      <StatusBadge status={st} />
+                      <ChevronRight
+                        size={14}
+                        className="text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all"
+                      />
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
 }

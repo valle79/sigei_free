@@ -4,16 +4,19 @@ import { ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/core/api/apiClient'
 import { dailyEvaluationService } from '../services/DailyEvaluation.service'
+import { useAuth } from '@/core/auth/AuthContext'
 
 export default function DailyEvaluationDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [evaluation, setEvaluation] = useState(null)
   const [details, setDetails] = useState([])
   const [loading, setLoading] = useState(true)
   const [courses, setCourses] = useState({})
   const [competencies, setCompetencies] = useState({})
   const [capacities, setCapacities] = useState({})
+  const [students, setStudents] = useState({})
 
   useEffect(() => {
     loadEvaluation()
@@ -27,8 +30,71 @@ export default function DailyEvaluationDetail() {
         dailyEvaluationService.getDetails(id)
       ])
 
+      console.log('Evaluation data:', evalData)
+      console.log('Details data:', detailsData)
+
       setEvaluation(evalData)
       setDetails(detailsData)
+
+      // Get classroom ID - try from evaluation first, then from teacher assignment
+      let classroomId = evalData.classroomId
+      
+      if (!classroomId && user?.userId) {
+        try {
+          console.log('Getting classroom from teacher assignment')
+          const { data: assignData } = await apiClient.get(`/api/teacher-assignments/teacher/${user.userId}`)
+          const assignments = assignData?.data || assignData || []
+          const activeAssignment = Array.isArray(assignments)
+            ? assignments.find(a => a.status === 'ACTIVE') || assignments[0]
+            : null
+          
+          if (activeAssignment?.classroomId) {
+            classroomId = activeAssignment.classroomId
+            console.log('Classroom from assignment:', classroomId)
+          }
+        } catch (err) {
+          console.warn('Error getting teacher assignment:', err)
+        }
+      }
+      
+      // Fallback: get first classroom from institution
+      if (!classroomId && user?.institutionId) {
+        try {
+          console.log('Getting classroom from institution')
+          const { data: classroomsData } = await apiClient.get(`/api/classrooms/institution/${user.institutionId}`)
+          const classrooms = classroomsData?.data || classroomsData || []
+          
+          if (classrooms.length > 0) {
+            classroomId = classrooms[0].id
+            console.log('Classroom from institution:', classroomId)
+          }
+        } catch (err) {
+          console.warn('Error getting classrooms:', err)
+        }
+      }
+      
+      console.log('Final Classroom ID:', classroomId)
+
+      // Load all students from classroom at once
+      let studentsMap = {}
+      if (classroomId) {
+        try {
+          console.log('Loading students from classroom:', classroomId)
+          const { data: studentsData } = await apiClient.get(`/api/students/classroom/${classroomId}`)
+          const studentsList = studentsData?.data || studentsData || []
+          console.log('Students loaded:', studentsList.length, studentsList)
+          
+          studentsList.forEach(s => {
+            const fullName = `${s.lastName || ''} ${s.secondLastName || ''}, ${s.firstName || ''}`.trim()
+            studentsMap[s.id] = fullName || s.id
+            console.log('Student mapped:', s.id, '->', fullName)
+          })
+        } catch (err) {
+          console.error('Error loading students:', err)
+        }
+      } else {
+        console.warn('No classroom ID found in evaluation data')
+      }
 
       // Load names
       const courseIds = [...new Set(detailsData.map(d => d.courseId))]
@@ -65,9 +131,11 @@ export default function DailyEvaluationDetail() {
         }))
       ])
 
+      console.log('Students map:', studentsMap)
       setCourses(Object.fromEntries(courseMap))
       setCompetencies(Object.fromEntries(competencyMap))
       setCapacities(Object.fromEntries(capacityMap))
+      setStudents(studentsMap)
     } catch (err) {
       console.error('Error loading evaluation:', err)
       toast.error('Error al cargar la evaluación')
@@ -123,7 +191,7 @@ export default function DailyEvaluationDetail() {
   })
 
   // Get unique students
-  const students = [...new Set(details.map(d => d.studentId))]
+  const studentList = [...new Set(details.map(d => d.studentId))]
 
   return (
     <div className="min-h-screen bg-gray-50 py-6">
@@ -192,14 +260,14 @@ export default function DailyEvaluationDetail() {
                 </tr>
               </thead>
               <tbody>
-                {students.map((studentId, idx) => {
+                {studentList.map((studentId, idx) => {
                   const studentDetails = details.filter(d => d.studentId === studentId)
 
                   return (
                     <tr key={studentId} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                       <td className="px-3 py-2 text-xs text-center border-r border-gray-200">{idx + 1}</td>
                       <td className="px-4 py-2 text-xs font-medium text-gray-900 border-r border-gray-200">
-                        {studentId}
+                        {students[studentId] || studentId}
                       </td>
                       {structure.map((item, colIdx) => {
                         const detail = studentDetails.find(
