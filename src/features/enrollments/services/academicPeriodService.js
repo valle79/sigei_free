@@ -32,6 +32,16 @@ export const academicPeriodService = {
   },
 
   /**
+   * Obtiene períodos académicos por institución
+   * @param {string} institutionId - ID de la institución
+   * @returns {Promise} Respuesta de la API
+   */
+  getByInstitution: async (institutionId) => {
+    const { data } = await apiClient.get(ENDPOINTS.ACADEMIC_PERIODS.BY_INSTITUTION(institutionId));
+    return data;
+  },
+
+  /**
    * Crea un nuevo período académico
    * @param {Object} payload - Datos del período académico
    * @returns {Promise} Respuesta de la API

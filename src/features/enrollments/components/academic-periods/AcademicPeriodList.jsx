@@ -37,7 +37,18 @@ export function AcademicPeriodList({
     const loadEnrollmentCounts = async () => {
       setLoadingCounts(true);
       try {
-        const response = await enrollmentService.getAll();
+        // Obtener matrículas filtradas por institución si está disponible
+        let response;
+        if (institution?.id) {
+          response = await enrollmentService.getByInstitution(institution.id);
+        } else {
+          // Fallback: si no hay institución, no cargar nada para evitar mostrar datos de otras instituciones
+          console.warn("No se puede cargar conteo de matrículas sin institutionId");
+          setEnrollmentCounts({});
+          setLoadingCounts(false);
+          return;
+        }
+        
         const enrollments = isSuccessResponse(response) ? extractData(response) : response;
         
         // Contar matrículas por período académico
@@ -63,7 +74,7 @@ export function AcademicPeriodList({
     if (periods.length > 0) {
       loadEnrollmentCounts();
     }
-  }, [periods]);
+  }, [periods, institution?.id]);
 
   // Filtrar períodos
   const filteredPeriods = useMemo(() => {

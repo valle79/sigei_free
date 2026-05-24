@@ -18,7 +18,7 @@ export default function AcademicPeriodsPage() {
   const {
     periods,
     loading,
-    fetchAll,
+    fetchByInstitution,
     createPeriod,
     updatePeriod,
     deletePeriod,
@@ -57,11 +57,11 @@ export default function AcademicPeriodsPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!hasFetched.current) {
+    if (!hasFetched.current && user?.institutionId) {
       hasFetched.current = true;
-      fetchAll();
+      fetchByInstitution(user.institutionId);
     }
-  }, [fetchAll]);
+  }, [fetchByInstitution, user?.institutionId]);
 
   const handleCreate = () => {
     setEditingPeriod(null);
@@ -89,7 +89,10 @@ export default function AcademicPeriodsPage() {
         await createPeriod(payload);
       }
       handleCloseModal();
-      fetchAll();
+      // Recargar solo los periodos de la institución del usuario
+      if (user?.institutionId) {
+        fetchByInstitution(user.institutionId);
+      }
     } catch (error) {
       console.error("Error al guardar período:", error);
     } finally {
@@ -99,15 +102,17 @@ export default function AcademicPeriodsPage() {
 
   const handleDelete = async (id) => {
     const result = await deletePeriod(id);
-    if (result) {
-      fetchAll();
+    if (result && user?.institutionId) {
+      fetchByInstitution(user.institutionId);
     }
   };
 
   const handleActivate = async (id) => {
     try {
       await activatePeriod(id);
-      fetchAll();
+      if (user?.institutionId) {
+        fetchByInstitution(user.institutionId);
+      }
     } catch (error) {
       console.error("Error al activar período:", error);
     }
@@ -116,7 +121,9 @@ export default function AcademicPeriodsPage() {
   const handleClose = async (id) => {
     try {
       await closePeriod(id);
-      fetchAll();
+      if (user?.institutionId) {
+        fetchByInstitution(user.institutionId);
+      }
     } catch (error) {
       console.error("Error al cerrar período:", error);
     }

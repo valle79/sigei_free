@@ -39,12 +39,10 @@ export function useAcademicPeriods() {
     setLoading(true);
     setError(null);
     try {
-      // Nota: El endpoint BY_INSTITUTION no existe en el backend actual
-      // Se debe filtrar del lado del cliente o agregar el endpoint al backend
-      const response = await academicPeriodService.getAll();
+      // Usar el endpoint específico del backend para filtrar por institución
+      const response = await academicPeriodService.getByInstitution(institutionId);
       const data = Array.isArray(response) ? response : [];
-      const filtered = data.filter(period => period.institutionId === institutionId);
-      const parsedData = filtered.map(parseAcademicPeriodFromApi);
+      const parsedData = data.map(parseAcademicPeriodFromApi);
       setPeriods(parsedData);
     } catch (err) {
       setError(err);

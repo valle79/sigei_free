@@ -14,7 +14,7 @@ import Button from "@/shared/components/ui/Button";
 export default function EnrollmentsListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { enrollments, loading, fetchAll, fetchByInstitution, deleteEnrollment, activateEnrollment, setPendingEnrollment } = useEnrollments();
+  const { enrollments, loading, fetchByInstitution, deleteEnrollment, activateEnrollment, setPendingEnrollment } = useEnrollments();
   const [institution, setInstitution] = useState(null);
   const hasFetched = useRef(false);
 
@@ -25,10 +25,11 @@ export default function EnrollmentsListPage() {
         fetchByInstitution(user.institutionId);
         loadInstitution(user.institutionId);
       } else {
-        fetchAll();
+        // Si no hay institutionId, no cargar nada (para evitar mostrar datos de otras instituciones)
+        console.warn("Usuario sin institutionId asignado");
       }
     }
-  }, [fetchAll, fetchByInstitution, user?.institutionId]);
+  }, [fetchByInstitution, user?.institutionId]);
 
   const loadInstitution = async (institutionId) => {
     try {
@@ -60,8 +61,8 @@ export default function EnrollmentsListPage() {
   const handleDelete = async (id) => {
     try {
       const result = await deleteEnrollment(id);
-      if (result === true) {
-        fetchAll();
+      if (result === true && user?.institutionId) {
+        fetchByInstitution(user.institutionId);
       }
     } catch (error) {
       console.error("Error inesperado al eliminar:", error);
@@ -71,8 +72,8 @@ export default function EnrollmentsListPage() {
   const handleActivate = async (id) => {
     try {
       const result = await activateEnrollment(id);
-      if (result === true) {
-        fetchAll();
+      if (result === true && user?.institutionId) {
+        fetchByInstitution(user.institutionId);
       }
     } catch (error) {
       console.error("Error inesperado al activar:", error);
@@ -82,8 +83,8 @@ export default function EnrollmentsListPage() {
   const handleSetPending = async (id) => {
     try {
       const result = await setPendingEnrollment(id);
-      if (result === true) {
-        fetchAll();
+      if (result === true && user?.institutionId) {
+        fetchByInstitution(user.institutionId);
       }
     } catch (error) {
       console.error("Error inesperado al cambiar a pendiente:", error);
