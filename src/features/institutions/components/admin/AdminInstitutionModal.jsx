@@ -57,6 +57,40 @@ export default function AdminInstitutionModal({
                          ...prev,
                          directorData: { ...prev.directorData, [dirField]: value },
                     };
+               } else if (field === "isChangingDirector") {
+                    if (value === true) {
+                         updated = {
+                              ...prev,
+                              isChangingDirector: true,
+                              director: null,
+                              directorData: {
+                                   firstName: "",
+                                   lastName: "",
+                                   motherLastName: "",
+                                   documentType: "DNI",
+                                   documentNumber: "",
+                                   phone: "",
+                                   email: "",
+                                   username: "",
+                              }
+                         };
+                    } else {
+                         updated = {
+                              ...prev,
+                              isChangingDirector: false,
+                              director: institution?.director || "",
+                              directorData: institution?.directorData || {
+                                   firstName: "",
+                                   lastName: "",
+                                   motherLastName: "",
+                                   documentType: "DNI",
+                                   documentNumber: "",
+                                   phone: "",
+                                   email: "",
+                                   username: "",
+                              }
+                         };
+                    }
                } else if (field === "schedules") {
                     updated = { ...prev, schedules: value };
                } else {
@@ -181,7 +215,6 @@ export default function AdminInstitutionModal({
                     let newDirectorId = current.director;
 
                     if (current.isChangingDirector) {
-
                          if (current.directorAction === "NEW") {
                               const userPayload = {
                                    userName: current.directorData.documentNumber,
@@ -195,9 +228,16 @@ export default function AdminInstitutionModal({
                                    role: "DIRECTOR",
                                    institutionId: institution.id
                               };
-                              const createdUser = await userService.create(userPayload);
-                              newDirectorId = createdUser?.data?.id || createdUser?.id;
-                              const directorDataEd = createdUser?.data || createdUser;
+                               const createdUser = await userService.create(userPayload);
+                               newDirectorId = createdUser?.data?.id || createdUser?.id;
+                               if (current.directorData.photoFile && newDirectorId) {
+                                    try {
+                                         await userService.uploadPhoto(newDirectorId, current.directorData.photoFile);
+                                    } catch (photoErr) {
+                                         console.error("Error uploading director photo:", photoErr);
+                                    }
+                               }
+                               const directorDataEd = createdUser?.data || createdUser;
                               pendingCredentials = {
                                    fullName: [current.directorData.firstName, current.directorData.lastName, current.directorData.motherLastName].filter(Boolean).join(" "),
                                    username: directorDataEd?.userName || directorDataEd?.username || "",
@@ -206,8 +246,55 @@ export default function AdminInstitutionModal({
                               };
                          }
 
+                         // 1. Clear other institutions that might have this director (newDirectorId) assigned
+                         if (newDirectorId) {
+                              const otherInst = institutions.find(inst => inst.director === newDirectorId && inst.id !== institution.id);
+                              if (otherInst) {
+                                   try {
+                                        await institutionService.update(otherInst.id, {
+                                             ...formatInstitutionForApi(otherInst),
+                                             directorId: "clear"
+                                        });
+                                   } catch (err) {
+                                        console.error("Error clearing other institution director ID:", err);
+                                   }
+                              }
+                         }
 
-                         await onSave(institution.id, { director: newDirectorId });
+                         // 2. Clear old director's institutionId
+                         const oldDirectorId = institution.director;
+                         if (oldDirectorId && oldDirectorId !== newDirectorId) {
+                              try {
+                                   const oldUser = await userService.getById(oldDirectorId);
+                                   const oldUserData = oldUser?.data || oldUser;
+                                   if (oldUserData) {
+                                        await userService.update(oldDirectorId, {
+                                             ...oldUserData,
+                                             institutionId: null
+                                        });
+                                   }
+                              } catch (err) {
+                                   console.error("Error clearing old director institutionId:", err);
+                              }
+                         }
+
+                         // 3. Set new director's institutionId (if it's an existing director)
+                         if (current.directorAction === "EXISTING" && newDirectorId) {
+                              try {
+                                   const newUser = await userService.getById(newDirectorId);
+                                   const newUserData = newUser?.data || newUser;
+                                   if (newUserData) {
+                                        await userService.update(newDirectorId, {
+                                             ...newUserData,
+                                             institutionId: institution.id
+                                        });
+                                   }
+                              } catch (err) {
+                                   console.error("Error setting new director institutionId:", err);
+                              }
+                         }
+
+                         await onSave(institution.id, { directorId: newDirectorId });
                     }
                } else {
                     const instPayload = formatInstitutionForApi(current);
@@ -216,35 +303,73 @@ export default function AdminInstitutionModal({
                     const createdInst = await onSave(null, instPayload);
                     const newInstId = createdInst?.data?.id || createdInst?.id;
 
-                    if (newInstId && current.directorAction === "NEW") {
-                         const userPayload = {
-                              userName: current.directorData.documentNumber,
-                              email: current.directorData.email,
-                              firstName: current.directorData.firstName,
-                              lastName: current.directorData.lastName,
-                              motherLastName: current.directorData.motherLastName,
-                              documentType: current.directorData.documentType,
-                              documentNumber: current.directorData.documentNumber,
-                              phone: current.directorData.phone,
-                              role: "DIRECTOR",
-                              institutionId: newInstId
-                         };
-                         try {
-                              const createdUser = await userService.create(userPayload);
-                              const directorDataNew = createdUser?.data || createdUser;
-                              pendingCredentials = {
-                                   fullName: [current.directorData.firstName, current.directorData.lastName, current.directorData.motherLastName].filter(Boolean).join(" "),
-                                   username: directorDataNew?.userName || directorDataNew?.username || "",
-                                   password: current.directorData.documentNumber,
-                                   role: "Director",
+                    if (newInstId) {
+                         if (current.directorAction === "NEW") {
+                              const userPayload = {
+                                   userName: current.directorData.documentNumber,
+                                   email: current.directorData.email,
+                                   firstName: current.directorData.firstName,
+                                   lastName: current.directorData.lastName,
+                                   motherLastName: current.directorData.motherLastName,
+                                   documentType: current.directorData.documentType,
+                                   documentNumber: current.directorData.documentNumber,
+                                   phone: current.directorData.phone,
+                                   role: "DIRECTOR",
+                                   institutionId: newInstId
                               };
-                              const userId = directorDataNew?.id;
-                              if (userId) {
-                                   await institutionService.update(newInstId, { ...instPayload, directorId: userId });
+                              try {
+                                   const createdUser = await userService.create(userPayload);
+                                   const directorDataNew = createdUser?.data || createdUser;
+                                   pendingCredentials = {
+                                        fullName: [current.directorData.firstName, current.directorData.lastName, current.directorData.motherLastName].filter(Boolean).join(" "),
+                                        username: directorDataNew?.userName || directorDataNew?.username || "",
+                                        password: current.directorData.documentNumber,
+                                        role: "Director",
+                                   };
+                                   const userId = directorDataNew?.id;
+                                   if (current.directorData.photoFile && userId) {
+                                        try {
+                                             await userService.uploadPhoto(userId, current.directorData.photoFile);
+                                        } catch (photoErr) {
+                                             console.error("Error uploading director photo:", photoErr);
+                                        }
+                                   }
+                                   if (userId) {
+                                        await institutionService.update(newInstId, { ...instPayload, directorId: userId });
+                                   }
+                              } catch (userErr) {
+                                   await institutionService.delete(newInstId);
+                                   throw userErr;
                               }
-                         } catch (userErr) {
-                              await institutionService.delete(newInstId);
-                              throw userErr;
+                         } else if (current.directorAction === "EXISTING" && current.director) {
+                              const existingDirectorId = current.director;
+
+                              // 1. Clear other institutions that might have this director assigned
+                              const otherInst = institutions.find(inst => inst.director === existingDirectorId);
+                              if (otherInst) {
+                                   try {
+                                        await institutionService.update(otherInst.id, {
+                                             ...formatInstitutionForApi(otherInst),
+                                             directorId: "clear"
+                                        });
+                                   } catch (err) {
+                                        console.error("Error clearing other institution director ID:", err);
+                                   }
+                              }
+
+                              // 2. Set director's institutionId
+                              try {
+                                   const newUser = await userService.getById(existingDirectorId);
+                                   const newUserData = newUser?.data || newUser;
+                                   if (newUserData) {
+                                        await userService.update(existingDirectorId, {
+                                             ...newUserData,
+                                             institutionId: newInstId
+                                        });
+                                   }
+                              } catch (err) {
+                                   console.error("Error setting existing director institutionId on new institution:", err);
+                              }
                          }
                     }
                }

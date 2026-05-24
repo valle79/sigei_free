@@ -12,7 +12,7 @@ import {
      createEmptySchedule,
 } from "../../models/institutionModel";
 import { ROLES } from "@/core/utils/constants";
-import { Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { Plus, Trash2, UploadCloud, X, Camera } from "lucide-react";
 import { institutionService } from "../../services/institutionService";
 import { toast } from "react-hot-toast";
 
@@ -453,6 +453,56 @@ export default function InstitutionForm({
                          description={isCreating || isChangingDirector ? "Se creará una cuenta de director para esta institución" : "Datos del director asignado"}
                     >
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="md:col-span-2 flex flex-col items-center gap-2 pb-2">
+                                   <div className="relative">
+                                        {(form.directorData?.photoPreviewUrl || form.directorData?.photoUrl) ? (
+                                             <img 
+                                                  src={form.directorData?.photoPreviewUrl || form.directorData?.photoUrl} 
+                                                  alt="" 
+                                                  className="w-20 h-20 rounded-full object-cover border-2 border-indigo-200" 
+                                             />
+                                        ) : (
+                                             <div className="w-20 h-20 rounded-full bg-indigo-50 border-2 border-dashed border-indigo-200 flex items-center justify-center">
+                                                  <Camera className="w-7 h-7 text-indigo-300" />
+                                             </div>
+                                        )}
+                                   </div>
+                                   {!getFieldDisabled("directorData.firstName") && (
+                                        <>
+                                             <label className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+                                                  {(form.directorData?.photoPreviewUrl || form.directorData?.photoUrl) ? "Cambiar foto" : "Agregar foto (opcional)"}
+                                                  <input
+                                                       type="file"
+                                                       accept="image/png,image/jpeg,image/jpg"
+                                                       className="hidden"
+                                                       onChange={(e) => {
+                                                            const file = e.target.files?.[0];
+                                                            if (!file) return;
+                                                            if (file.size > 5 * 1024 * 1024) { toast.error("La foto no debe superar 5MB"); return; }
+                                                            const previewUrl = URL.createObjectURL(file);
+                                                            handleChange("directorData.photoPreviewUrl", previewUrl);
+                                                            handleChange("directorData.photoFile", file);
+                                                       }}
+                                                  />
+                                             </label>
+                                             {(form.directorData?.photoPreviewUrl || form.directorData?.photoUrl) && (
+                                                  <button 
+                                                       type="button" 
+                                                       onClick={() => { 
+                                                            handleChange("directorData.photoPreviewUrl", null); 
+                                                            handleChange("directorData.photoFile", null); 
+                                                            if (form.directorData?.photoUrl) {
+                                                                 handleChange("directorData.photoUrl", null);
+                                                            }
+                                                       }} 
+                                                       className="text-xs text-gray-400 hover:text-red-500 transition-colors"
+                                                  >
+                                                       Quitar foto
+                                                  </button>
+                                             )}
+                                        </>
+                                   )}
+                              </div>
                               <Input
                                    label="Nombres"
                                    value={form.directorData?.firstName || ""}

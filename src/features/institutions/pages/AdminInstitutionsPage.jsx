@@ -64,6 +64,7 @@ export default function AdminInstitutionsPage() {
                const confirm = await alertConfirmUpdate("institución");
                if (!confirm.isConfirmed) return;
                await updateInstitution(id, data);
+               fetchAll();
           } else {
                const res = await createInstitution(data);
                setModalOpen(false);
