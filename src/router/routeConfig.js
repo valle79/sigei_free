@@ -25,6 +25,7 @@ const adminMenu = [
      { label: "Dashboard", path: ROUTES.ADMIN.ROOT, icon: LayoutDashboard },
      { label: "Instituciones", path: ROUTES.ADMIN.INSTITUCIONES, icon: Building2 },
      { label: "Roles", path: ROUTES.ADMIN.ROLES, icon: Shield },
+     { label: "Plantillas", path: ROUTES.ADMIN.PLANTILLAS, icon: Bell },
      { label: "Configuración", path: ROUTES.ADMIN.CONFIGURACION, icon: Settings },
 ];
 
@@ -36,6 +37,7 @@ const direccionMenu = [
      { label: "Cursos", path: ROUTES.DIRECCION.ACADEMIC, icon: BookOpenCheck },
      { label: "Reportes", path: ROUTES.DIRECCION.REPORTES, icon: BarChart3 },
      { label: "Comunicados", path: ROUTES.DIRECCION.COMUNICADOS, icon: Bell },
+     { label: "Notificaciones", path: ROUTES.DIRECCION.NOTIFICACIONES, icon: Bell },
 ];
 
 const secretariaMenu = [

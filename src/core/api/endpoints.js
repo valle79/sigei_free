@@ -221,4 +221,16 @@ export const ENDPOINTS = {
           BACKUP_DOWNLOAD: (id) => `/api/admin/backups/${id}/download`,
           RESET_SYSTEM: "/api/admin/reset-system",
      },
+     TEMPLATES: {
+          BASE: "/api/v1/templates",
+          BY_ID: (id) => `/api/v1/templates/${id}`,
+          BY_KEY: (key, instId) => instId ? `/api/v1/templates/key/${key}?institutionId=${instId}` : `/api/v1/templates/key/${key}`,
+          BY_INSTITUTION: (instId) => `/api/v1/templates?institutionId=${instId}`,
+          SAVE_OVERRIDE: (key, instId) => `/api/v1/templates/key/${key}/override?institutionId=${instId}`,
+     },
+     WHATSAPP: {
+          QR: (instId) => instId ? `/api/v1/notifications/whatsapp/qr?institutionId=${instId}` : `/api/v1/notifications/whatsapp/qr`,
+          STATUS: (instId) => instId ? `/api/v1/notifications/whatsapp/status?institutionId=${instId}` : `/api/v1/notifications/whatsapp/status`,
+          DISCONNECT: (instId) => instId ? `/api/v1/notifications/whatsapp/disconnect?institutionId=${instId}` : `/api/v1/notifications/whatsapp/disconnect`,
+     },
 };

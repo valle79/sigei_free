@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import apiClient from "@/core/api/apiClient";
 import { Modal, Button, Spinner } from "@/shared/components/ui";
+import { ENDPOINTS } from "@/core/api/endpoints";
+import toast from "react-hot-toast";
 
-export default function WhatsAppQRModal({ isOpen, onClose }) {
+export default function WhatsAppQRModal({ isOpen, onClose, institutionId, onConnected }) {
      const [qrCode, setQrCode] = useState("");
      const [loading, setLoading] = useState(false);
      const [error, setError] = useState("");
@@ -12,14 +14,13 @@ export default function WhatsAppQRModal({ isOpen, onClose }) {
           try {
                setLoading(true);
                setError("");
-               // In a real app this would point to the API gateway which proxies to vg-ms-notifications
-               // Assuming the gateway handles /api/v1/whatsapp/qr
-               const response = await apiClient.get('/api/v1/whatsapp/qr');
-               const data = response.data;
+               const url = ENDPOINTS.WHATSAPP.QR(institutionId);
+               const response = await apiClient.get(url);
+               const data = response.data?.data || response.data;
                if (data && data.base64) {
-                    setQrCode(data.base64); // Some versions of Evolution return base64 string
+                    setQrCode(data.base64);
                } else if (data && data.qrcode) {
-                    setQrCode(data.qrcode); // string content to render via QRCodeSVG
+                    setQrCode(data.qrcode);
                } else {
                     setError("No se pudo obtener el QR. Puede que la instancia ya esté conectada.");
                }
@@ -31,10 +32,32 @@ export default function WhatsAppQRModal({ isOpen, onClose }) {
      };
 
      useEffect(() => {
+          let interval;
           if (isOpen) {
                fetchQr();
+
+               if (institutionId) {
+                    // Poll connection status every 3 seconds to auto-close when paired
+                    interval = setInterval(async () => {
+                         try {
+                              const response = await apiClient.get(ENDPOINTS.WHATSAPP.STATUS(institutionId));
+                              const statusData = response.data?.data || response.data;
+                              if (statusData?.instance?.state === "open" || statusData?.instance?.connectionStatus === "CONNECTED") {
+                                   clearInterval(interval);
+                                   toast.success("¡WhatsApp vinculado con éxito!");
+                                   if (onConnected) onConnected();
+                                   onClose();
+                              }
+                         } catch (err) {
+                              // ignore polling errors
+                         }
+                    }, 3000);
+               }
           }
-     }, [isOpen]);
+          return () => {
+               if (interval) clearInterval(interval);
+          };
+     }, [isOpen, institutionId]);
 
      return (
           <Modal isOpen={isOpen} onClose={onClose} title="Conectar WhatsApp (Mensajero)" size="sm">

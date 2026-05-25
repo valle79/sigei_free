@@ -44,6 +44,8 @@ import { getRouteByRole } from "@/core/utils/constants";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 import RolesPage from "@/features/admin/pages/RolesPage";
 import ConfiguracionPage from "@/features/admin/pages/ConfiguracionPage";
+import TemplatesAdminPage from "@/features/admin/pages/TemplatesAdminPage";
+import NotificationsInstitutionPage from "@/features/institutions/pages/NotificationsInstitutionPage";
 
 
 import DailyEvaluationFlow from "@/features/grades/pages/DailyEvaluationFlow";
@@ -120,6 +122,7 @@ export default function AppRouter() {
                     <Route path="instituciones" element={<InstitutionsListPage />} />
                     <Route path="usuarios" element={<EnDesarrollo titulo="Usuarios" />} />
                     <Route path="roles" element={<RolesPage />} />
+                    <Route path="plantillas" element={<TemplatesAdminPage />} />
                     <Route path="configuracion" element={<ConfiguracionPage />} />
                     <Route path="perfil" element={<ProfilePage />} />
                </Route>
@@ -138,6 +141,7 @@ export default function AppRouter() {
                     <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="comunicados" element={<EnDesarrollo titulo="Comunicados" />} />
+                    <Route path="notificaciones" element={<NotificationsInstitutionPage />} />
 
                     <Route path="academic" element={<AcademicPage />} />
                     <Route path="academic/:age" element={<AcademicByAgePage />} />

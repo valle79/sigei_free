@@ -8,6 +8,7 @@ export const ROUTES = {
           USUARIOS: "/admin/usuarios",
           ROLES: "/admin/roles",
           CONFIGURACION: "/admin/configuracion",
+          PLANTILLAS: "/admin/plantillas",
      },
 
      DIRECCION: {
@@ -18,6 +19,7 @@ export const ROUTES = {
           REPORTES: "/direccion/reportes",
           COMUNICADOS: "/direccion/comunicados",
           ACADEMIC: "/direccion/academic",
+          NOTIFICACIONES: "/direccion/notificaciones",
      },
 
      SECRETARIA: {
