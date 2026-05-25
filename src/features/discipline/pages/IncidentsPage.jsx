@@ -50,7 +50,7 @@ export default function IncidentsPage() {
           resolveIncident,
           closeIncident,
           invalidateIncident,
-     } = useIncidents();
+     } = useIncidents(user);
 
      const [search, setSearch] = useState("");
      const [modalOpen, setModalOpen] = useState(false);

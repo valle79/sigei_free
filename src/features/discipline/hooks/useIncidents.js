@@ -9,7 +9,7 @@ import {
 } from "@/shared/components/feedback";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
 
-export function useIncidents() {
+export function useIncidents(currentUser = null) {
      const [incidents, setIncidents] = useState([]);
      const [loading, setLoading] = useState(false);
      const [error, setError] = useState(null);
@@ -20,7 +20,12 @@ export function useIncidents() {
           try {
                const response = await incidentService.getAll();
                const data = isSuccessResponse(response) ? extractData(response) : response;
-               const list = Array.isArray(data) ? data : [];
+               let list = Array.isArray(data) ? data : [];
+               if (currentUser?.institutionId) {
+                    list = list.filter(
+                         (inc) => String(inc.institutionId) === String(currentUser.institutionId)
+                    );
+               }
                setIncidents(list.map(parseIncidentFromApi));
           } catch (err) {
                setError(err);
@@ -28,7 +33,7 @@ export function useIncidents() {
           } finally {
                setLoading(false);
           }
-     }, []);
+     }, [currentUser?.institutionId]);
 
      const createIncident = useCallback(async (payload) => {
           const response = await incidentService.create(payload);
