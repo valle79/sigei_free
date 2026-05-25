@@ -147,6 +147,14 @@ export default function EditEvaluationPage() {
      const [loading, setLoading] = useState(true);
      const [saving, setSaving] = useState(false);
      
+     useEffect(() => {
+          if (formData.institutionId) {
+               fetchClassroomsByInstitution(formData.institutionId);
+          } else {
+               fetchClassrooms();
+          }
+     }, [formData.institutionId, fetchClassroomsByInstitution, fetchClassrooms]);
+     
      // Detectar si es inicio de sesión programada
      const searchParams = new URLSearchParams(window.location.search);
      const isStartingSession = searchParams.get('startSession') === 'true';
@@ -548,7 +556,9 @@ export default function EditEvaluationPage() {
                                                                  }`}
                                                             >
                                                                  <option value="">Seleccionar aula</option>
-                                                                 {classrooms.map(classroom => (
+                                                                 {classrooms
+                                   .filter(c => !formData.institutionId || String(c.institutionId) === String(formData.institutionId))
+                                   .map(classroom => (
                                                                       <option key={classroom.id} value={classroom.id}>
                                                                            {classroom.classroomName}
                                                                       </option>
@@ -574,7 +584,10 @@ export default function EditEvaluationPage() {
                                                                  ) : (
                                                                       <select
                                                                            value={formData.institutionId}
-                                                                           onChange={(e) => handleChange("institutionId", e.target.value)}
+                                                                           onChange={(e) => {
+               handleChange("institutionId", e.target.value);
+               handleChange("classroomId", "");
+          }}
                                                                            className="w-full pl-10 pr-3 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900 text-sm"
                                                                       >
                                                                            <option value="">Seleccionar institución</option>

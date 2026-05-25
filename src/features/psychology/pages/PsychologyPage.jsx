@@ -279,6 +279,8 @@ export default function PsychologyPage() {
           classrooms,
           loading,
           fetchAll,
+          fetchClassroomsByInstitution,
+          fetchClassrooms,
           deleteEvaluation,
           restoreEvaluation,
           hardDeleteEvaluation,
@@ -296,6 +298,14 @@ export default function PsychologyPage() {
      useEffect(() => {
           fetchAll();
      }, [fetchAll]);
+
+     useEffect(() => {
+          if (advancedFilters.institutionId) {
+               fetchClassroomsByInstitution(advancedFilters.institutionId);
+          } else {
+               fetchClassrooms();
+          }
+     }, [advancedFilters.institutionId, fetchClassroomsByInstitution, fetchClassrooms]);
 
      const activeFilterCount = Object.values(advancedFilters).filter(v => v !== "").length;
 
