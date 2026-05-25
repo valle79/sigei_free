@@ -92,6 +92,9 @@ export function createEmptyEvent() {
           affectsClasses: false,
           notificationChannels: [],
           customMessage: "",
+          targetRoles: [],
+          isNotificationScheduled: false,
+          sendImmediately: false,
      };
 }
 
@@ -111,6 +114,9 @@ export function createEmptyEventWithYear(academicYear) {
           affectsClasses: false,
           notificationChannels: [],
           customMessage: "",
+          targetRoles: [],
+          isNotificationScheduled: false,
+          sendImmediately: false,
      };
 }
 
@@ -129,6 +135,9 @@ export function formatEventForCreate(event, institutionId, userId) {
           affectsClasses: event.affectsClasses || false,
           notificationChannels: event.notificationChannels || [],
           customMessage: event.customMessage || "",
+          targetRoles: event.targetRoles || [],
+          isNotificationScheduled: event.isNotificationScheduled || false,
+          sendImmediately: event.sendImmediately || false,
           createdBy: userId,
      };
 }
@@ -147,5 +156,8 @@ export function formatEventForUpdate(event) {
           affectsClasses: event.affectsClasses || false,
           notificationChannels: event.notificationChannels || [],
           customMessage: event.customMessage || "",
+          targetRoles: event.targetRoles || [],
+          isNotificationScheduled: event.isNotificationScheduled || false,
+          sendImmediately: event.sendImmediately || false,
      };
 }

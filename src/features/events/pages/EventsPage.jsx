@@ -9,6 +9,8 @@ import { calendarService } from "../services/calendarService";
 import { eventReportService } from "../services/eventReportService";
 import { academicPeriodService } from "@/features/enrollments/services/academicPeriodService";
 import { institutionService } from "@/features/institutions/services/institutionService";
+import apiClient from "@/core/api/apiClient";
+import { ENDPOINTS } from "@/core/api/endpoints";
 import { 
      createEmptyEvent,
      createEmptyEventWithYear,
@@ -61,6 +63,7 @@ export default function EventsPage() {
      // Estados para períodos académicos
      const [activeAcademicPeriods, setActiveAcademicPeriods] = useState([]);
      const [selectedAcademicPeriodId, setSelectedAcademicPeriodId] = useState("");
+     const [whatsappConnected, setWhatsappConnected] = useState(null);
      
      // Estados para eventos
      const [events, setEvents] = useState([]);
@@ -220,6 +223,26 @@ export default function EventsPage() {
           }
      }, [selectedCalendar, filterEvents, filterCalendars]);
 
+     const checkWhatsappStatus = useCallback(async () => {
+          if (!user?.institutionId) return;
+          try {
+               const response = await apiClient.get(ENDPOINTS.WHATSAPP.STATUS(user.institutionId));
+               if (response.data && response.data.status === 'CONNECTED') {
+                    setWhatsappConnected(true);
+               } else {
+                    setWhatsappConnected(false);
+               }
+          } catch {
+               setWhatsappConnected(false);
+          }
+     }, [user]);
+
+     useEffect(() => {
+          if (user?.institutionId) {
+               checkWhatsappStatus();
+          }
+     }, [user, checkWhatsappStatus]);
+
      // ============================================
      // HANDLERS DE CALENDARIOS
      // ============================================
@@ -327,12 +350,25 @@ export default function EventsPage() {
 
           const period = activeAcademicPeriods.find(p => p.id?.toString() === periodId?.toString());
           if (period) {
+               // El backend suele devolver fechas como "2026-02-28T00:00:00"
+               // Para el <input type="date"> necesitamos estrictamente "YYYY-MM-DD"
+               const formatForInput = (dateVal) => {
+                    if (!dateVal) return "";
+                    // Si es un array [2026, 2, 28] (a veces pasa con Spring)
+                    if (Array.isArray(dateVal)) {
+                         const [y, m, d] = dateVal;
+                         return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    }
+                    // Si es string, separamos por la T y tomamos la fecha
+                    return String(dateVal).split('T')[0];
+               };
+
                setCalendarFormData(prev => ({
                     ...prev,
                     academicYear: period.academicYear || prev.academicYear,
                     academicYearName: period.periodName || prev.academicYearName,
-                    startDate: period.startDate || prev.startDate,
-                    endDate: period.endDate || prev.endDate,
+                    startDate: formatForInput(period.startDate) || prev.startDate,
+                    endDate: formatForInput(period.endDate) || prev.endDate,
                }));
           }
      };
@@ -444,6 +480,9 @@ export default function EventsPage() {
                affectsClasses: event.affectsClasses || false,
                notificationChannels: event.notificationChannels || [],
                customMessage: event.customMessage || "",
+               targetRoles: event.targetRoles || [],
+               isNotificationScheduled: event.isNotificationScheduled || false,
+               sendImmediately: false,
           });
           setModalOpen(true);
      };
@@ -634,9 +673,16 @@ export default function EventsPage() {
                                         <CalendarRange className="w-5 h-5 md:w-7 md:h-7 text-primary-600 flex-shrink-0" />
                                         <span className="truncate">Calendarios Académicos</span>
                                    </h1>
-                                   <p className="text-gray-500 text-xs md:text-sm mt-1">
-                                        Gestión de eventos por año académico
-                                   </p>
+                                   <div className="flex items-center gap-2 mt-1">
+                                        <p className="text-gray-500 text-xs md:text-sm">
+                                             Gestión de eventos por año académico
+                                        </p>
+                                        {whatsappConnected !== null && (
+                                             <Badge color={whatsappConnected ? "green" : "red"} size="sm">
+                                                  {whatsappConnected ? "🟢 WhatsApp Vinculado" : "🔴 WhatsApp No Vinculado"}
+                                             </Badge>
+                                        )}
+                                   </div>
                               </div>
                               <div className="flex gap-2 w-full md:w-auto">
                                    <Button
@@ -1273,37 +1319,74 @@ export default function EventsPage() {
                          
                          {/* Sección de Notificaciones */}
                          <div className="space-y-3 p-4 bg-blue-50 border border-blue-100 rounded-lg">
-                              <h4 className="text-sm font-bold text-blue-900">Notificaciones</h4>
-                              <div className="flex gap-4">
-                                   <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                             type="checkbox"
-                                             checked={formData.notificationChannels?.includes("EMAIL")}
-                                             onChange={(e) => {
-                                                  const channels = new Set(formData.notificationChannels || []);
-                                                  if (e.target.checked) channels.add("EMAIL");
-                                                  else channels.delete("EMAIL");
-                                                  setFormData({ ...formData, notificationChannels: Array.from(channels) });
-                                             }}
-                                             className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                                        />
-                                        <span className="text-sm text-gray-700">Email</span>
-                                   </label>
-                                   <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                             type="checkbox"
-                                             checked={formData.notificationChannels?.includes("WHATSAPP")}
-                                             onChange={(e) => {
-                                                  const channels = new Set(formData.notificationChannels || []);
-                                                  if (e.target.checked) channels.add("WHATSAPP");
-                                                  else channels.delete("WHATSAPP");
-                                                  setFormData({ ...formData, notificationChannels: Array.from(channels) });
-                                             }}
-                                             className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                                        />
-                                        <span className="text-sm text-gray-700">WhatsApp</span>
-                                   </label>
+                              <h4 className="text-sm font-bold text-blue-900">Configuración de Notificaciones</h4>
+                              
+                              <div className="space-y-2">
+                                   <label className="block text-sm font-medium text-gray-700">Canales de envío</label>
+                                   <div className="flex gap-4">
+                                        <label className="flex items-center gap-2 cursor-pointer">
+                                             <input
+                                                  type="checkbox"
+                                                  checked={formData.notificationChannels?.includes("EMAIL")}
+                                                  onChange={(e) => {
+                                                       const channels = new Set(formData.notificationChannels || []);
+                                                       if (e.target.checked) channels.add("EMAIL");
+                                                       else channels.delete("EMAIL");
+                                                       setFormData({ ...formData, notificationChannels: Array.from(channels) });
+                                                  }}
+                                                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                                             />
+                                             <span className="text-sm text-gray-700">Email</span>
+                                        </label>
+                                        <label className="flex items-center gap-2 cursor-pointer">
+                                             <input
+                                                  type="checkbox"
+                                                  checked={formData.notificationChannels?.includes("WHATSAPP")}
+                                                  onChange={(e) => {
+                                                       const channels = new Set(formData.notificationChannels || []);
+                                                       if (e.target.checked) channels.add("WHATSAPP");
+                                                       else channels.delete("WHATSAPP");
+                                                       setFormData({ ...formData, notificationChannels: Array.from(channels) });
+                                                  }}
+                                                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                                             />
+                                             <span className="text-sm text-gray-700">WhatsApp</span>
+                                        </label>
+                                   </div>
                               </div>
+
+                              <div className="space-y-2">
+                                   <label className="block text-sm font-medium text-gray-700">Destinatarios (Macrogrupos)</label>
+                                   <div className="flex flex-wrap gap-4">
+                                        {[
+                                             { label: "🏫 Personal Académico", roles: ["DOCENTE", "AUXILIAR", "PSICOLOGO"] },
+                                             { label: "👨‍👩‍👧‍👦 Apoderados", roles: ["PADRE", "MADRE", "TUTOR", "APODERADO"] },
+                                             { label: "🏢 Gestión", roles: ["ADMINISTRADOR", "DIRECTOR", "SUB_DIRECTOR", "SECRETARIA"] }
+                                        ].map((group) => {
+                                             const isChecked = group.roles.every(r => formData.targetRoles?.includes(r));
+                                             return (
+                                                  <label key={group.label} className="flex items-center gap-2 cursor-pointer bg-white px-3 py-2 border border-gray-200 rounded-lg shadow-sm hover:bg-gray-50 transition-colors">
+                                                       <input
+                                                            type="checkbox"
+                                                            checked={isChecked}
+                                                            onChange={(e) => {
+                                                                 const currentRoles = new Set(formData.targetRoles || []);
+                                                                 if (e.target.checked) {
+                                                                      group.roles.forEach(r => currentRoles.add(r));
+                                                                 } else {
+                                                                      group.roles.forEach(r => currentRoles.delete(r));
+                                                                 }
+                                                                 setFormData({ ...formData, targetRoles: Array.from(currentRoles) });
+                                                            }}
+                                                            className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                                                       />
+                                                       <span className="text-sm font-medium text-gray-700">{group.label}</span>
+                                                  </label>
+                                             );
+                                        })}
+                                   </div>
+                              </div>
+
                               <div className="space-y-2">
                                    <label className="block text-sm font-medium text-gray-700">Mensaje Personalizado (opcional)</label>
                                    <textarea
@@ -1313,6 +1396,35 @@ export default function EventsPage() {
                                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="Escribe el mensaje a enviar. Si se deja en blanco se usará la plantilla por defecto."
                                    />
+                              </div>
+
+                              <div className="space-y-2 pt-2 border-t border-blue-200">
+                                   <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                             type="checkbox"
+                                             checked={formData.isNotificationScheduled || false}
+                                             onChange={(e) => setFormData({ ...formData, isNotificationScheduled: e.target.checked })}
+                                             disabled={formData.eventType === "INCIDENTE"}
+                                             className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500 disabled:opacity-50"
+                                        />
+                                        <span className={`text-sm ${formData.eventType === "INCIDENTE" ? "text-gray-400" : "text-gray-800 font-medium"}`}>
+                                             Programar envío automático a las 08:00 AM del día del evento
+                                        </span>
+                                   </label>
+                                   <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                             type="checkbox"
+                                             checked={formData.eventType === "INCIDENTE" || (formData.sendImmediately || false)}
+                                             onChange={(e) => setFormData({ ...formData, sendImmediately: e.target.checked })}
+                                             disabled={formData.eventType === "INCIDENTE"}
+                                             className="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500 disabled:opacity-50"
+                                        />
+                                        <span className={`text-sm ${formData.eventType === "INCIDENTE" ? "text-red-700 font-bold" : "text-gray-800 font-medium"}`}>
+                                             {formData.eventType === "INCIDENTE" 
+                                                  ? "Envío inmediato forzado por ser INCIDENTE" 
+                                                  : "¡Enviar Ahora Mismo! (Ignora la programación)"}
+                                        </span>
+                                   </label>
                               </div>
                          </div>
                          <div className="grid grid-cols-2 gap-4">
