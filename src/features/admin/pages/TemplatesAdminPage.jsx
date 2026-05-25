@@ -74,20 +74,27 @@ const VAR_MAP_ES_TO_EN = Object.fromEntries(
   Object.entries(VAR_MAP_EN_TO_ES).map(([en, es]) => [es, en])
 );
 
-function translateEsToEn(text) {
+function translateEnToFriendly(text) {
   if (!text) return "";
   let result = text;
-  for (const [es, en] of Object.entries(VAR_MAP_ES_TO_EN)) {
-    result = result.replaceAll(`{{${es}}}`, `{{${en}}}`);
+  for (const [en, es] of Object.entries(VAR_MAP_EN_TO_ES)) {
+    const variable = SUGGESTED_VARIABLES.find(v => v.value === es);
+    const friendlyLabel = variable ? variable.label : es;
+    result = result.replaceAll(`{{${en}}}`, `(${friendlyLabel})`);
   }
   return result;
 }
 
-function translateEnToEs(text) {
+function translateFriendlyToEn(text) {
   if (!text) return "";
   let result = text;
   for (const [en, es] of Object.entries(VAR_MAP_EN_TO_ES)) {
-    result = result.replaceAll(`{{${en}}}`, `{{${es}}}`);
+    const variable = SUGGESTED_VARIABLES.find(v => v.value === es);
+    const friendlyLabel = variable ? variable.label : es;
+    result = result.replaceAll(`(${friendlyLabel})`, `{{${en}}}`);
+    result = result.replaceAll(`(${es})`, `{{${en}}}`);
+    result = result.replaceAll(`{{${es}}}`, `{{${en}}}`);
+    result = result.replaceAll(`{{${en}}}`, `{{${en}}}`);
   }
   return result;
 }
@@ -155,11 +162,42 @@ export default function TemplatesAdminPage() {
 
   const textareaRef = useRef(null);
 
-  const allowedKeys = VARIABLES_BY_TYPE[type] || [];
+  const [dynamicVariables, setDynamicVariables] = useState([]);
+
+  useEffect(() => {
+    if (!type) return;
+    
+    let isMounted = true;
+    apiClient.get(ENDPOINTS.TEMPLATES.VARIABLES_BY_TYPE(type))
+      .then(response => {
+        if (!isMounted) return;
+        const data = response.data?.data || response.data || [];
+        const mapped = data.map(item => ({
+          value: item.label, // "nombreEstudiante" (Spanish key)
+          label: item.description // "Nombre del Estudiante" (Friendly label)
+        }));
+        setDynamicVariables(mapped);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        // Fallback to static variables by type
+        const allowedKeys = VARIABLES_BY_TYPE[type] || [];
+        const fallback = SUGGESTED_VARIABLES.filter(v => allowedKeys.includes(v.value));
+        setDynamicVariables(fallback);
+      });
+      
+    return () => { isMounted = false; };
+  }, [type]);
+
   const commonKeys = ["nombreApoderado", "nombreInstitucion"];
-  const filteredSuggestedVariables = SUGGESTED_VARIABLES.filter(v => 
-    type === "CUSTOM" || allowedKeys.includes(v.value) || commonKeys.includes(v.value)
-  );
+  const commonSuggested = SUGGESTED_VARIABLES.filter(v => commonKeys.includes(v.value));
+  
+  const filteredSuggestedVariables = type === "CUSTOM"
+    ? SUGGESTED_VARIABLES
+    : [
+        ...dynamicVariables,
+        ...commonSuggested.filter(c => !dynamicVariables.some(d => d.value === c.value))
+      ];
 
   async function fetchTemplates() {
     setLoading(true);
@@ -168,7 +206,7 @@ export default function TemplatesAdminPage() {
       const data = response.data?.data || response.data || [];
       const translatedData = (Array.isArray(data) ? data : []).map(t => ({
         ...t,
-        bodyTemplate: translateEnToEs(t.bodyTemplate),
+        bodyTemplate: translateEnToFriendly(t.bodyTemplate),
         variables: (t.variables || []).map(v => VAR_MAP_EN_TO_ES[v] || v)
       }));
       setTemplates(translatedData);
@@ -215,7 +253,9 @@ export default function TemplatesAdminPage() {
     const startPos = textarea.selectionStart;
     const endPos = textarea.selectionEnd;
     const text = bodyTemplate;
-    const variableText = `{{${variable}}}`;
+    const sugVar = SUGGESTED_VARIABLES.find(v => v.value === variable);
+    const friendlyLabel = sugVar ? sugVar.label : variable;
+    const variableText = `(${friendlyLabel})`;
     
     const newText = text.substring(0, startPos) + variableText + text.substring(endPos, text.length);
     setBodyTemplate(newText);
@@ -240,11 +280,13 @@ export default function TemplatesAdminPage() {
 
     setSaving(true);
     
-    // Auto-detect variables from the body template (anything between {{ }})
+    const backendBodyTemplate = translateFriendlyToEn(bodyTemplate);
+
+    // Auto-detect variables from the translated backend body template (anything between {{ }})
     const variablesList = [];
     const regex = /\{\{(.*?)\}\}/g;
     let match;
-    while ((match = regex.exec(bodyTemplate)) !== null) {
+    while ((match = regex.exec(backendBodyTemplate)) !== null) {
       const varName = match[1].trim();
       if (varName && !variablesList.includes(varName)) {
         variablesList.push(varName);
@@ -255,7 +297,7 @@ export default function TemplatesAdminPage() {
       templateKey: finalKey,
       name,
       type,
-      bodyTemplate,
+      bodyTemplate: backendBodyTemplate,
       variables: variablesList,
       status
     };
@@ -385,11 +427,14 @@ export default function TemplatesAdminPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 mb-2">
-                    {template.variables && template.variables.map((v) => (
-                      <span key={v} className="text-[10px] font-semibold font-mono bg-blue-50 text-blue-700 border border-blue-100 px-1.5 py-0.5 rounded">
-                        {"{{" + v + "}}"}
-                      </span>
-                    ))}
+                    {template.variables && template.variables.map((v) => {
+                      const friendlyName = SUGGESTED_VARIABLES.find(sv => sv.value === v)?.label || v;
+                      return (
+                        <span key={v} className="text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-full" title={`{{${v}}}`}>
+                          {friendlyName}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -493,15 +538,17 @@ export default function TemplatesAdminPage() {
                 <span className="text-[10px] text-gray-400 block mb-2">
                   Haz clic en una variable para insertarla en la posición del cursor dentro del mensaje.
                 </span>
-                <div className="flex flex-wrap gap-1.5 p-3.5 bg-gray-50 border border-gray-150 rounded-xl max-h-[100px] overflow-y-auto">
+                <div className="flex flex-wrap gap-2 p-3.5 bg-gray-50 border border-gray-150 rounded-xl max-h-[120px] overflow-y-auto">
                   {filteredSuggestedVariables.map((v) => (
                     <button
                       key={v.value}
                       type="button"
                       onClick={() => handleInsertVariable(v.value)}
-                      className="text-[10px] font-bold font-mono bg-white hover:bg-primary-50 hover:text-primary-600 border border-gray-200 hover:border-primary-200 text-gray-700 px-2 py-1 rounded-lg transition-all shadow-sm"
+                      className="text-xs font-semibold bg-white hover:bg-primary-50 hover:text-primary-600 border border-gray-200 hover:border-primary-200 text-gray-700 px-2.5 py-1.5 rounded-lg transition-all shadow-sm flex items-center gap-1.5"
+                      title={`Inserta {{${v.value}}}`}
                     >
-                      {"{{" + v.value + "}}"}
+                      <span className="text-primary-500 font-bold text-sm">+</span>
+                      {v.label}
                     </button>
                   ))}
                 </div>
@@ -515,7 +562,7 @@ export default function TemplatesAdminPage() {
                   ref={textareaRef}
                   value={bodyTemplate}
                   onChange={(e) => setBodyTemplate(e.target.value)}
-                  placeholder={`ej. 🏫 *{{institutionName}}*\n\nEstimado/a *{{guardianName}}*,\nLe informamos que su hijo/a *{{studentName}}*...`}
+                  placeholder={`ej. 🏫 *(Nombre de Institución)*\n\nEstimado/a *(Nombre del Apoderado)*,\nLe informamos que su hijo/a *(Nombre del Estudiante)*...`}
                   rows={6}
                   className="w-full border border-gray-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500 font-mono"
                   required

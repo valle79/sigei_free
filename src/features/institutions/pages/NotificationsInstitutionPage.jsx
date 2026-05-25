@@ -89,20 +89,25 @@ const VAR_MAP_ES_TO_EN = Object.fromEntries(
   Object.entries(VAR_MAP_EN_TO_ES).map(([en, es]) => [es, en])
 );
 
-function translateEsToEn(text) {
+function translateEnToFriendly(text) {
   if (!text) return "";
   let result = text;
-  for (const [es, en] of Object.entries(VAR_MAP_ES_TO_EN)) {
-    result = result.replaceAll(`{{${es}}}`, `{{${en}}}`);
+  for (const [en, es] of Object.entries(VAR_MAP_EN_TO_ES)) {
+    const label = FRIENDLY_VARIABLES[es] || es;
+    result = result.replaceAll(`{{${en}}}`, `(${label})`);
   }
   return result;
 }
 
-function translateEnToEs(text) {
+function translateFriendlyToEn(text) {
   if (!text) return "";
   let result = text;
   for (const [en, es] of Object.entries(VAR_MAP_EN_TO_ES)) {
-    result = result.replaceAll(`{{${en}}}`, `{{${es}}}`);
+    const label = FRIENDLY_VARIABLES[es] || es;
+    result = result.replaceAll(`(${label})`, `{{${en}}}`);
+    result = result.replaceAll(`(${es})`, `{{${en}}}`);
+    result = result.replaceAll(`{{${es}}}`, `{{${en}}}`);
+    result = result.replaceAll(`{{${en}}}`, `{{${en}}}`);
   }
   return result;
 }
@@ -159,6 +164,24 @@ const FRIENDLY_VARIABLES = {
   nombreInstitucion: "Nombre del colegio"
 };
 
+const VARIABLES_BY_TYPE = {
+  ATTENDANCE_ABSENT: ["nombreEstudiante", "apellidoEstudiante", "fecha", "hora", "nombreAula"],
+  ATTENDANCE_LATE: ["nombreEstudiante", "apellidoEstudiante", "fecha", "hora", "nombreAula"],
+  ATTENDANCE_DAILY_SUMMARY: ["fecha", "nombreAula"],
+  GRADES_REPORT_CARD: ["nombreEstudiante", "apellidoEstudiante", "nombrePeriodo", "fecha"],
+  GRADES_EVALUATION: ["nombreEstudiante", "apellidoEstudiante", "nombreCurso", "nombreEvaluacion", "puntajeNota", "nombrePeriodo", "fecha"],
+  INCIDENT_CREATED: ["nombreEstudiante", "apellidoEstudiante", "tipoIncidente", "descripcionIncidente", "nivelGravedad", "accionTomada", "motivo", "enlace", "fecha", "hora"],
+  INCIDENT_RESOLVED: ["nombreEstudiante", "apellidoEstudiante", "tipoIncidente", "descripcionIncidente", "nivelGravedad", "accionTomada", "motivo", "enlace", "fecha", "hora"],
+  BEHAVIOR_ALERT: ["nombreEstudiante", "apellidoEstudiante", "tipoIncidente", "descripcionIncidente", "nivelGravedad", "accionTomada", "motivo", "enlace", "fecha", "hora"],
+  PSYCHOLOGY_EVALUATION: ["nombreEstudiante", "apellidoEstudiante", "fecha", "hora", "enlace"],
+  PSYCHOLOGY_FOLLOW_UP: ["nombreEstudiante", "apellidoEstudiante", "fecha", "hora", "enlace"],
+  ENROLLMENT_CONFIRMED: ["nombreEstudiante", "apellidoEstudiante", "nombrePeriodo", "fecha"],
+  ENROLLMENT_PERIOD_OPEN: ["nombrePeriodo", "fecha"],
+  ANNOUNCEMENT: ["tituloComunicado", "cuerpoComunicado", "fecha"],
+  EVENT_REMINDER: ["nombreEvento", "fechaEvento", "horario", "motivo"],
+  CUSTOM: []
+};
+
 function getTemplateCategory(type) {
   if (!type) return "GENERAL";
   if (type.startsWith("ATTENDANCE")) return "ATTENDANCE";
@@ -173,14 +196,11 @@ function compileTemplateForPreview(templateBody) {
   if (!templateBody) return "";
   let compiled = templateBody;
   for (const [key, value] of Object.entries(SAMPLE_VARIABLES)) {
-    const placeholder = new RegExp(`\\\\{\\\\{${key}\\\\}\\}`, "gi");
-    compiled = compiled.replace(placeholder, value);
+    const label = FRIENDLY_VARIABLES[key] || key;
+    compiled = compiled.replaceAll(`(${label})`, value);
+    compiled = compiled.replaceAll(`(${key})`, value);
+    compiled = compiled.replaceAll(`{{${key}}}`, value);
   }
-  for (const [key, value] of Object.entries(SAMPLE_VARIABLES)) {
-    const placeholder = `{{${key}}}`;
-    compiled = compiled.replaceAll(placeholder, value);
-  }
-  compiled = compiled.replace(/\{\{(.*?)\}\}/g, "$1");
   return compiled;
 }
 
@@ -198,8 +218,42 @@ export default function NotificationsInstitutionPage() {
   const [editBody, setEditBody] = useState("");
   const [editActive, setEditActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
   
   const textareaRef = useRef(null);
+
+  const [allowedVariables, setAllowedVariables] = useState([]);
+
+  useEffect(() => {
+    if (!selectedTemplate?.type) {
+      setAllowedVariables([]);
+      return;
+    }
+    
+    let isMounted = true;
+    apiClient.get(ENDPOINTS.TEMPLATES.VARIABLES_BY_TYPE(selectedTemplate.type))
+      .then(response => {
+        if (!isMounted) return;
+        const data = response.data?.data || response.data || [];
+        const mapped = data.map(item => item.label);
+        setAllowedVariables(mapped);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        const allowed = VARIABLES_BY_TYPE[selectedTemplate.type] || [];
+        setAllowedVariables(allowed);
+      });
+      
+    return () => { isMounted = false; };
+  }, [selectedTemplate?.type]);
+
+  const commonKeys = ["nombreApoderado", "nombreInstitucion"];
+  const filteredSuggestedVariables = selectedTemplate?.type === "CUSTOM"
+    ? Object.keys(FRIENDLY_VARIABLES)
+    : [
+        ...allowedVariables,
+        ...commonKeys.filter(c => !allowedVariables.includes(c))
+      ];
 
   async function checkWhatsappStatus() {
     if (!user?.institutionId) return;
@@ -242,7 +296,7 @@ export default function NotificationsInstitutionPage() {
       const data = response.data?.data || response.data || [];
       const translatedData = (Array.isArray(data) ? data : []).map(t => ({
         ...t,
-        bodyTemplate: translateEnToEs(t.bodyTemplate),
+        bodyTemplate: translateEnToFriendly(t.bodyTemplate),
         variables: (t.variables || []).map(v => VAR_MAP_EN_TO_ES[v] || v)
       }));
       setTemplates(translatedData);
@@ -276,7 +330,7 @@ export default function NotificationsInstitutionPage() {
       await apiClient.post(
         ENDPOINTS.TEMPLATES.SAVE_OVERRIDE(template.templateKey, user.institutionId),
         {
-          bodyTemplate: translateEsToEn(template.bodyTemplate),
+          bodyTemplate: translateFriendlyToEn(template.bodyTemplate),
           status: statusVal
         }
       );
@@ -288,6 +342,75 @@ export default function NotificationsInstitutionPage() {
       }
     } catch {
       toast.error("No se pudo cambiar el estado de la notificación.");
+    }
+  }
+
+  function handleOpenEdit() {
+    setEditBody(selectedTemplate.bodyTemplate);
+    setEditModalOpen(true);
+  }
+
+  function handleInsertVariable(variable) {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const startPos = textarea.selectionStart;
+    const endPos = textarea.selectionEnd;
+    const text = editBody;
+    const label = FRIENDLY_VARIABLES[variable] || variable;
+    const variableText = `(${label})`;
+    
+    const newText = text.substring(0, startPos) + variableText + text.substring(endPos, text.length);
+    setEditBody(newText);
+    
+    setTimeout(() => {
+      textarea.focus();
+      textarea.selectionStart = startPos + variableText.length;
+      textarea.selectionEnd = startPos + variableText.length;
+    }, 50);
+  }
+
+  async function handleResetToDefault() {
+    if (!window.confirm("¿Estás seguro de que deseas restablecer este mensaje al diseño predeterminado del administrador? Se borrarán tus cambios de redacción.")) return;
+    
+    setSaving(true);
+    try {
+      await apiClient.post(
+        ENDPOINTS.TEMPLATES.SAVE_OVERRIDE(selectedTemplate.templateKey, user.institutionId),
+        {
+          bodyTemplate: "", // Empty bodyTemplate to clear override and inherit global
+          status: selectedTemplate.status
+        }
+      );
+      toast.success("Mensaje restablecido al predeterminado.");
+      setEditModalOpen(false);
+      fetchTemplates();
+    } catch {
+      toast.error("No se pudo restablecer el mensaje.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveCustomization(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const backendBody = translateFriendlyToEn(editBody);
+      await apiClient.post(
+        ENDPOINTS.TEMPLATES.SAVE_OVERRIDE(selectedTemplate.templateKey, user.institutionId),
+        {
+          bodyTemplate: backendBody,
+          status: selectedTemplate.status
+        }
+      );
+      toast.success("Mensaje personalizado guardado con éxito.");
+      setEditModalOpen(false);
+      fetchTemplates();
+    } catch {
+      toast.error("No se pudo guardar la personalización.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -496,22 +619,35 @@ export default function NotificationsInstitutionPage() {
                       </p>
                     </div>
 
-                    <div className="border-t border-gray-100 pt-3">
-                      <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Datos dinámicos incluidos</h4>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedTemplate.variables && selectedTemplate.variables.length > 0 ? (
-                          selectedTemplate.variables.map((variable) => (
-                            <span
-                              key={variable}
-                              className="text-[9px] font-semibold bg-gray-50 text-gray-600 px-2 py-0.5 rounded border border-gray-200 font-mono"
-                              title={FRIENDLY_VARIABLES[variable] || "Dato personalizado"}
-                            >
-                              {FRIENDLY_VARIABLES[variable] || variable}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-[11px] italic text-gray-400">Esta notificación no incluye variables.</span>
-                        )}
+                    <div className="border-t border-gray-100 pt-3 flex flex-col gap-3">
+                      <div>
+                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Variables disponibles para este evento</h4>
+                        <div className="flex flex-wrap gap-1.5">
+                          {filteredSuggestedVariables && filteredSuggestedVariables.length > 0 ? (
+                            filteredSuggestedVariables.map((variable) => (
+                              <span
+                                key={variable}
+                                className="text-[9px] font-semibold bg-gray-50 text-gray-600 px-2 py-0.5 rounded border border-gray-200 font-mono"
+                                title={FRIENDLY_VARIABLES[variable] || "Dato personalizado"}
+                              >
+                                {FRIENDLY_VARIABLES[variable] || variable}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[11px] italic text-gray-400">Esta notificación no incluye variables.</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-gray-50">
+                        <Button 
+                          variant="primary" 
+                          className="w-full text-xs py-2 flex items-center justify-center gap-1.5 font-semibold"
+                          onClick={handleOpenEdit}
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          Personalizar Mensaje
+                        </Button>
                       </div>
                     </div>
                   </Card>
@@ -577,6 +713,111 @@ export default function NotificationsInstitutionPage() {
             )}
           </div>
 
+        </div>
+      )}
+
+      {/* Edit Custom Message Modal */}
+      {editModalOpen && (
+        <div className="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col overflow-hidden max-h-[90vh]">
+            <div className="px-6 py-4.5 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+              <div>
+                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider">Personalizar Redacción</h3>
+                <h4 className="text-base font-bold text-gray-900 mt-0.5">{selectedTemplate.name}</h4>
+              </div>
+              <button 
+                onClick={() => setEditModalOpen(false)} 
+                className="p-1.5 hover:bg-gray-200 rounded-lg text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCustomization} className="p-6 overflow-y-auto space-y-4.5 flex-1">
+              <div className="bg-blue-50 border border-blue-150 rounded-xl p-3.5 text-xs text-blue-800 leading-relaxed flex items-start gap-2.5">
+                <Info className="w-5 h-5 shrink-0 text-blue-600 mt-0.5" />
+                <div>
+                  <span className="font-bold">Nota importante:</span> Puedes redactar el mensaje a tu gusto. Al enviar la notificación, las variables entre paréntesis (como <span className="font-semibold">(Nombre del estudiante)</span>) se sustituirán de manera automática con los datos reales del alumno o apoderado.
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">
+                  Insertar Variable Dinámica
+                </label>
+                <span className="text-[10px] text-gray-400 block mb-2">
+                  Haz clic en una variable para insertarla en la posición del cursor dentro de la redacción.
+                </span>
+                <div className="flex flex-wrap gap-1.5 p-3.5 bg-gray-50 border border-gray-150 rounded-xl max-h-[100px] overflow-y-auto">
+                  {filteredSuggestedVariables && filteredSuggestedVariables.length > 0 ? (
+                    filteredSuggestedVariables.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => handleInsertVariable(v)}
+                        className="text-[10px] font-bold bg-white hover:bg-primary-50 hover:text-primary-600 border border-gray-200 hover:border-primary-200 text-gray-700 px-2.5 py-1.5 rounded-lg transition-all shadow-sm flex items-center gap-1"
+                      >
+                        <span className="text-primary-500 font-bold">+</span>
+                        {FRIENDLY_VARIABLES[v] || v}
+                      </button>
+                    ))
+                  ) : (
+                    <span className="text-[11px] italic text-gray-400">Esta notificación no incluye variables dinámicas.</span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5">
+                  Mensaje Personalizado *
+                </label>
+                <textarea
+                  ref={textareaRef}
+                  value={editBody}
+                  onChange={(e) => setEditBody(e.target.value)}
+                  placeholder="Escribe tu mensaje aquí..."
+                  rows={6}
+                  className="w-full border border-gray-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500 font-sans leading-relaxed"
+                  required
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-3 border-t border-gray-100">
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  className="border-red-200 text-red-600 hover:bg-red-50 font-semibold text-xs py-2 order-3 sm:order-1" 
+                  onClick={handleResetToDefault}
+                  disabled={saving}
+                >
+                  Restablecer a Predeterminado
+                </Button>
+                <div className="flex gap-2 flex-1 order-1 sm:order-2">
+                  <Button 
+                    type="button"
+                    variant="ghost" 
+                    className="flex-1 text-xs" 
+                    onClick={() => setEditModalOpen(false)}
+                    disabled={saving}
+                  >
+                    Cancelar
+                  </Button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 py-2 px-4 rounded-xl text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 transition-colors flex items-center justify-center gap-1.5 shadow"
+                  >
+                    {saving ? (
+                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Check className="w-4 h-4" />
+                    )}
+                    {saving ? "Guardando..." : "Guardar Cambios"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

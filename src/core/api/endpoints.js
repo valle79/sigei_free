@@ -227,6 +227,8 @@ export const ENDPOINTS = {
           BY_KEY: (key, instId) => instId ? `/api/v1/templates/key/${key}?institutionId=${instId}` : `/api/v1/templates/key/${key}`,
           BY_INSTITUTION: (instId) => `/api/v1/templates?institutionId=${instId}`,
           SAVE_OVERRIDE: (key, instId) => `/api/v1/templates/key/${key}/override?institutionId=${instId}`,
+          VARIABLES: "/api/v1/templates/variables",
+          VARIABLES_BY_TYPE: (type) => `/api/v1/templates/variables/${type}`,
      },
      WHATSAPP: {
           QR: (instId) => instId ? `/api/v1/notifications/whatsapp/qr?institutionId=${instId}` : `/api/v1/notifications/whatsapp/qr`,
