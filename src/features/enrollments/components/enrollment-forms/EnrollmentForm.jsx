@@ -26,6 +26,19 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
   // Determinar si el usuario tiene institución asignada Y estamos creando (no editando)
   const hasUserInstitution = user?.institutionId && !enrollment?.id;
 
+  // Función para calcular edad desde fecha de nacimiento
+  const calculateAge = (birthDate) => {
+    if (!birthDate) return null;
+    const today = new Date();
+    const birth = new Date(birthDate);
+    let age = today.getFullYear() - birth.getFullYear();
+    const monthDiff = today.getMonth() - birth.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+      age--;
+    }
+    return age;
+  };
+
   // Cargar información de la institución
   useEffect(() => {
     const loadInstitution = async () => {
@@ -118,7 +131,22 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
             </label>
             <EnhancedStudentSelector
               value={formData.studentId}
-              onChange={(value) => handleChange("studentId", value)}
+              onChange={(studentId, studentData) => {
+                handleChange("studentId", studentId);
+                
+                // Auto-completar edad si el estudiante tiene fecha de nacimiento
+                if (studentData?.dateOfBirth) {
+                  const age = calculateAge(studentData.dateOfBirth);
+                  if (age) {
+                    handleChange("studentAge", age);
+                    
+                    // Auto-seleccionar grupo de edad basado en la edad calculada
+                    if (age === 3) handleChange("ageGroup", "3 años");
+                    else if (age === 4) handleChange("ageGroup", "4 años");
+                    else if (age === 5) handleChange("ageGroup", "5 años");
+                  }
+                }
+              }}
               institutionId={formData.institutionId}
               disabled={isLoading}
             />

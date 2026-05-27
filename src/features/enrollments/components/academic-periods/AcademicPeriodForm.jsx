@@ -117,19 +117,22 @@ export function AcademicPeriodForm({ period, onSubmit, onCancel, isLoading = fal
           </FormField>
         </div>
 
-        <FormField label="Estado">
-          <select
-            value={formData.status}
-            onChange={(e) => handleChange("status", e.target.value)}
-            className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
-            disabled={isLoading}
-          >
-            <option value={PERIOD_STATUS.PENDING}>Pendiente</option>
-            <option value={PERIOD_STATUS.ACTIVE}>Activo</option>
-            <option value={PERIOD_STATUS.INACTIVE}>Inactivo</option>
-            <option value={PERIOD_STATUS.CLOSED}>Cerrado</option>
-          </select>
-        </FormField>
+        {/* Solo mostrar el campo Estado si estamos editando un período existente */}
+        {period?.id && (
+          <FormField label="Estado">
+            <select
+              value={formData.status}
+              onChange={(e) => handleChange("status", e.target.value)}
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
+              disabled={isLoading}
+            >
+              <option value={PERIOD_STATUS.PENDING}>Pendiente</option>
+              <option value={PERIOD_STATUS.ACTIVE}>Activo</option>
+              <option value={PERIOD_STATUS.INACTIVE}>Inactivo</option>
+              <option value={PERIOD_STATUS.CLOSED}>Cerrado</option>
+            </select>
+          </FormField>
+        )}
       </FormSection>
 
       {/* Fechas del Período */}

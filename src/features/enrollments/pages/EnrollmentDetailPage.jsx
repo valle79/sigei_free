@@ -308,10 +308,6 @@ export default function EnrollmentDetailPage() {
                 </div>
               )}
               <div>
-                <dt className="text-sm font-medium text-gray-500">ID</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.studentId}</dd>
-              </div>
-              <div>
                 <dt className="text-sm font-medium text-gray-500">Edad</dt>
                 <dd className="mt-1 text-sm text-gray-900">{enrollment.studentAge || "N/A"} años</dd>
               </div>
@@ -346,14 +342,6 @@ export default function EnrollmentDetailPage() {
                   <dd className="mt-1 text-sm text-gray-900">{enrollment.classroomGrade}</dd>
                 </div>
               )}
-              <div>
-                <dt className="text-sm font-medium text-gray-500">ID Institución</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.institutionId}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">ID Aula</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.classroomId}</dd>
-              </div>
             </dl>
           </div>
 

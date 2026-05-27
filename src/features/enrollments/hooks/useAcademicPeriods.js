@@ -130,13 +130,21 @@ export function useAcademicPeriods() {
   }, []);
 
   const closePeriod = useCallback(async (id) => {
-    // Nota: El endpoint CLOSE no existe en el backend actual
-    // Se debe actualizar el estado manualmente o agregar el endpoint al backend
     try {
-      const response = await academicPeriodService.update(id, { status: "CLOSED" });
+      // Primero obtener el período completo
+      const currentPeriod = await academicPeriodService.getById(id);
+      
+      // Actualizar solo el estado a CLOSED manteniendo todos los demás campos
+      const updatedPeriod = {
+        ...currentPeriod,
+        status: "CLOSED"
+      };
+      
+      const response = await academicPeriodService.update(id, updatedPeriod);
       alertUpdated("Período Académico cerrado");
       return parseAcademicPeriodFromApi(response);
     } catch (err) {
+      console.error("Error al cerrar período:", err);
       alertApiError(err);
       throw err;
     }

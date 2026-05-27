@@ -99,7 +99,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
               message: 'Estudiante encontrado y disponible para matrícula',
               student: localStudent
             });
-            onChange(localStudent.id);
+            onChange(localStudent.id, localStudent);
           }
         } catch (err) {
           console.error("❌ Error al verificar matrículas:", err);
@@ -109,7 +109,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
             message: 'Estudiante encontrado',
             student: localStudent
           });
-          onChange(localStudent.id);
+          onChange(localStudent.id, localStudent);
         }
       } else {
         // No encontrado en lista local
@@ -158,7 +158,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
     setStudents(prev => [newStudent, ...prev]);
     
     // Seleccionar automáticamente el nuevo estudiante
-    onChange(newStudent.id);
+    onChange(newStudent.id, newStudent);
     
     // Cerrar modal
     setShowCreateModal(false);
@@ -296,7 +296,9 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
                 e.target.value = "";
                 handleCreateNew();
               } else {
-                onChange(selectedValue);
+                // Encontrar el estudiante seleccionado y pasar sus datos completos
+                const selectedStudent = students.find(s => s.id === selectedValue);
+                onChange(selectedValue, selectedStudent);
                 setSearchResult(null);
               }
             }}
