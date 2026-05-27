@@ -192,11 +192,11 @@ export const ENDPOINTS = {
                START_SCHEDULED: (id) => `/api/psychological-evaluations/${id}/start`,
           },
           SPECIAL_NEEDS_SUPPORT: {
-               BASE: "/api/v1/special-needs-support",
-               ALL: "/api/v1/special-needs-support/all",
-               BY_ID: (id) => `/api/v1/special-needs-support/${id}`,
-               HARD_DELETE: (id) => `/api/v1/special-needs-support/${id}/hard`,
-               RESTORE: (id) => `/api/v1/special-needs-support/${id}/restore`,
+               BASE: "/api/special-needs-support",
+               ALL: "/api/special-needs-support/all",
+               BY_ID: (id) => `/api/special-needs-support/${id}`,
+               HARD_DELETE: (id) => `/api/special-needs-support/${id}/hard`,
+               RESTORE: (id) => `/api/special-needs-support/${id}/restore`,
           },
      },
      EVENTS: {
