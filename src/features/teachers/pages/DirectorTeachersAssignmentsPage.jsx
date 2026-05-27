@@ -45,6 +45,7 @@ import {
 } from "@/core/utils/validators";
 import { useTeacherAssignments } from "../hooks/useTeacherAssignments";
 import { userService } from "@/features/users/services/userService";
+import { useRealTimeValidation } from "@/shared/hooks/useRealTimeValidation";
 import { teacherAssignmentService } from "../services/teacherAssignmentService";
 import { institutionService } from "@/features/institutions/services/institutionService";
 import { parseInstitutionFromApi } from "@/features/institutions/models/institutionModel";
@@ -431,6 +432,14 @@ export default function DirectorTeachersAssignmentsPage() {
      const [assignmentSearch, setAssignmentSearch] = useState("");
      const [teacherErrors, setTeacherErrors] = useState({});
      const [assignmentErrors, setAssignmentErrors] = useState({});
+     
+     const teacherDocValidation = useRealTimeValidation(userService.existsByDocument);
+     const teacherPhoneValidation = useRealTimeValidation(userService.existsByPhone);
+     const teacherEmailValidation = useRealTimeValidation(userService.existsByEmail);
+
+     const staffDocValidation = useRealTimeValidation(userService.existsByDocument);
+     const staffPhoneValidation = useRealTimeValidation(userService.existsByPhone);
+     const staffEmailValidation = useRealTimeValidation(userService.existsByEmail);
 
      const [teacherForm, setTeacherForm] = useState(createEmptyTeacherUser(institutionId));
      const [assignmentForm, setAssignmentForm] = useState(
@@ -1045,6 +1054,13 @@ export default function DirectorTeachersAssignmentsPage() {
 
      function handleStaffFieldChange(field, value) {
           setStaffForm((prev) => ({ ...prev, [field]: value }));
+          
+          if (staffModalMode === "create") {
+               if (field === "documentNumber") staffDocValidation.validate(value);
+               if (field === "phone") staffPhoneValidation.validate(value);
+               if (field === "email") staffEmailValidation.validate(value);
+          }
+          
           if (staffErrors[field]) {
                setStaffErrors((prev) => ({ ...prev, [field]: undefined }));
           }
@@ -1229,6 +1245,13 @@ export default function DirectorTeachersAssignmentsPage() {
 
      function handleTeacherFieldChange(field, value) {
           setTeacherForm((prev) => ({ ...prev, [field]: value }));
+          
+          if (teacherModalMode === "create") {
+               if (field === "documentNumber") teacherDocValidation.validate(value);
+               if (field === "phone") teacherPhoneValidation.validate(value);
+               if (field === "email") teacherEmailValidation.validate(value);
+          }
+          
           if (teacherErrors[field]) {
                setTeacherErrors((prev) => ({ ...prev, [field]: undefined }));
           }
@@ -2144,7 +2167,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               onChange={(event) => handleTeacherFieldChange("documentNumber", event.target.value)}
                               filter={(value) => filterDocumentInput(teacherForm.documentType, value)}
                               maxLength={teacherForm.documentType === "DNI" ? 8 : 12}
-                              error={teacherErrors.documentNumber}
+                              error={teacherErrors.documentNumber || teacherDocValidation.error}
                               required
                          />
                          <Input
@@ -2153,7 +2176,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               onChange={(event) => handleTeacherFieldChange("phone", event.target.value)}
                               filter={filterPhoneInput}
                               maxLength={9}
-                              error={teacherErrors.phone}
+                              error={teacherErrors.phone || teacherPhoneValidation.error}
                               required
                          />
                          <Input
@@ -2161,7 +2184,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               type="email"
                               value={teacherForm.email}
                               onChange={(event) => handleTeacherFieldChange("email", event.target.value)}
-                              error={teacherErrors.email}
+                              error={teacherErrors.email || teacherEmailValidation.error}
                          />
                          <Input
                               label="Direccion"
@@ -2259,7 +2282,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               onChange={(event) => handleStaffFieldChange("documentNumber", event.target.value)}
                               filter={(value) => filterDocumentInput(staffForm.documentType, value)}
                               maxLength={staffForm.documentType === "DNI" ? 8 : 12}
-                              error={staffErrors.documentNumber}
+                              error={staffErrors.documentNumber || staffDocValidation.error}
                               required
                          />
                          <Input
@@ -2268,7 +2291,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               onChange={(event) => handleStaffFieldChange("phone", event.target.value)}
                               filter={filterPhoneInput}
                               maxLength={9}
-                              error={staffErrors.phone}
+                              error={staffErrors.phone || staffPhoneValidation.error}
                               required
                          />
                          <Input
@@ -2276,7 +2299,7 @@ export default function DirectorTeachersAssignmentsPage() {
                               type="email"
                               value={staffForm.email}
                               onChange={(event) => handleStaffFieldChange("email", event.target.value)}
-                              error={staffErrors.email}
+                              error={staffErrors.email || staffEmailValidation.error}
                          />
                          <Input
                               label="Direccion"

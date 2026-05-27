@@ -14,6 +14,9 @@ export const ENDPOINTS = {
           BY_INSTITUTION: (institutionId) => `/api/users/institution/${institutionId}`,
           RESTORE: (id) => `/api/users/${id}/restore`,
           UPLOAD_PHOTO: (id) => `/api/users/${id}/photo`,
+          EXISTS_DOCUMENT: (doc) => `/api/users/exists/document/${doc}`,
+          EXISTS_EMAIL: (email) => `/api/users/exists/email/${email}`,
+          EXISTS_PHONE: (phone) => `/api/users/exists/phone/${phone}`,
      },
      TEACHER_ASSIGNMENTS: {
           BASE: "/api/teacher-assignments",

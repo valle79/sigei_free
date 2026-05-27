@@ -13,6 +13,8 @@ import {
      filterDocumentInput,
      getBirthDateRange,
 } from "@/core/utils/validators";
+import { useRealTimeValidation } from "@/shared/hooks/useRealTimeValidation";
+import { studentService } from "../../services/studentService";
 
 const genderOptions = GENDERS.map((g) => ({ value: g.value, label: g.label }));
 const documentTypeOptions = DOCUMENT_TYPES.map((d) => ({ value: d, label: d }));
@@ -35,6 +37,9 @@ export default function StudentForm({
           form.classroomId && !baseClassroomOptions.some((option) => option.value === form.classroomId)
                ? [{ value: form.classroomId, label: fallbackClassroomLabel }, ...baseClassroomOptions]
                : baseClassroomOptions;
+     
+     const cuiValidation = useRealTimeValidation(studentService.existsByCui);
+     const docValidation = useRealTimeValidation(studentService.existsByDocument);
      const selectedClassroomOption = classroomOptionsWithSelected.find(
           (option) => option.value === form.classroomId
      );
@@ -60,7 +65,11 @@ export default function StudentForm({
                          const docNum = digits.slice(0, 8);
                          updated.documentNumber = docNum;
                          onChange?.("documentNumber", docNum);
+                         docValidation.validate(docNum);
                     }
+                    cuiValidation.validate(value);
+               } else if (field === "documentNumber") {
+                    docValidation.validate(value);
                }
                return updated;
           });
@@ -96,7 +105,7 @@ export default function StudentForm({
                               onBlur={() => onFieldBlur?.("cui")}
                               filter={filterCUIInput}
                               disabled={readOnly}
-                              error={errors.cui}
+                              error={errors.cui || cuiValidation.error}
                               placeholder="XXXXXXXX-X"
                               maxLength={10}
                          />
@@ -142,7 +151,7 @@ export default function StudentForm({
                               onBlur={() => onFieldBlur?.("documentNumber")}
                               filter={(v) => filterDocumentInput(form.documentType, v)}
                               disabled={readOnly}
-                              error={errors.documentNumber}
+                              error={errors.documentNumber || docValidation.error}
                               placeholder={form.documentType === "DNI" ? "8 dígitos" : "9-12 caracteres"}
                               maxLength={form.documentType === "DNI" ? 8 : 12}
                          />

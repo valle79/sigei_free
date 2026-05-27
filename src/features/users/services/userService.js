@@ -47,6 +47,21 @@ export const userService = {
           return data;
      },
 
+     existsByDocument: async (documentNumber) => {
+          const { data } = await apiClient.get(ENDPOINTS.USERS.EXISTS_DOCUMENT(documentNumber));
+          return data;
+     },
+
+     existsByEmail: async (email) => {
+          const { data } = await apiClient.get(ENDPOINTS.USERS.EXISTS_EMAIL(email));
+          return data;
+     },
+
+     existsByPhone: async (phone) => {
+          const { data } = await apiClient.get(ENDPOINTS.USERS.EXISTS_PHONE(phone));
+          return data;
+     },
+
      uploadPhoto: async (id, file) => {
           const formData = new FormData();
           formData.append("file", file);

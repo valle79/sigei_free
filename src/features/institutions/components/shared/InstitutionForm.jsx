@@ -15,6 +15,8 @@ import { ROLES } from "@/core/utils/constants";
 import { Plus, Trash2, UploadCloud, X, Camera } from "lucide-react";
 import { institutionService } from "../../services/institutionService";
 import { toast } from "react-hot-toast";
+import { useRealTimeValidation } from "@/shared/hooks/useRealTimeValidation";
+import { userService } from "@/features/users/services/userService";
 
 const levelOptions = INSTITUTION_LEVELS.map((l) => ({ value: l, label: l }));
 
@@ -35,6 +37,10 @@ export default function InstitutionForm({
      const [isChangingDirector, setIsChangingDirector] = useState(false);
      const [directorAction, setDirectorAction] = useState("NEW");
      const [isUploading, setIsUploading] = useState(false);
+
+     const docValidation = useRealTimeValidation(userService.existsByDocument);
+     const emailValidation = useRealTimeValidation(userService.existsByEmail);
+     const phoneValidation = useRealTimeValidation(userService.existsByPhone);
 
      const handleLogoUpload = async (e) => {
           const file = e.target.files?.[0];
@@ -132,6 +138,11 @@ export default function InstitutionForm({
                }
                if (field.startsWith("directorData.")) {
                     const dirField = field.split(".")[1];
+                    
+                    if (dirField === "documentNumber") docValidation.validate(value);
+                    if (dirField === "email") emailValidation.validate(value);
+                    if (dirField === "phone") phoneValidation.validate(value);
+                    
                     return {
                          ...prev,
                          directorData: { ...prev.directorData, [dirField]: value },
@@ -539,7 +550,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.documentNumber || ""}
                                    onChange={(e) => handleChange("directorData.documentNumber", e.target.value)}
                                    disabled={getFieldDisabled("directorData.documentNumber")}
-                                   error={errors["directorData.documentNumber"]}
+                                   error={errors["directorData.documentNumber"] || docValidation.error}
                                    placeholder="N° de documento"
                               />
                               <Input
@@ -547,7 +558,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.phone || ""}
                                    onChange={(e) => handleChange("directorData.phone", e.target.value)}
                                    disabled={getFieldDisabled("directorData.phone")}
-                                   error={errors["directorData.phone"]}
+                                   error={errors["directorData.phone"] || phoneValidation.error}
                                    placeholder="123456789"
                               />
                               <Input
@@ -556,7 +567,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.email || ""}
                                    onChange={(e) => handleChange("directorData.email", e.target.value)}
                                    disabled={getFieldDisabled("directorData.email")}
-                                   error={errors["directorData.email"]}
+                                   error={errors["directorData.email"] || emailValidation.error}
                                    placeholder="director@institucion.edu.pe"
                               />
                          </div>

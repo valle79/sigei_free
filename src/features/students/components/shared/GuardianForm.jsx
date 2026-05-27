@@ -8,6 +8,8 @@ import {
      filterPhoneInput,
      filterDocumentInput,
 } from "@/core/utils/validators";
+import { useRealTimeValidation } from "@/shared/hooks/useRealTimeValidation";
+import { guardianService } from "../../services/guardianService";
 
 const relationshipOptions = GUARDIAN_RELATIONSHIPS.map((r) => ({ value: r.value, label: r.label }));
 const documentTypeOptions = DOCUMENT_TYPES.map((d) => ({ value: d, label: d }));
@@ -21,6 +23,11 @@ export default function GuardianForm({
 }) {
      const [form, setForm] = useState(createEmptyGuardian());
 
+     const docValidation = useRealTimeValidation(guardianService.existsByDocument);
+     const phoneValidation = useRealTimeValidation(guardianService.existsByPhone);
+     const emailValidation = useRealTimeValidation(guardianService.existsByEmail);
+     const whatsappValidation = useRealTimeValidation(guardianService.existsByWhatsapp);
+
      useEffect(() => {
           if (guardian) {
                setForm({ ...createEmptyGuardian(), ...guardian });
@@ -33,6 +40,12 @@ export default function GuardianForm({
           setForm((prev) => {
                const updated = { ...prev, [field]: value };
                onChange?.(field, value);
+               
+               if (field === "documentNumber") docValidation.validate(value);
+               if (field === "phone") phoneValidation.validate(value);
+               if (field === "email") emailValidation.validate(value);
+               if (field === "whatsapp") whatsappValidation.validate(value);
+               
                return updated;
           });
      }
@@ -97,7 +110,7 @@ export default function GuardianForm({
                               onBlur={() => onFieldBlur?.("documentNumber")}
                               filter={(v) => filterDocumentInput(form.documentType, v)}
                               disabled={readOnly}
-                              error={errors.documentNumber}
+                              error={errors.documentNumber || docValidation.error}
                               placeholder={form.documentType === "DNI" ? "8 dígitos" : "9-12 caracteres"}
                               maxLength={form.documentType === "DNI" ? 8 : 12}
                          />
@@ -113,7 +126,7 @@ export default function GuardianForm({
                               onBlur={() => onFieldBlur?.("phone")}
                               filter={filterPhoneInput}
                               disabled={readOnly}
-                              error={errors.phone}
+                              error={errors.phone || phoneValidation.error}
                               placeholder="9XXXXXXXX"
                               maxLength={9}
                          />
@@ -124,7 +137,7 @@ export default function GuardianForm({
                               onBlur={() => onFieldBlur?.("whatsapp")}
                               filter={filterPhoneInput}
                               disabled={readOnly}
-                              error={errors.whatsapp}
+                              error={errors.whatsapp || whatsappValidation.error}
                               placeholder="9XXXXXXXX"
                               maxLength={9}
                          />
@@ -134,7 +147,7 @@ export default function GuardianForm({
                               onChange={(e) => handleChange("email", e.target.value)}
                               onBlur={() => onFieldBlur?.("email")}
                               disabled={readOnly}
-                              error={errors.email}
+                              error={errors.email || emailValidation.error}
                               placeholder="correo@ejemplo.com"
                          />
                          <div className="flex items-center gap-3 pt-6">
