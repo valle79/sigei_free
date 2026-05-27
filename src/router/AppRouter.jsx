@@ -22,6 +22,10 @@ import {
      NewEvaluationPage,
      EditEvaluationPage,
      ViewEvaluationPage,
+     SpecialNeedsSupportPage,
+     NewSpecialNeedsSupportPage,
+     EditSpecialNeedsSupportPage,
+     ViewSpecialNeedsSupportPage,
 } from "@/features/psychology";
 import { AttendancePage, NewAttendancePage, DailyAttendanceSheetPage } from "@/features/attendance";
 import {
@@ -230,7 +234,10 @@ export default function AppRouter() {
                     }
                >
                     <Route index element={<PsicologoDashboard />} />
-                    <Route path="atenciones" element={<EnDesarrollo titulo="Atenciones" />} />
+                    <Route path="atenciones" element={<SpecialNeedsSupportPage />} />
+                    <Route path="atenciones/new" element={<NewSpecialNeedsSupportPage />} />
+                    <Route path="atenciones/edit/:id" element={<EditSpecialNeedsSupportPage />} />
+                    <Route path="atenciones/view/:id" element={<ViewSpecialNeedsSupportPage />} />
                     <Route path="evaluaciones" element={<PsychologyPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="evaluaciones/new" element={<NewEvaluationPage />} />

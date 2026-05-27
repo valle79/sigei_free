@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { ROUTES } from "@/router";
 import { Plus, Brain, RefreshCw, SlidersHorizontal, FileText, ChevronDown, ChevronUp, X, Search, CheckCircle2, XCircle, LayoutList, Calendar, Building2, School, Tag, Clock, FileDown } from "lucide-react";
 import EvaluationReportModal from "../components/EvaluationReportModal";
 import { useAuth } from "../../../core/auth/AuthContext";
@@ -401,7 +402,10 @@ export default function PsychologyPage() {
                          <button className="border-b-2 border-primary-500 py-3 px-1 text-sm font-medium text-primary-600">
                               Evaluaciones Psicológicas
                          </button>
-                         <button className="border-b-2 border-transparent py-3 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                         <button
+                              onClick={() => navigate(ROUTES.PSICOLOGO.ATENCIONES)}
+                              className="border-b-2 border-transparent py-3 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                         >
                               Área de Soporte Especial
                          </button>
                     </nav>
