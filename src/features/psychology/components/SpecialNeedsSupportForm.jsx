@@ -157,8 +157,7 @@ export default function SpecialNeedsSupportForm({
                               value={support.classroomId}
                               onChange={(e) => {
                                    const val = e.target.value;
-                                   handleChange("classroomId", val);
-                                   handleChange("studentId", ""); // Reset student
+                                   onChange({ ...support, classroomId: val, studentId: "" });
                               }}
                               options={classrooms.map(c => ({ value: String(c.id), label: c.classroomName }))}
                               required
