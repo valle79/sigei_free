@@ -3,14 +3,17 @@ import { EVENT_TYPE_LABELS, EVENT_STATUS_LABELS } from "../models/eventModel";
 import {
      loadLogoBase64,
      drawHeader,
-     drawFooter,
      drawTable,
      drawSectionTitle,
      drawField,
-     drawBadge,
+     FONT,
+     COLOR,
+     MARGIN,
+     getColors,
 } from "@/core/utils/reportGenerator";
 
-function formatDateValue(value) {
+// Helpers compactos
+function formatDate(value) {
      if (!value) return "";
      const date = new Date(value);
      if (Number.isNaN(date.getTime())) return "";
@@ -21,9 +24,14 @@ function formatDateValue(value) {
      }).format(date);
 }
 
-function sanitizeCsvValue(value) {
+function sanitizeCsv(value) {
      const raw = value == null ? "" : String(value);
      return `"${raw.replace(/"/g, '""')}"`;
+}
+
+function buildStamp() {
+     const now = new Date();
+     return `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}_${String(now.getHours()).padStart(2,"0")}${String(now.getMinutes()).padStart(2,"0")}`;
 }
 
 function getTypeLabel(type) {
@@ -32,26 +40,6 @@ function getTypeLabel(type) {
 
 function getStatusLabel(status) {
      return EVENT_STATUS_LABELS[status] || status || "Sin estado";
-}
-
-function buildSummary(events) {
-     const byType = events.reduce((acc, event) => {
-          const key = getTypeLabel(event.eventType);
-          acc[key] = (acc[key] || 0) + 1;
-          return acc;
-     }, {});
-
-     const byStatus = events.reduce((acc, event) => {
-          const key = getStatusLabel(event.status);
-          acc[key] = (acc[key] || 0) + 1;
-          return acc;
-     }, {});
-
-     return {
-          total: events.length,
-          byType,
-          byStatus,
-     };
 }
 
 function downloadBlob(blob, fileName) {
@@ -65,174 +53,246 @@ function downloadBlob(blob, fileName) {
      URL.revokeObjectURL(url);
 }
 
-function buildFileStamp() {
-     const now = new Date();
-     const yyyy = now.getFullYear();
-     const mm = String(now.getMonth() + 1).padStart(2, "0");
-     const dd = String(now.getDate()).padStart(2, "0");
-     const hh = String(now.getHours()).padStart(2, "0");
-     const min = String(now.getMinutes()).padStart(2, "0");
-     return `${yyyy}${mm}${dd}_${hh}${min}`;
+// Contar eventos por tipo y estado
+function buildStats(events) {
+     const byStatus = events.reduce((acc, e) => {
+          const status = getStatusLabel(e.status);
+          acc[status] = (acc[status] || 0) + 1;
+          return acc;
+     }, {});
+     return byStatus;
 }
 
-function mapEventRow(event) {
-     const startDate = formatDateValue(event.startDate);
-     const endDate = formatDateValue(event.endDate);
-     const dateRange = endDate && endDate !== startDate ? `${startDate} - ${endDate}` : startDate;
+// Agrupar eventos por tipo
+function groupByType(events) {
+     return events.reduce((acc, e) => {
+          const type = getTypeLabel(e.eventType);
+          if (!acc[type]) acc[type] = [];
+          acc[type].push(e);
+          return acc;
+     }, {});
+}
 
-     return {
-          title: event.title || "Sin titulo",
-          description: event.description || "",
-          dateRange,
-          type: getTypeLabel(event.eventType),
-          status: getStatusLabel(event.status),
-          flags: [
-               event.isHoliday ? "Feriado" : "",
-               event.affectsClasses ? "Afecta clases" : "",
-               event.isNational ? "Nacional" : "",
-               event.isRecurring ? "Recurrente" : "",
-          ].filter(Boolean).join(", "),
+// Tabla sin bordes (similar a drawTable pero sin rect final)
+function drawTableNoBorder(doc, headers, colWidths, rows, startY, institution = {}) {
+     const COLOR = {
+          TABLE_HDR: [30, 64, 175],
+          ROW_ODD: [239, 246, 255],
+          ROW_EVEN: [255, 255, 255],
+          WHITE: [255, 255, 255],
+          DARK: [30, 30, 40],
+          LINE: [191, 219, 254],
      };
+     const FONT = { BODY: 8, TINY: 6.5 };
+     const MARGIN = { left: 15, right: 15 };
+
+     const pageH = doc.internal.pageSize.getHeight();
+     const rowH = 7;
+     const hdrH = 9;
+     const footH = 20;
+     let y = startY;
+     const tableW = colWidths.reduce((s, w) => s + w, 0);
+     const tableX = MARGIN.left;
+
+     // Header
+     doc.setFillColor(...COLOR.TABLE_HDR);
+     doc.rect(tableX, y, tableW, hdrH, "F");
+     doc.setFont("helvetica", "bold");
+     doc.setFontSize(FONT.BODY);
+     doc.setTextColor(...COLOR.WHITE);
+     let x = tableX;
+     headers.forEach((h, i) => {
+          doc.text(h, x + 3, y + 6);
+          x += colWidths[i];
+     });
+     y += hdrH;
+
+     // Filas
+     rows.forEach((row, rowIdx) => {
+          const bg = rowIdx % 2 === 0 ? COLOR.ROW_ODD : COLOR.ROW_EVEN;
+          doc.setFillColor(...bg);
+          doc.rect(tableX, y, tableW, rowH, "F");
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(FONT.BODY);
+          doc.setTextColor(...COLOR.DARK);
+
+          x = tableX;
+          row.forEach((cell, i) => {
+               const text = String(cell ?? "");
+               const maxW = colWidths[i] - 5;
+               const lines = doc.splitTextToSize(text, maxW);
+               const linesToShow = lines.slice(0, 2);
+               linesToShow.forEach((line, lineIdx) => {
+                    doc.text(line, x + 3, y + 4.8 + (lineIdx * 3));
+               });
+               x += colWidths[i];
+          });
+
+          y += rowH;
+     });
+
+     // SIN BORDES (no rect)
+     return y;
 }
 
-export const eventReportService = {
-     generateCsvReport({ events, calendar, filters, generatedBy }) {
-          const rows = events.map(mapEventRow);
-          const summary = buildSummary(events);
-          const generatedAt = new Date().toLocaleString("es-PE");
+// CSV: Ligero y directo
+export async function generateEventsCsv({ events, calendar, filters, generatedBy }) {
+     if (!events?.length) return;
 
-          const headerLines = [
-               ["Reporte", "Eventos por calendario"],
-               ["Calendario", `Anio ${calendar?.academicYear || "N/A"}`],
-               ["Rango calendario", `${formatDateValue(calendar?.startDate)} - ${formatDateValue(calendar?.endDate)}`],
-               ["Generado por", generatedBy || "Sistema"],
-               ["Fecha de generacion", generatedAt],
-               ["Filtro estado", filters?.statusFilter || "Todos"],
-               ["Filtro tipo", filters?.typeFilter || "Todos"],
-               ["Busqueda", filters?.searchTerm || "Sin busqueda"],
-               ["Total eventos", String(summary.total)],
-          ];
+     const generatedAt = new Date().toLocaleString("es-PE");
+     const lines = [];
 
-          const typeSummary = Object.entries(summary.byType).map(([type, count]) => ["Tipo", `${type}: ${count}`]);
-          const statusSummary = Object.entries(summary.byStatus).map(([status, count]) => ["Estado", `${status}: ${count}`]);
+     // Metadatos compactos
+     lines.push("METADATOS");
+     lines.push("Campo,Valor");
+     lines.push(`${sanitizeCsv("Año")},${sanitizeCsv(calendar?.academicYear || "N/A")}`);
+     lines.push(`${sanitizeCsv("Rango")},${sanitizeCsv(`${formatDate(calendar?.startDate)} - ${formatDate(calendar?.endDate)}`)}`);
+     lines.push(`${sanitizeCsv("Total eventos")},${sanitizeCsv(events.length)}`);
+     lines.push(`${sanitizeCsv("Generado")},${sanitizeCsv(generatedAt)}`);
+     lines.push(`${sanitizeCsv("Generado por")},${sanitizeCsv(generatedBy || "Sistema")}`);
 
-          const lines = [];
-          lines.push("METADATOS");
-          lines.push("Campo,Valor");
+     // Detalle
+     lines.push("");
+     lines.push("EVENTOS");
+     lines.push("Título,Descripción,Fechas,Tipo,Estado");
 
-          headerLines.forEach(([field, value]) => {
-               lines.push(`${sanitizeCsvValue(field)},${sanitizeCsvValue(value)}`);
-          });
+     events.forEach((e) => {
+          const startDate = formatDate(e.startDate);
+          const endDate = formatDate(e.endDate);
+          const dateRange = endDate && endDate !== startDate ? `${startDate} - ${endDate}` : startDate;
 
-          typeSummary.forEach(([field, value]) => {
-               lines.push(`${sanitizeCsvValue(field)},${sanitizeCsvValue(value)}`);
-          });
+          lines.push([
+               sanitizeCsv(e.title || "—"),
+               sanitizeCsv(e.description || ""),
+               sanitizeCsv(dateRange),
+               sanitizeCsv(getTypeLabel(e.eventType)),
+               sanitizeCsv(getStatusLabel(e.status)),
+          ].join(","));
+     });
 
-          statusSummary.forEach(([field, value]) => {
-               lines.push(`${sanitizeCsvValue(field)},${sanitizeCsvValue(value)}`);
-          });
+     const csv = lines.join("\n");
+     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+     downloadBlob(blob, `eventos_${calendar?.academicYear || "general"}_${buildStamp()}.csv`);
+}
 
-          lines.push("");
-          lines.push("DETALLE_DE_EVENTOS");
-          lines.push("Titulo,Descripcion,Fechas,Tipo,Estado,Caracteristicas");
+// PDF: Ligero, agradable, estándar, con colores de institución
+export async function generateEventsPdf({ events, calendar, institution, generatedBy }) {
+     if (!events?.length) return;
 
-          rows.forEach((row) => {
-               lines.push(
-                    [
-                         sanitizeCsvValue(row.title),
-                         sanitizeCsvValue(row.description),
-                         sanitizeCsvValue(row.dateRange),
-                         sanitizeCsvValue(row.type),
-                         sanitizeCsvValue(row.status),
-                         sanitizeCsvValue(row.flags || "-"),
-                    ].join(",")
-               );
-          });
+     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+     const pageW = doc.internal.pageSize.getWidth();
+     const pageH = doc.internal.pageSize.getHeight();
 
-          const csv = lines.join("\n");
-          const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-          const fileName = `reporte_eventos_${calendar?.academicYear || "general"}_${buildFileStamp()}.csv`;
-          downloadBlob(blob, fileName);
-     },
-
-     generatePdfReport({ events, calendar, institution, generatedBy }) {
-          const rows = events.map(mapEventRow);
-          const summary = buildSummary(events);
-
-          (async () => {
-               try {
-                    // Cargar logo si existe
-                    let logoBase64 = null;
-                    if (institution?.logoUrl) {
-                         logoBase64 = await loadLogoBase64(institution.logoUrl);
-                    }
-
-                    // Crear documento
-                    const doc = new jsPDF({ unit: "mm", format: "a4" });
-
-                    // Dibujar encabezado
-                    let y = drawHeader(
-                         doc,
-                         institution || {},
-                         "Reporte de Eventos",
-                         `Calendario Académico: ${calendar?.academicYear || "N/A"}`,
-                         logoBase64
-                    );
-
-                    // Sección de metadatos
-                    y = drawSectionTitle(doc, "INFORMACIÓN DEL REPORTE", y, institution);
-                    y += 2;
-
-                    drawField(doc, "Rango", `${formatDateValue(calendar?.startDate)} - ${formatDateValue(calendar?.endDate)}`, 15, y);
-                    y += 6;
-                    drawField(doc, "Generado por", generatedBy || "Sistema", 15, y);
-                    y += 6;
-                    drawField(doc, "Total eventos", String(summary.total), 15, y);
-                    y += 10;
-
-                    // Resumen por tipo
-                    if (Object.keys(summary.byType).length > 0) {
-                         y = drawSectionTitle(doc, "RESUMEN POR TIPO", y, institution);
-                         Object.entries(summary.byType).forEach(([type, count]) => {
-                              drawField(doc, type, String(count), 15, y);
-                              y += 5;
-                         });
-                         y += 5;
-                    }
-
-                    // Tabla de eventos
-                    const headers = ["#", "Título", "Fechas", "Tipo", "Estado", "Características"];
-                    const colWidths = [8, 50, 40, 30, 25, 40];
-
-                    const tableRows = rows.map((row, idx) => [
-                         String(idx + 1),
-                         row.title,
-                         row.dateRange,
-                         row.type,
-                         row.status,
-                         row.flags || "-",
-                    ]);
-
-                    y = drawSectionTitle(doc, "DETALLE DE EVENTOS", y, institution);
-
-                    drawTable(
-                         doc,
-                         headers,
-                         colWidths,
-                         tableRows,
-                         y,
-                         institution || {},
-                         "Reporte de Eventos",
-                         `Calendario Académico: ${calendar?.academicYear || "N/A"}`,
-                         logoBase64
-                    );
-
-                    // Guardar PDF
-                    const fileName = `reporte_eventos_${calendar?.academicYear || "general"}_${buildFileStamp()}.pdf`;
-                    doc.save(fileName);
-               } catch (error) {
-                    console.error("Error al generar PDF:", error);
-               }
-          })();
+     // Cargar logo (validar peso: si > 18KB, omitir)
+     let logoBase64 = null;
+     if (institution?.logoUrl) {
+          logoBase64 = await loadLogoBase64(institution.logoUrl);
+          if (logoBase64 && String(logoBase64).length > 18000) {
+               logoBase64 = null;
+          }
      }
+
+     // Agrupar por tipo
+     const byType = groupByType(events);
+
+     // Header (sin subtitle)
+     let y = drawHeader(
+          doc,
+          institution || {},
+          "REPORTE DE EVENTOS",
+          "",
+          logoBase64
+     );
+
+     // Dibujar cada tipo como subtítulo separado (debajo de la línea del header)
+     const titleY = 39;
+     const subtitleStartY = titleY + 9;
+     Object.entries(byType).forEach((entry, idx) => {
+          const [type, typeEvents] = entry;
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(FONT.SMALL);
+          doc.setTextColor(...COLOR.GRAY);
+          doc.text(
+               `${type.toUpperCase()} (${typeEvents.length})`,
+               MARGIN.left,
+               subtitleStartY + (idx * 4)
+          );
+     });
+
+     // Ajustar y después de los subtítulos
+     const numTypes = Object.keys(byType).length;
+     y = Math.max(y, subtitleStartY + (numTypes * 4) + 3);
+
+     // INFORMACIÓN DEL REPORTE
+     y = drawSectionTitle(doc, "INFORMACIÓN DEL REPORTE", y, institution);
+     y += 3;
+
+     drawField(doc, "Rango", `${formatDate(calendar?.startDate)} - ${formatDate(calendar?.endDate)}`, 15, y, 28);
+     y += 6;
+
+     drawField(doc, "Generado por", generatedBy || "Sistema", 15, y, 28);
+     y += 6;
+
+     drawField(doc, "Total eventos", String(events.length), 15, y, 28);
+     y += 12;
+
+     // Tablas por tipo (sin bordes)
+     let rowNum = 1;
+
+     Object.entries(byType).forEach(([type, typeEvents]) => {
+          // Verificar si cabe la tabla en página actual
+          const estimatedHeight = 12 + (typeEvents.length * 5);
+          if (y + estimatedHeight > pageH - 20) {
+               // Nueva página
+               doc.addPage();
+               y = drawHeader(
+                    doc,
+                    institution || {},
+                    "REPORTE DE EVENTOS",
+                    "",
+                    logoBase64
+               );
+               rowNum = 1;
+          }
+
+          // Título de tipo (sin fondo, igual a REPORTE DE EVENTOS)
+          const C = getColors(institution || {});
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(FONT.TITLE);
+          doc.setTextColor(...C.PRIMARY_DARK);
+          doc.text(`${type.toUpperCase()} (${typeEvents.length})`, MARGIN.left, y);
+          y += 6;
+          y += 1;
+
+          // Tabla sin bordes: solo #, Título, Fechas
+          const headers = ["#", "Título", "Fechas"];
+          const colWidths = [12, 125, 48];
+
+          const rows = typeEvents.map((e) => {
+               const startDate = formatDate(e.startDate);
+               const endDate = formatDate(e.endDate);
+               const dateRange = endDate && endDate !== startDate ? `${startDate} - ${endDate}` : startDate;
+
+               return [
+                    String(rowNum++),
+                    e.title || "—",
+                    dateRange,
+               ];
+          });
+
+          // Tabla sin bordes
+          y = drawTableNoBorder(doc, headers, colWidths, rows, y, institution || {});
+
+          y += 6;
+     });
+
+     // Guardar
+     doc.save(`eventos_${calendar?.academicYear || "general"}_${buildStamp()}.pdf`);
+}
+
+// Backward compatibility (si hay código llamando a eventReportService)
+export const eventReportService = {
+     generateCsvReport: generateEventsCsv,
+     generatePdfReport: generateEventsPdf,
 };

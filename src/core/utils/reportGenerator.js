@@ -1,4 +1,4 @@
-const COLOR = {
+export const COLOR = {
      PRIMARY: [29, 78, 216],       // primary-700 #1d4ed8
      PRIMARY_DARK: [30, 58, 138],  // primary-900 #1e3a8a
      SECONDARY: [59, 130, 246],    // primary-500 #3b82f6
@@ -14,7 +14,7 @@ const COLOR = {
      MUTED: [160, 165, 175],
 };
 
-const FONT = {
+export const FONT = {
      INST_NAME: 12,
      TITLE: 11,
      SECTION: 9,
@@ -23,7 +23,7 @@ const FONT = {
      TINY: 6.5,
 };
 
-const MARGIN = { left: 15, right: 15 };
+export const MARGIN = { left: 15, right: 15 };
 
 function hexToRgb(hex) {
      if (!hex || !/^#([0-9A-Fa-f]{6})$/.test(hex)) return null;
@@ -49,6 +49,8 @@ function getColors(institution = {}) {
           TABLE_HDR: darken(base, 0.15),
      };
 }
+
+export { getColors };
 
 function drawRect(doc, x, y, w, h, color) {
      doc.setFillColor(...color);
