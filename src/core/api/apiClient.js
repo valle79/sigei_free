@@ -1,7 +1,7 @@
 import axios from "axios";
 import { setupInterceptors } from "./interceptors";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "https://sigei.ddns.net/sigei/gateway";
+const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 console.log("[ApiClient] BASE_URL:", API_BASE_URL);
 
