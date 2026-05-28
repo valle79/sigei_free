@@ -63,7 +63,15 @@ export function usePsychology(currentUser = null) {
 
                setStudents(studentsResponse.data || []);
                setInstitutions(institutionsResponse.data || []);
-               setClassrooms(classroomsResponse.data || []);
+               
+               // Filtrar classrooms por institución del usuario si tiene una asignada
+               let filteredClassrooms = classroomsResponse.data || [];
+               if (currentUser?.institutionId) {
+                    filteredClassrooms = (classroomsResponse.data || []).filter(
+                         classroom => String(classroom.institutionId) === String(currentUser.institutionId)
+                    );
+               }
+               setClassrooms(filteredClassrooms);
 
                const users = usersResponse.data || [];
                setUsers(users);
@@ -251,6 +259,7 @@ export function usePsychology(currentUser = null) {
           students,
           institutions,
           classrooms,
+          setClassrooms,
           users,
           loading,
           fetchAll,

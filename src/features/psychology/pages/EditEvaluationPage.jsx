@@ -8,6 +8,7 @@ import { formatEvaluationForApi, EVALUATION_TYPES } from "../models/psychologyMo
 import { alertWarning, alertError } from "../../../shared/components/feedback/SweetAlertService";
 import Swal from "sweetalert2";
 import { getEvaluatorName, getEvaluatorId, fetchEvaluatorFullName } from "../utils/evaluatorHelper";
+import { formatDateToSpanish } from "../utils/dateFormatter";
 
 const EVAL_TYPE_DESCS = {
      INICIAL:     "Primera evaluación del estudiante. Establece la línea base de su estado psicológico y emocional.",
@@ -140,7 +141,7 @@ export default function EditEvaluationPage() {
      const { id } = useParams();
      const { user } = useAuth();
      const navigate = useNavigate();
-     const { students, institutions, classrooms, users, evaluations, updateEvaluation, fetchAll, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology(user);
+     const { students, institutions, classrooms, setClassrooms, users, evaluations, updateEvaluation, fetchAll, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology(user);
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
      const [formData, setFormData] = useState(null);
@@ -148,12 +149,12 @@ export default function EditEvaluationPage() {
      const [saving, setSaving] = useState(false);
      
      useEffect(() => {
-          if (formData.institutionId) {
+          if (formData && formData.institutionId) {
                fetchClassroomsByInstitution(formData.institutionId);
           } else {
-               fetchClassrooms();
+               setClassrooms([]);
           }
-     }, [formData.institutionId, fetchClassroomsByInstitution, fetchClassrooms]);
+     }, [formData?.institutionId, fetchClassroomsByInstitution]);
      
      // Detectar si es inicio de sesión programada
      const searchParams = new URLSearchParams(window.location.search);
@@ -185,10 +186,15 @@ export default function EditEvaluationPage() {
      };
      
      const today = getPeruDate();
-     const minDate = new Date(today);
-     minDate.setDate(minDate.getDate() - 3);
-     const maxDate = new Date(today);
-     maxDate.setDate(maxDate.getDate() + 7);
+     
+     // Rango de fechas diferente para sesión programada vs evaluación normal
+     const minDate = isStartingSession 
+          ? new Date(today) // Fecha actual para sesión programada
+          : (() => { const d = new Date(today); d.setDate(d.getDate() - 3); return d; })(); // 3 días atrás para normal
+     
+     const maxDate = isStartingSession
+          ? (() => { const d = new Date(today); d.setDate(d.getDate() + 4); return d; })() // 4 días adelante para sesión programada
+          : (() => { const d = new Date(today); d.setDate(d.getDate() + 7); return d; })(); // 7 días adelante para normal
 
      const steps = [
           { title: "Información Básica", icon: User },
@@ -237,6 +243,17 @@ export default function EditEvaluationPage() {
                loadEvaluation();
           }
      }, [id, fetchById]);
+
+     // Establecer fecha de evaluación a fecha actual de Perú cuando es sesión programada
+     useEffect(() => {
+          if (formData && isStartingSession) {
+               const peruDate = getPeruDate();
+               setFormData(prev => ({
+                    ...prev,
+                    evaluationDate: getDateString(peruDate)
+               }));
+          }
+     }, [isStartingSession, formData]);
 
      useEffect(() => {
           fetchAll();
@@ -396,8 +413,30 @@ export default function EditEvaluationPage() {
                const fullName = await fetchEvaluatorFullName();
                payload.updatedBy = fullName || getEvaluatorName(user);
                
-               // Si es inicio de sesión programada, usar endpoint /start
+               // Si es inicio de sesión programada, mostrar confirmación con fecha programada
                if (isStartingSession) {
+                    const scheduledDate = formData.evaluationDate ? formatDateToSpanish(formData.evaluationDate) : "la fecha programada";
+                    const confirmResult = await Swal.fire({
+                         icon: "question",
+                         title: "¿Iniciar sesión programada?",
+                         text: `¿Estás seguro que quieres iniciar la sesión programada para ${scheduledDate}?`,
+                         showCancelButton: true,
+                         confirmButtonColor: "#3b82f6",
+                         cancelButtonColor: "#6b7280",
+                         confirmButtonText: "Sí, iniciar",
+                         cancelButtonText: "Cancelar",
+                    });
+                    
+                    if (!confirmResult.isConfirmed) {
+                         setSaving(false);
+                         return;
+                    }
+                    
+                    // Actualizar fecha de inicio con fecha y hora actual
+                    const now = new Date();
+                    const peruTime = new Date(now.toLocaleString("en-US", { timeZone: "America/Lima" }));
+                    payload.evaluationDate = getDateString(peruTime);
+                    
                     await psychologyService.startScheduledSession(id, payload);
                     await Swal.fire({
                          icon: "success",
@@ -516,10 +555,10 @@ export default function EditEvaluationPage() {
                                                             <select
                                                                  value={formData.studentId}
                                                                  onChange={(e) => handleChange("studentId", e.target.value)}
-                                                                 disabled={!formData.classroomId}
+                                                                 disabled={!formData.classroomId || isStartingSession}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 text-sm ${
                                                                       formData.studentId ? "border-blue-300 bg-white" : "border-gray-300 bg-white"
-                                                                 } ${!formData.classroomId ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
+                                                                 } ${(!formData.classroomId || isStartingSession) ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                             >
                                                                  <option value="">
                                                                       {formData.classroomId ? "Seleccionar estudiante" : "Primero selecciona un aula"}
@@ -551,14 +590,13 @@ export default function EditEvaluationPage() {
                                                             <select
                                                                  value={formData.classroomId}
                                                                  onChange={(e) => handleChange("classroomId", e.target.value)}
+                                                                 disabled={isStartingSession}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
                                                                       formData.classroomId ? "border-blue-300 bg-white" : "border-gray-300"
-                                                                 }`}
+                                                                 } ${isStartingSession ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                             >
                                                                  <option value="">Seleccionar aula</option>
-                                                                 {classrooms
-                                   .filter(c => !formData.institutionId || String(c.institutionId) === String(formData.institutionId))
-                                   .map(classroom => (
+                                                                 {classrooms.map(classroom => (
                                                                       <option key={classroom.id} value={classroom.id}>
                                                                            {classroom.classroomName}
                                                                       </option>
@@ -619,9 +657,15 @@ export default function EditEvaluationPage() {
                                                                       }`}
                                                                  />
                                                             </div>
-                                                            <p className="text-xs text-gray-500 mt-1 ml-1">
-                                                                 Rango: 3 días atrás hasta 7 días adelante
-                                                            </p>
+                                                            {!isStartingSession ? (
+                                                                 <p className="text-xs text-gray-500 mt-1 ml-1">
+                                                                      Rango: 3 días atrás hasta 7 días adelante
+                                                                 </p>
+                                                            ) : (
+                                                                 <p className="text-xs text-gray-500 mt-1 ml-1">
+                                                                      Rango: Fecha actual hasta 4 días adelante
+                                                                 </p>
+                                                            )}
                                                        </div>
                                                   </div>
 
@@ -639,11 +683,14 @@ export default function EditEvaluationPage() {
                                                                  }}
                                                                  min="2020"
                                                                  max="2030"
+                                                                 disabled={isStartingSession}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
                                                                       formData.academicYear ? "border-blue-300 bg-white" : "border-gray-300"
-                                                                 }`}
+                                                                 } ${isStartingSession ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                             />
-                                                            <p className="text-xs text-gray-500 mt-1 ml-1">Puede modificar el año académico si es necesario</p>
+                                                            {!isStartingSession && (
+                                                                 <p className="text-xs text-gray-500 mt-1 ml-1">Puede modificar el año académico si es necesario</p>
+                                                            )}
                                                        </div>
 
                                                        <div>
@@ -654,9 +701,10 @@ export default function EditEvaluationPage() {
                                                             <select
                                                                  value={formData.evaluationType}
                                                                  onChange={(e) => handleChange("evaluationType", e.target.value)}
+                                                                 disabled={isStartingSession}
                                                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
                                                                       formData.evaluationType ? "border-blue-300 bg-white" : "border-gray-300"
-                                                                 }`}
+                                                                 } ${isStartingSession ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                             >
                                                                  <option value="">Seleccionar tipo</option>
                                                                  {EVALUATION_TYPES.map(type => (
@@ -698,9 +746,10 @@ export default function EditEvaluationPage() {
                                                                                 handleChange("evaluationReason", "");
                                                                            }
                                                                       }}
+                                                                      disabled={isStartingSession}
                                                                       className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 text-sm ${
                                                                            selectedReasonType ? "border-blue-300 bg-white" : "border-gray-300"
-                                                                      }`}
+                                                                      } ${isStartingSession ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                                  >
                                                                       <option value="">Seleccionar motivo</option>
                                                                       {commonReasons.map((reason, index) => (
@@ -721,13 +770,14 @@ export default function EditEvaluationPage() {
                                                                            onChange={(e) => handleChange("evaluationReason", e.target.value)}
                                                                            rows={3}
                                                                            placeholder="Describe claramente el motivo por el cual se realiza esta evaluación psicológica (mínimo 10 caracteres)..."
+                                                                           disabled={isStartingSession}
                                                                            className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 transition-all resize-none text-sm ${
                                                                                 formData.evaluationReason.replace(/\s/g, '').length > 0 && formData.evaluationReason.replace(/\s/g, '').length < 10
                                                                                      ? "border-red-300 focus:ring-red-500 bg-red-50"
                                                                                      : formData.evaluationReason.replace(/\s/g, '').length >= 10
                                                                                      ? "border-blue-400 bg-white focus:ring-blue-500"
                                                                                      : "border-gray-300 focus:ring-blue-500 bg-white"
-                                                                           }`}
+                                                                           } ${isStartingSession ? "opacity-50 cursor-not-allowed bg-gray-50" : ""}`}
                                                                       />
                                                                       <div className="flex justify-between items-center mt-1.5">
                                                                            <p className={`text-xs font-medium ${

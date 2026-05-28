@@ -57,7 +57,6 @@ function ActionsMenu({ evaluation, evaluations, onView, onEdit, onDelete, onRest
                : [{ icon: Pencil,   label: "Editar",         color: "text-yellow-600",  onClick: () => { close(); onEdit(evaluation); } }]
           ),
           { icon: History,  label: "Ver historial",  color: "text-indigo-600",  onClick: () => { close(); onTimeline(studentEvs, evaluation.studentName); } },
-          { icon: FileDown, label: "Exportar PDF",   color: "text-teal-600",    onClick: () => { close(); exportStudentPDF(evaluation.studentName, studentEvs); } },
           isActive
                ? { icon: Trash2,    label: "Desactivar",  color: "text-red-500",     onClick: () => { close(); onDelete(evaluation.id); }, divider: true }
                : isScheduled

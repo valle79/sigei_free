@@ -141,7 +141,7 @@ function StudentSearchCombobox({ value, onChange, onSelect, students, placeholde
 }
 
 // Advanced filters panel
-function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset }) {
+function AdvancedFilters({ filters, onChange, institutions, classrooms, setClassrooms, onReset }) {
      const hasFilters = Object.values(filters).some(v => v !== "");
      return (
           <div className="mt-4 pt-4 border-t border-gray-100">
@@ -165,7 +165,7 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                          <select
                               value={filters.evaluationType}
                               onChange={e => onChange({ ...filters, evaluationType: e.target.value })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          >
                               <option value="">Todos los tipos</option>
                               <option value="INICIAL">Inicial</option>
@@ -181,7 +181,7 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                          <select
                               value={filters.requiresFollowUp}
                               onChange={e => onChange({ ...filters, requiresFollowUp: e.target.value })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          >
                               <option value="">Todos</option>
                               <option value="true">Sí requiere</option>
@@ -196,7 +196,7 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                               type="date"
                               value={filters.dateFrom}
                               onChange={e => onChange({ ...filters, dateFrom: e.target.value })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          />
                     </div>
                     <div className="space-y-1">
@@ -207,7 +207,7 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                               type="date"
                               value={filters.dateTo}
                               onChange={e => onChange({ ...filters, dateTo: e.target.value })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          />
                     </div>
                     <div className="space-y-1">
@@ -216,8 +216,8 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                          </label>
                          <select
                               value={filters.institutionId}
-                              onChange={e => onChange({ ...filters, institutionId: e.target.value })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              onChange={e => onChange({ ...filters, institutionId: e.target.value, classroomId: "" })}
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          >
                               <option value="">Todas las instituciones</option>
                               {institutions.map(i => (
@@ -232,9 +232,10 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                          <select
                               value={filters.classroomId}
                               onChange={e => onChange({ ...filters, classroomId: e.target.value })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              disabled={!filters.institutionId}
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          >
-                              <option value="">Todas las aulas</option>
+                              <option value="">{filters.institutionId ? "Todas las aulas" : "Seleccione institución primero"}</option>
                               {classrooms.map(c => (
                                    <option key={c.id} value={String(c.id)}>{c.classroomName}</option>
                               ))}
@@ -251,7 +252,7 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, onReset 
                               placeholder="Ej: 2025"
                               min="2000"
                               max="2100"
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all"
+                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          />
                     </div>
                </div>
@@ -277,7 +278,7 @@ export default function PsychologyPage() {
           evaluations,
           students,
           institutions,
-          classrooms,
+          classrooms, setClassrooms,
           loading,
           fetchAll,
           fetchClassroomsByInstitution,
@@ -304,9 +305,9 @@ export default function PsychologyPage() {
           if (advancedFilters.institutionId) {
                fetchClassroomsByInstitution(advancedFilters.institutionId);
           } else {
-               fetchClassrooms();
+               setClassrooms([]);
           }
-     }, [advancedFilters.institutionId, fetchClassroomsByInstitution, fetchClassrooms]);
+     }, [advancedFilters.institutionId, fetchClassroomsByInstitution]);
 
      const activeFilterCount = Object.values(advancedFilters).filter(v => v !== "").length;
 
@@ -504,16 +505,8 @@ export default function PsychologyPage() {
                                    {filteredEvaluations.length} resultado{filteredEvaluations.length !== 1 ? "s" : ""}
                               </span>
                               <button
-                                   onClick={() => setReportModalOpen(true)}
-                                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-primary-600 hover:border-primary-300 hover:bg-primary-50 transition-all text-xs font-semibold"
-                                   title="Generar reporte PDF"
-                              >
-                                   <FileDown className="w-4 h-4" />
-                                   Reporte
-                              </button>
-                              <button
                                    onClick={fetchAll}
-                                   className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+                                   className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-primary-600 hover:border-primary-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                    title="Actualizar"
                               >
                                    <RefreshCw className="w-4 h-4" />
