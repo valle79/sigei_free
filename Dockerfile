@@ -16,4 +16,4 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "-c", "echo \"window.APP_CONFIG = { API_URL: '${VITE_API_URL}' };\" > /usr/share/nginx/html/config.js && exec nginx -g 'daemon off;'"]
