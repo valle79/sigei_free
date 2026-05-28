@@ -418,12 +418,12 @@ export default function EditEvaluationPage() {
                     const scheduledDate = formData.evaluationDate ? formatDateToSpanish(formData.evaluationDate) : "la fecha programada";
                     const confirmResult = await Swal.fire({
                          icon: "question",
-                         title: "¿Iniciar sesión programada?",
-                         text: `¿Estás seguro que quieres iniciar la sesión programada para ${scheduledDate}?`,
+                         title: "¿Registrar sesión programada?",
+                         text: `¿Estás seguro que quieres registrar la sesión programada para ${scheduledDate}?`,
                          showCancelButton: true,
                          confirmButtonColor: "#3b82f6",
                          cancelButtonColor: "#6b7280",
-                         confirmButtonText: "Sí, iniciar",
+                         confirmButtonText: "Sí, registrar",
                          cancelButtonText: "Cancelar",
                     });
                     
@@ -440,8 +440,8 @@ export default function EditEvaluationPage() {
                     await psychologyService.startScheduledSession(id, payload);
                     await Swal.fire({
                          icon: "success",
-                         title: "¡Sesión iniciada!",
-                         text: "La sesión programada ha sido iniciada exitosamente",
+                         title: "¡Sesión registrada!",
+                         text: "La sesión programada ha sido registrada exitosamente",
                          confirmButtonColor: "#3b82f6",
                     });
                } else {
@@ -494,11 +494,11 @@ export default function EditEvaluationPage() {
                          <div className="flex items-center justify-between">
                               <div>
                                    <h1 className="text-2xl font-bold text-gray-900 mb-1">
-                                        {isStartingSession ? "Iniciar Sesión Programada" : "Editar Evaluación Psicológica"}
+                                        {isStartingSession ? "Registrar Sesión Programada" : "Editar Evaluación Psicológica"}
                                    </h1>
                                    <p className="text-sm text-gray-600">
                                         {isStartingSession 
-                                             ? "Complete los campos clínicos para iniciar la sesión programada" 
+                                             ? "Complete los campos clínicos para registrar la sesión programada" 
                                              : "Modifique los datos de la evaluación del estudiante"}
                                    </p>
                               </div>
@@ -1090,7 +1090,7 @@ export default function EditEvaluationPage() {
                                                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                                                             </svg>
-                                                            {isStartingSession ? "Iniciar Sesión" : "Actualizar Evaluación"}
+                                                            {isStartingSession ? "Registrar Sesión Programada" : "Actualizar Evaluación"}
                                                        </>
                                                   ) : (
                                                        <>
