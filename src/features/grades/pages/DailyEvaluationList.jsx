@@ -9,6 +9,7 @@ import { ArrowLeft, BarChart2, RefreshCw, BookOpen, CheckCircle, Clock, Plus } f
 import { generateDailyEvaluationsReport } from '../services/dailyEvaluationReportService'
 import {
   alertConfirmDelete,
+  alertConfirmAction,
   alertSuccess,
   alertError,
 } from '@/shared/components/feedback'
@@ -150,7 +151,14 @@ export default function DailyEvaluationList() {
   }
 
   const handleFinalize = async (id) => {
-    const confirm = await alertConfirmDelete('evaluación')
+    const confirm = await alertConfirmAction({
+      title: '¿Finalizar evaluación?',
+      message: 'Una vez finalizada, no podrás modificar las calificaciones. ¿Deseas continuar?',
+      confirmText: 'Sí, finalizar',
+      cancelText: 'Cancelar',
+      icon: 'question',
+      confirmColor: 'indigo'
+    })
     if (!confirm.isConfirmed) return
     try {
       await dailyEvaluationService.finalize(id)
