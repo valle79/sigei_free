@@ -66,7 +66,7 @@ function DatabaseBackupDetail({ db, allBackups, onRefresh, onBack }) {
   async function handleDownload(backup) {
     try {
       const token = localStorage.getItem("access_token");
-      const base = import.meta.env.VITE_API_URL || "https://sigei.ddns.net/sigei/gateway";
+      const base = import.meta.env.VITE_API_URL;
       const res = await fetch(`${base}${ENDPOINTS.ADMIN.BACKUP_DOWNLOAD(backup.id)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
