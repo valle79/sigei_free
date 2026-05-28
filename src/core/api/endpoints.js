@@ -245,4 +245,13 @@ export const ENDPOINTS = {
           STATUS: (instId) => instId ? `/api/v1/notifications/whatsapp/status?institutionId=${instId}` : `/api/v1/notifications/whatsapp/status`,
           DISCONNECT: (instId) => instId ? `/api/v1/notifications/whatsapp/disconnect?institutionId=${instId}` : `/api/v1/notifications/whatsapp/disconnect`,
      },
+     NOTIFICATIONS: {
+          SEND: "/api/v1/notifications/send",
+          SEND_BULK: "/api/v1/notifications/send-bulk",
+          GET_ALL: "/api/v1/notifications",
+          GET_BY_ID: (id) => `/api/v1/notifications/${id}`,
+          GET_LOGS: (id) => `/api/v1/notifications/${id}/logs`,
+          RETRY: (id) => `/api/v1/notifications/${id}/retry`,
+          GET_STATS: (instId) => `/api/v1/notifications/stats/${instId}`,
+     },
 };

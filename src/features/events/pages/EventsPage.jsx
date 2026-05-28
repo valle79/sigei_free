@@ -227,12 +227,16 @@ export default function EventsPage() {
           if (!user?.institutionId) return;
           try {
                const response = await apiClient.get(ENDPOINTS.WHATSAPP.STATUS(user.institutionId));
-               if (response.data && response.data.status === 'CONNECTED') {
-                    setWhatsappConnected(true);
-               } else {
-                    setWhatsappConnected(false);
-               }
-          } catch {
+               const data = response.data?.data || response.data;
+               
+               // Evolution API devuelve: { instance: { state: "open" } }
+               const isConnected = data?.instance?.state === "open" || 
+                                  data?.instance?.connectionStatus === "CONNECTED" ||
+                                  data?.status === "CONNECTED";
+               
+               setWhatsappConnected(isConnected);
+          } catch (error) {
+               console.error("Error verificando WhatsApp status:", error);
                setWhatsappConnected(false);
           }
      }, [user]);
@@ -850,7 +854,18 @@ export default function EventsPage() {
                               )}
                          </div>
                     )}
-                    <WhatsAppQRModal isOpen={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+                    <WhatsAppQRModal 
+                         isOpen={qrModalOpen} 
+                         onClose={() => setQrModalOpen(false)}
+                         institutionId={user?.institutionId}
+                         onConnected={() => {
+                              // Pequeño delay para que el backend actualice el estado
+                              setTimeout(() => {
+                                   checkWhatsappStatus();
+                              }, 1000);
+                              alertSuccess("✅ WhatsApp vinculado correctamente");
+                         }}
+                    />
 
                     {/* Modal Crear/Editar Calendario */}
                     <Modal
@@ -1554,16 +1569,27 @@ export default function EventsPage() {
                          </div>
                     )}
                </Modal>
-               <WhatsAppQRModal isOpen={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+               <WhatsAppQRModal 
+                    isOpen={qrModalOpen} 
+                    onClose={() => setQrModalOpen(false)}
+                    institutionId={user?.institutionId}
+                    onConnected={() => {
+                         // Pequeño delay para que el backend actualice el estado
+                         setTimeout(() => {
+                              checkWhatsappStatus();
+                         }, 1000);
+                         alertSuccess("✅ WhatsApp vinculado correctamente");
+                    }}
+               />
                <MessageModal 
                     isOpen={messageModalOpen}
                     onClose={() => {
                          setMessageModalOpen(false);
                          setMessageEventForModal(null);
                     }}
-                    context="event"
-                    contextId={messageEventForModal?.id?.toString()}
                     eventData={messageEventForModal}
+                    institutionId={user?.institutionId}
+                    whatsappConnected={whatsappConnected}
                     onSuccess={() => {
                          alertSuccess("Mensaje enviado correctamente");
                     }}
