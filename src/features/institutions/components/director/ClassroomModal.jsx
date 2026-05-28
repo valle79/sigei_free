@@ -49,8 +49,8 @@ export default function ClassroomModal({
                const capNum = Number(form.capacity);
                if (capNum <= 0) {
                     newErrors.capacity = "Capacidad debe ser mayor a 0";
-               } else if (capNum > 40) {
-                    newErrors.capacity = "La capacidad máxima permitida es de 40 alumnos";
+               } else if (capNum > 30) {
+                    newErrors.capacity = "La capacidad máxima permitida es de 30 alumnos";
                }
           }
 
