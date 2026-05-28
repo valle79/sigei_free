@@ -71,17 +71,26 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
         onFormDataChange(newFormData);
       }
     }
-  }, [enrollment, hasUserInstitution, user?.institutionId, onFormDataChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollment, hasUserInstitution, user?.institutionId]);
+
+  const handleMultipleChanges = (updates) => {
+    setFormData((prevData) => {
+      const updatedData = { ...prevData, ...updates };
+      
+      if (onFormDataChange) {
+        // Usar setTimeout para evitar advertencias de React al llamar a un callback durante la renderización/actualización de estado
+        setTimeout(() => onFormDataChange(updatedData), 0);
+      }
+      
+      return updatedData;
+    });
+    
+    Object.keys(updates).forEach(clearFieldError);
+  };
 
   const handleChange = (field, value) => {
-    const updatedData = { ...formData, [field]: value };
-    setFormData(updatedData);
-    clearFieldError(field);
-    
-    // Notificar al componente padre sobre los cambios
-    if (onFormDataChange) {
-      onFormDataChange(updatedData);
-    }
+    handleMultipleChanges({ [field]: value });
   };
 
   const handleSubmit = async (e) => {
@@ -98,7 +107,7 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {/* Campo informativo de institución */}
       {hasUserInstitution && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -121,8 +130,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       )}
 
       {/* Información del Estudiante */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información del Estudiante</h3>
+      <div className="pb-5 border-b border-gray-100">
+        <h3 className="text-lg font-medium text-gray-900 mb-6">Información del Estudiante</h3>
 
         <div className="space-y-4">
           <div>
@@ -132,20 +141,22 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
             <EnhancedStudentSelector
               value={formData.studentId}
               onChange={(studentId, studentData) => {
-                handleChange("studentId", studentId);
+                const updates = { studentId };
                 
                 // Auto-completar edad si el estudiante tiene fecha de nacimiento
                 if (studentData?.dateOfBirth) {
                   const age = calculateAge(studentData.dateOfBirth);
                   if (age) {
-                    handleChange("studentAge", age);
+                    updates.studentAge = age;
                     
                     // Auto-seleccionar grupo de edad basado en la edad calculada
-                    if (age === 3) handleChange("ageGroup", "3 años");
-                    else if (age === 4) handleChange("ageGroup", "4 años");
-                    else if (age === 5) handleChange("ageGroup", "5 años");
+                    if (age === 3) updates.ageGroup = "3 años";
+                    else if (age === 4) updates.ageGroup = "4 años";
+                    else if (age === 5) updates.ageGroup = "5 años";
                   }
                 }
+                
+                handleMultipleChanges(updates);
               }}
               institutionId={formData.institutionId}
               disabled={isLoading}
@@ -195,8 +206,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       </div>
 
       {/* Información del Aula */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información del Aula</h3>
+      <div className="py-5 border-b border-gray-100">
+        <h3 className="text-lg font-medium text-gray-900 mb-6">Información del Aula</h3>
 
         <div className="space-y-4">
           <div>
@@ -217,8 +228,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       </div>
 
       {/* Información Académica */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información Académica</h3>
+      <div className="pt-5">
+        <h3 className="text-lg font-medium text-gray-900 mb-6">Información Académica</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>

@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
-import { ChevronDown, User, Plus, Search, AlertCircle, CheckCircle, Info } from "lucide-react";
+import { ChevronDown, User, Search, AlertCircle, CheckCircle, Info } from "lucide-react";
 import { studentService } from "@/features/students/services/studentService";
 import { enrollmentService } from "../../services/enrollmentService";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
-import { CreateStudentModal } from "../modals/CreateStudentModal";
 
 /**
  * Selector mejorado de estudiantes con opción de crear nuevo
@@ -13,7 +12,6 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResult, setSearchResult] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -115,8 +113,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
         // No encontrado en lista local
         setSearchResult({
           type: 'info',
-          message: `No se encontró estudiante con DNI ${dni} en esta institución`,
-          showCreateButton: true
+          message: `No se encontró estudiante con DNI ${dni} en esta institución`
         });
       }
     } catch (err) {
@@ -146,28 +143,6 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
 
   const selectedStudent = students.find(student => student.id === value);
 
-  const handleCreateNew = () => {
-    console.log("➕ Abriendo modal para crear estudiante");
-    setShowCreateModal(true);
-  };
-
-  const handleStudentCreated = (newStudent) => {
-    console.log("✅ Estudiante creado:", newStudent);
-    
-    // Agregar el nuevo estudiante a la lista
-    setStudents(prev => [newStudent, ...prev]);
-    
-    // Seleccionar automáticamente el nuevo estudiante
-    onChange(newStudent.id, newStudent);
-    
-    // Cerrar modal
-    setShowCreateModal(false);
-    
-    // Limpiar búsqueda
-    setSearchTerm("");
-    setSearchResult(null);
-  };
-
   const getStudentAge = (birthDate) => {
     if (!birthDate) return null;
     const today = new Date();
@@ -188,7 +163,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
           <div className="relative">
             <input
               type="text"
-              placeholder="🔍 Buscar por DNI (presione Enter) o nombre..."
+              placeholder="Buscar por DNI (presione Enter) o nombre..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -241,15 +216,6 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
                     {searchResult.student.firstName} {searchResult.student.lastName} {searchResult.student.motherLastName}
                   </p>
                 )}
-                {searchResult.showCreateButton && (
-                  <button
-                    type="button"
-                    onClick={handleCreateNew}
-                    className="mt-2 text-blue-600 hover:text-blue-800 font-medium text-xs"
-                  >
-                    ➕ Crear nuevo estudiante con este DNI
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -262,7 +228,7 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
               {filteredStudents.length} estudiante{filteredStudents.length !== 1 ? 's' : ''} encontrado{filteredStudents.length !== 1 ? 's' : ''}
             </p>
             <p className="text-xs mt-1">
-              💡 Presione Enter para buscar por DNI exacto
+              Presione Enter para buscar por DNI exacto
             </p>
           </div>
         )}
@@ -272,15 +238,8 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
           <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 text-sm text-yellow-800">
             <p className="font-medium">No se encontraron estudiantes con "{searchTerm}"</p>
             <p className="text-xs mt-1">
-              💡 Presione Enter para buscar por DNI exacto
+              Presione Enter para buscar por DNI exacto
             </p>
-            <button
-              type="button"
-              onClick={handleCreateNew}
-              className="mt-2 text-blue-600 hover:text-blue-800 font-medium"
-            >
-              ➕ ¿Desea crear un nuevo estudiante?
-            </button>
           </div>
         )}
 
@@ -290,17 +249,10 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
             value={value || ""}
             onChange={(e) => {
               const selectedValue = e.target.value;
-              
-              if (selectedValue === "CREATE_NEW") {
-                // Resetear el select
-                e.target.value = "";
-                handleCreateNew();
-              } else {
-                // Encontrar el estudiante seleccionado y pasar sus datos completos
-                const selectedStudent = students.find(s => s.id === selectedValue);
-                onChange(selectedValue, selectedStudent);
-                setSearchResult(null);
-              }
+              // Encontrar el estudiante seleccionado y pasar sus datos completos
+              const selectedStudent = students.find(s => s.id === selectedValue);
+              onChange(selectedValue, selectedStudent);
+              setSearchResult(null);
             }}
             disabled={disabled || loading || !institutionId}
             className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed appearance-none"
@@ -318,13 +270,6 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
                 {student.firstName} {student.lastName} {student.motherLastName} - DNI: {student.documentNumber}
               </option>
             ))}
-            
-            {/* Opción para crear nuevo estudiante */}
-            {institutionId && (
-              <option value="CREATE_NEW" className="font-medium text-blue-600">
-                ➕ Crear nuevo estudiante
-              </option>
-            )}
           </select>
           
           <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -358,31 +303,12 @@ export function EnhancedStudentSelector({ value, onChange, institutionId, disabl
           </div>
         )}
 
-        {/* Botón para crear nuevo estudiante (alternativo y más visible) */}
-        {institutionId && (
-          <button
-            type="button"
-            onClick={handleCreateNew}
-            disabled={disabled}
-            className="w-full px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            ¿No encuentra al estudiante? Crear nuevo
-          </button>
-        )}
+
 
         {error && (
           <p className="text-sm text-red-600">{error}</p>
         )}
       </div>
-
-      {/* Modal para crear estudiante */}
-      <CreateStudentModal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onStudentCreated={handleStudentCreated}
-        institutionId={institutionId}
-      />
     </>
   );
 }
