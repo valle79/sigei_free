@@ -155,13 +155,120 @@ export default function ProfilePage() {
   }, [loadUserData]);
 
   // ── guardar datos personales ──
+  // ── validador en tiempo real de campos individuales ──
+  const validateField = (name, value, allData = personalData) => {
+    setPersonalErrors((prev) => {
+      const errs = { ...prev };
+      
+      if (name === "firstName") {
+        if (!value.trim()) {
+          errs.firstName = "El nombre es requerido";
+        } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
+          errs.firstName = "El nombre solo debe contener letras (no se permiten números ni símbolos)";
+        } else {
+          delete errs.firstName;
+        }
+      }
+
+      if (name === "lastName") {
+        if (!value.trim()) {
+          errs.lastName = "El apellido paterno es requerido";
+        } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
+          errs.lastName = "El apellido paterno solo debe contener letras (no se permiten números ni símbolos)";
+        } else {
+          delete errs.lastName;
+        }
+      }
+
+      if (name === "motherLastName") {
+        if (value.trim() && !/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
+          errs.motherLastName = "El apellido materno solo debe contener letras (no se permiten números ni símbolos)";
+        } else {
+          delete errs.motherLastName;
+        }
+      }
+
+      if (name === "phone") {
+        if (value.trim()) {
+          if (!/^\d+$/.test(value)) {
+            errs.phone = "El celular solo debe contener números (no se permiten letras ni símbolos)";
+          } else if (!value.startsWith("9")) {
+            errs.phone = "El celular debe iniciar obligatoriamente con el número 9";
+          } else if (value.length !== 9) {
+            errs.phone = `El celular debe tener exactamente 9 dígitos (ingresados: ${value.length}/9)`;
+          } else {
+            delete errs.phone;
+          }
+        } else {
+          delete errs.phone;
+        }
+      }
+
+      if (name === "documentNumber") {
+        const docType = allData.documentType;
+        if (docType?.toUpperCase() === 'DNI') {
+          if (!value) {
+            errs.documentNumber = "El DNI es requerido";
+          } else if (!/^\d+$/.test(value)) {
+            errs.documentNumber = "El DNI solo debe contener números (no se permiten letras ni símbolos)";
+          } else if (value.length !== 8) {
+            errs.documentNumber = `El DNI debe tener exactamente 8 dígitos (ingresados: ${value.length}/8)`;
+          } else {
+            delete errs.documentNumber;
+          }
+        } else {
+          delete errs.documentNumber;
+        }
+      }
+
+      return errs;
+    });
+  };
+
+  // ── guardar datos personales ──
   const validatePersonal = () => {
     const errs = {};
-    if (!personalData.firstName.trim()) errs.firstName = "El nombre es requerido";
-    if (!personalData.lastName.trim()) errs.lastName = "El apellido paterno es requerido";
+    
+    if (!personalData.firstName.trim()) {
+      errs.firstName = "El nombre es requerido";
+    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(personalData.firstName)) {
+      errs.firstName = "El nombre solo debe contener letras (no se permiten números ni símbolos)";
+    }
+
+    if (!personalData.lastName.trim()) {
+      errs.lastName = "El apellido paterno es requerido";
+    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(personalData.lastName)) {
+      errs.lastName = "El apellido paterno solo debe contener letras (no se permiten números ni símbolos)";
+    }
+
+    if (personalData.motherLastName.trim() && !/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(personalData.motherLastName)) {
+      errs.motherLastName = "El apellido materno solo debe contener letras (no se permiten números ni símbolos)";
+    }
+
     if (personalData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalData.email)) {
       errs.email = "Correo electrónico inválido";
     }
+
+    if (personalData.phone) {
+      if (!/^\d+$/.test(personalData.phone)) {
+        errs.phone = "El celular solo debe contener números (no se permiten letras ni símbolos)";
+      } else if (!personalData.phone.startsWith("9")) {
+        errs.phone = "El celular debe iniciar obligatoriamente con el número 9";
+      } else if (personalData.phone.length !== 9) {
+        errs.phone = `El celular debe tener exactamente 9 dígitos (ingresados: ${personalData.phone.length}/9)`;
+      }
+    }
+
+    if (personalData.documentType?.toUpperCase() === 'DNI') {
+      if (!personalData.documentNumber) {
+        errs.documentNumber = "El DNI es requerido";
+      } else if (!/^\d+$/.test(personalData.documentNumber)) {
+        errs.documentNumber = "El DNI solo debe contener números (no se permiten letras ni símbolos)";
+      } else if (personalData.documentNumber.length !== 8) {
+        errs.documentNumber = `El DNI debe tener exactamente 8 dígitos (ingresados: ${personalData.documentNumber.length}/8)`;
+      }
+    }
+
     setPersonalErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -310,7 +417,11 @@ export default function ProfilePage() {
               icon={User}
               placeholder="Ingrese nombre"
               value={personalData.firstName}
-              onChange={(e) => setPersonalData((p) => ({ ...p, firstName: e.target.value }))}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPersonalData((p) => ({ ...p, firstName: val }));
+                validateField("firstName", val);
+              }}
               error={personalErrors.firstName}
             />
             <TextInput
@@ -318,7 +429,11 @@ export default function ProfilePage() {
               icon={User}
               placeholder="Apellido paterno"
               value={personalData.lastName}
-              onChange={(e) => setPersonalData((p) => ({ ...p, lastName: e.target.value }))}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPersonalData((p) => ({ ...p, lastName: val }));
+                validateField("lastName", val);
+              }}
               error={personalErrors.lastName}
             />
             <TextInput
@@ -326,7 +441,12 @@ export default function ProfilePage() {
               icon={User}
               placeholder="Apellido materno"
               value={personalData.motherLastName}
-              onChange={(e) => setPersonalData((p) => ({ ...p, motherLastName: e.target.value }))}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPersonalData((p) => ({ ...p, motherLastName: val }));
+                validateField("motherLastName", val);
+              }}
+              error={personalErrors.motherLastName}
             />
             <TextInput
               label="Correo electrónico"
@@ -340,9 +460,18 @@ export default function ProfilePage() {
             <TextInput
               label="Teléfono"
               icon={Phone}
-              placeholder="Número de teléfono"
+              placeholder="Número de celular"
               value={personalData.phone}
-              onChange={(e) => setPersonalData((p) => ({ ...p, phone: e.target.value }))}
+              maxLength={9}
+              onChange={(e) => {
+                let val = e.target.value;
+                if (val.replace(/\D/g, '').startsWith('519') && val.replace(/\D/g, '').length > 9) {
+                  val = val.replace(/\D/g, '').slice(2);
+                }
+                setPersonalData((p) => ({ ...p, phone: val }));
+                validateField("phone", val);
+              }}
+              error={personalErrors.phone}
             />
             <div className="grid grid-cols-2 gap-3">
               <TextInput
@@ -350,13 +479,26 @@ export default function ProfilePage() {
                 icon={IdCard}
                 placeholder="DNI / CE"
                 value={personalData.documentType}
-                onChange={(e) => setPersonalData((p) => ({ ...p, documentType: e.target.value }))}
+                onChange={(e) => {
+                  const type = e.target.value;
+                  setPersonalData((p) => {
+                    const next = { ...p, documentType: type };
+                    validateField("documentNumber", next.documentNumber, next);
+                    return next;
+                  });
+                }}
               />
               <TextInput
                 label="N° de documento"
                 placeholder="Número"
                 value={personalData.documentNumber}
-                onChange={(e) => setPersonalData((p) => ({ ...p, documentNumber: e.target.value }))}
+                maxLength={personalData.documentType?.toUpperCase() === 'DNI' ? 8 : undefined}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPersonalData((p) => ({ ...p, documentNumber: val }));
+                  validateField("documentNumber", val);
+                }}
+                error={personalErrors.documentNumber}
               />
             </div>
             <div className="sm:col-span-2">

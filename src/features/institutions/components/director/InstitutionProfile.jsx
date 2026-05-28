@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { Pencil, Save, X } from "lucide-react";
 import { Button, Card, Badge } from "@/shared/components/ui";
 import InstitutionForm from "../shared/InstitutionForm";
@@ -14,10 +14,12 @@ export default function InstitutionProfile({
      institution,
      role,
      onUpdate,
+     // eslint-disable-next-line no-unused-vars
      loading,
 }) {
      const [editing, setEditing] = useState(false);
      const [saving, setSaving] = useState(false);
+     const [errors, setErrors] = useState({});
      const formDataRef = useRef({});
 
      function handleFieldChange(field, value) {
@@ -30,19 +32,54 @@ export default function InstitutionProfile({
           } else {
                formDataRef.current = { ...formDataRef.current, [field]: value };
           }
+          if (errors[field]) {
+               setErrors((prev) => ({ ...prev, [field]: undefined }));
+          }
      }
 
      function handleStartEdit() {
           formDataRef.current = { ...institution };
+          setErrors({});
           setEditing(true);
      }
 
      function handleCancelEdit() {
           formDataRef.current = {};
+          setErrors({});
           setEditing(false);
      }
 
+     function validate() {
+          const current = { ...institution, ...formDataRef.current };
+          const newErrors = {};
+
+          // Campos obligatorios académicos, de gestión y contacto
+          if (!current.gradingType) newErrors.gradingType = "Tipo de calificación requerido";
+          if (!current.classroomType) newErrors.classroomType = "Tipo de aula requerido";
+          if (!current.ugel?.trim()) newErrors.ugel = "UGEL requerida";
+          if (!current.dre?.trim()) newErrors.dre = "DRE requerida";
+          if (!current.phone?.trim()) newErrors.phone = "Teléfono de contacto requerido";
+          if (!current.email?.trim()) newErrors.email = "Correo electrónico requerido";
+
+          // Ubicación
+          if (!current.address?.department?.trim()) newErrors["address.department"] = "Requerido";
+          if (!current.address?.province?.trim()) newErrors["address.province"] = "Requerido";
+          if (!current.address?.district?.trim()) newErrors["address.district"] = "Requerido";
+          if (!current.address?.urbanization?.trim()) newErrors["address.urbanization"] = "Requerido";
+          if (!current.address?.reference?.trim()) newErrors["address.reference"] = "Requerido";
+
+          // Horarios (Al menos uno)
+          if (!current.schedules || current.schedules.length === 0) {
+               newErrors.schedules = "Debe registrar al menos un horario de atención";
+          }
+
+          setErrors(newErrors);
+          return Object.keys(newErrors).length === 0;
+     }
+
      async function handleSave() {
+          if (!validate()) return;
+
           setSaving(true);
           try {
                const confirm = await alertConfirmUpdate("institución");
@@ -154,6 +191,7 @@ export default function InstitutionProfile({
                     role={role}
                     readOnly={!editing}
                     onChange={handleFieldChange}
+                    errors={errors}
                />
 
                {!editing && (

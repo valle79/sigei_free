@@ -42,8 +42,19 @@ export default function ClassroomModal({
           const newErrors = {};
           if (!form.name?.trim()) newErrors.name = "Nombre requerido";
           if (!form.age) newErrors.age = "Edad requerida";
-          if (!form.capacity || Number(form.capacity) <= 0)
-               newErrors.capacity = "Capacidad debe ser mayor a 0";
+          
+          if (!form.capacity) {
+               newErrors.capacity = "Capacidad requerida";
+          } else {
+               const capNum = Number(form.capacity);
+               if (capNum <= 0) {
+                    newErrors.capacity = "Capacidad debe ser mayor a 0";
+               } else if (capNum > 40) {
+                    newErrors.capacity = "La capacidad máxima permitida es de 40 alumnos";
+               }
+          }
+
+          if (!form.color) newErrors.color = "Color requerido";
 
           setErrors(newErrors);
           return Object.keys(newErrors).length === 0;

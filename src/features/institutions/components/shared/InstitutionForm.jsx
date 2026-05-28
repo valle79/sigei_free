@@ -13,6 +13,7 @@ import {
 } from "../../models/institutionModel";
 import { ROLES } from "@/core/utils/constants";
 import { Plus, Trash2, UploadCloud, X, Camera } from "lucide-react";
+// eslint-disable-next-line no-unused-vars
 import { institutionService } from "../../services/institutionService";
 import { toast } from "react-hot-toast";
 import { useRealTimeValidation } from "@/shared/hooks/useRealTimeValidation";
@@ -37,10 +38,80 @@ export default function InstitutionForm({
      const [isChangingDirector, setIsChangingDirector] = useState(false);
      const [directorAction, setDirectorAction] = useState("NEW");
      const [isUploading, setIsUploading] = useState(false);
+     const [localErrors, setLocalErrors] = useState({});
 
      const docValidation = useRealTimeValidation(userService.existsByDocument);
      const emailValidation = useRealTimeValidation(userService.existsByEmail);
      const phoneValidation = useRealTimeValidation(userService.existsByPhone);
+
+     const validateField = (name, value, allData = form.directorData || {}) => {
+          setLocalErrors((prev) => {
+               const errs = { ...prev };
+               
+               if (name === "firstName") {
+                    if (!value.trim()) {
+                         errs.firstName = "El nombre es requerido";
+                    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
+                         errs.firstName = "El nombre solo debe contener letras (no se permiten números ni símbolos)";
+                    } else {
+                         delete errs.firstName;
+                    }
+               }
+
+               if (name === "lastName") {
+                    if (!value.trim()) {
+                         errs.lastName = "El apellido paterno es requerido";
+                    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
+                         errs.lastName = "El apellido paterno solo debe contener letras (no se permiten números ni símbolos)";
+                    } else {
+                         delete errs.lastName;
+                    }
+               }
+
+               if (name === "motherLastName") {
+                    if (value.trim() && !/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
+                         errs.motherLastName = "El apellido materno solo debe contener letras (no se permiten números ni símbolos)";
+                    } else {
+                         delete errs.motherLastName;
+                    }
+               }
+
+               if (name === "phone") {
+                    if (value.trim()) {
+                         if (!/^\d+$/.test(value)) {
+                              errs.phone = "El celular solo debe contener números (no se permiten letras ni símbolos)";
+                         } else if (!value.startsWith("9")) {
+                              errs.phone = "El celular debe iniciar obligatoriamente con el número 9";
+                         } else if (value.length !== 9) {
+                              errs.phone = `El celular debe tener exactamente 9 dígitos (ingresados: ${value.length}/9)`;
+                         } else {
+                              delete errs.phone;
+                         }
+                    } else {
+                         delete errs.phone;
+                    }
+               }
+
+               if (name === "documentNumber") {
+                    const docType = allData.documentType || "DNI";
+                    if (docType?.toUpperCase() === 'DNI') {
+                         if (!value) {
+                              errs.documentNumber = "El DNI es requerido";
+                         } else if (!/^\d+$/.test(value)) {
+                              errs.documentNumber = "El DNI solo debe contener números (no se permiten letras ni símbolos)";
+                         } else if (value.length !== 8) {
+                              errs.documentNumber = `El DNI debe tener exactamente 8 dígitos (ingresados: ${value.length}/8)`;
+                         } else {
+                              delete errs.documentNumber;
+                         }
+                    } else {
+                         delete errs.documentNumber;
+                    }
+               }
+
+               return errs;
+          });
+     };
 
      const handleLogoUpload = async (e) => {
           const file = e.target.files?.[0];
@@ -120,6 +191,7 @@ export default function InstitutionForm({
                          }));
                     }
                }
+               setLocalErrors({});
                onChange?.("isChangingDirector", value);
                return;
           }
@@ -128,29 +200,43 @@ export default function InstitutionForm({
                onChange?.("directorAction", value);
                return;
           }
+
+          let finalValue = value;
+          if (field === "directorData.phone") {
+               if (value.replace(/\D/g, '').startsWith('519') && value.replace(/\D/g, '').length > 9) {
+                    finalValue = value.replace(/\D/g, '').slice(2);
+               }
+          }
+
           setForm((prev) => {
                if (field.startsWith("address.")) {
                     const addressField = field.split(".")[1];
                     return {
                          ...prev,
-                         address: { ...prev.address, [addressField]: value },
+                         address: { ...prev.address, [addressField]: finalValue },
                     };
                }
                if (field.startsWith("directorData.")) {
                     const dirField = field.split(".")[1];
                     
-                    if (dirField === "documentNumber") docValidation.validate(value);
-                    if (dirField === "email") emailValidation.validate(value);
-                    if (dirField === "phone") phoneValidation.validate(value);
+                    if (dirField === "documentNumber") docValidation.validate(finalValue);
+                    if (dirField === "email") emailValidation.validate(finalValue);
+                    if (dirField === "phone") phoneValidation.validate(finalValue);
+                    
+                    const nextDirData = { ...prev.directorData, [dirField]: finalValue };
+                    validateField(dirField, finalValue, nextDirData);
+                    if (dirField === "documentType") {
+                         validateField("documentNumber", nextDirData.documentNumber, nextDirData);
+                    }
                     
                     return {
                          ...prev,
-                         directorData: { ...prev.directorData, [dirField]: value },
+                         directorData: nextDirData,
                     };
                }
-               return { ...prev, [field]: value };
+               return { ...prev, [field]: finalValue };
           });
-          onChange?.(field, value);
+          onChange?.(field, finalValue);
      }
 
      function handleScheduleChange(index, field, value) {
@@ -519,7 +605,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.firstName || ""}
                                    onChange={(e) => handleChange("directorData.firstName", e.target.value)}
                                    disabled={getFieldDisabled("directorData.firstName")}
-                                   error={errors["directorData.firstName"]}
+                                   error={localErrors.firstName || errors["directorData.firstName"]}
                                    placeholder="Nombres del director"
                               />
                               <Input
@@ -527,7 +613,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.lastName || ""}
                                    onChange={(e) => handleChange("directorData.lastName", e.target.value)}
                                    disabled={getFieldDisabled("directorData.lastName")}
-                                   error={errors["directorData.lastName"]}
+                                   error={localErrors.lastName || errors["directorData.lastName"]}
                                    placeholder="Apellido paterno del director"
                               />
                               <Input
@@ -535,7 +621,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.motherLastName || ""}
                                    onChange={(e) => handleChange("directorData.motherLastName", e.target.value)}
                                    disabled={getFieldDisabled("directorData.motherLastName")}
-                                   error={errors["directorData.motherLastName"]}
+                                   error={localErrors.motherLastName || errors["directorData.motherLastName"]}
                                    placeholder="Apellido materno del director"
                               />
                               <Select
@@ -548,17 +634,19 @@ export default function InstitutionForm({
                               <Input
                                    label="Número de Documento"
                                    value={form.directorData?.documentNumber || ""}
+                                   maxLength={form.directorData?.documentType?.toUpperCase() === 'DNI' ? 8 : undefined}
                                    onChange={(e) => handleChange("directorData.documentNumber", e.target.value)}
                                    disabled={getFieldDisabled("directorData.documentNumber")}
-                                   error={errors["directorData.documentNumber"] || docValidation.error}
+                                   error={localErrors.documentNumber || errors["directorData.documentNumber"] || docValidation.error}
                                    placeholder="N° de documento"
                               />
                               <Input
                                    label="Teléfono / Celular"
                                    value={form.directorData?.phone || ""}
+                                   maxLength={9}
                                    onChange={(e) => handleChange("directorData.phone", e.target.value)}
                                    disabled={getFieldDisabled("directorData.phone")}
-                                   error={errors["directorData.phone"] || phoneValidation.error}
+                                   error={localErrors.phone || errors["directorData.phone"] || phoneValidation.error}
                                    placeholder="123456789"
                               />
                               <Input

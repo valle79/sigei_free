@@ -16,6 +16,9 @@ export default function IncidentForm({
      loadingStudents = false,
      reporterName = "",
 }) {
+     const [minDateStr] = useState(() => new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]);
+     const [maxDateStr] = useState(() => new Date().toISOString().split("T")[0]);
+
      const [studentSearch, setStudentSearch] = useState("");
      const [showStudentDropdown, setShowStudentDropdown] = useState(false);
      const dropdownRef = useRef(null);
@@ -43,9 +46,10 @@ export default function IncidentForm({
           if (formData.studentId && students.length > 0) {
                const found = students.find((s) => s.id === formData.studentId);
                if (found) {
-                    setStudentSearch(
-                         `${found.firstName || ""} ${found.lastName || ""} ${found.motherLastName || ""}`.trim()
-                    );
+                    const fullName = `${found.firstName || ""} ${found.lastName || ""} ${found.motherLastName || ""}`.trim();
+                    Promise.resolve().then(() => {
+                         setStudentSearch(fullName);
+                    });
                }
           }
      }, [formData.studentId, students]);
@@ -112,8 +116,8 @@ export default function IncidentForm({
                               onChange={(e) => handleChange("incidentDate", e.target.value)}
                               disabled={readOnly}
                               className={inputClass}
-                              min={new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]}
-                              max={new Date().toISOString().split("T")[0]}
+                              min={minDateStr}
+                              max={maxDateStr}
                          />
                     </FormField>
                     <FormField label="Hora" required error={errors.incidentTime}>
@@ -182,6 +186,7 @@ export default function IncidentForm({
                                         setShowStudentDropdown(true);
                                         if (!e.target.value) {
                                              onChange("studentId", "");
+                                             onChange("otherStudentsInvolved", []);
                                         }
                                    }}
                                    onFocus={() => setShowStudentDropdown(true)}
@@ -304,8 +309,18 @@ export default function IncidentForm({
                                         setShowOtherDropdown(true);
                                    }}
                                    onFocus={() => setShowOtherDropdown(true)}
-                                   placeholder={loadingStudents ? "Cargando..." : "Buscar estudiante para agregar..."}
-                                   className={inputClass}
+                                   disabled={!formData.studentId}
+                                   placeholder={
+                                        !formData.studentId
+                                             ? "Primero debe seleccionar al estudiante principal..."
+                                             : loadingStudents
+                                                  ? "Cargando..."
+                                                  : "Buscar estudiante para agregar..."
+                                   }
+                                   className={[
+                                        inputClass,
+                                        !formData.studentId ? "bg-gray-50 text-gray-400 cursor-not-allowed border-dashed" : ""
+                                   ].join(" ")}
                                    autoComplete="off"
                               />
                               {showOtherDropdown && (

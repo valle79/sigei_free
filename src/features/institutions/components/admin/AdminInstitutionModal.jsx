@@ -139,6 +139,27 @@ export default function AdminInstitutionModal({
                if (!current.name?.trim()) newErrors.name = "Nombre requerido";
                if (!current.institutionType) newErrors.institutionType = "Tipo de institución requerido";
                if (!current.level) newErrors.level = "Nivel requerido";
+               if (!current.gender) newErrors.gender = "Género requerido";
+
+               // Campos académicos, de gestión y contacto requeridos al crear
+               if (!current.gradingType) newErrors.gradingType = "Tipo de calificación requerido";
+               if (!current.classroomType) newErrors.classroomType = "Tipo de aula requerido";
+               if (!current.ugel?.trim()) newErrors.ugel = "UGEL requerida";
+               if (!current.dre?.trim()) newErrors.dre = "DRE requerida";
+               if (!current.phone?.trim()) newErrors.phone = "Teléfono de contacto requerido";
+               if (!current.email?.trim()) newErrors.email = "Correo electrónico requerido";
+
+               // Ubicación requerida
+               if (!current.address?.department?.trim()) newErrors["address.department"] = "Requerido";
+               if (!current.address?.province?.trim()) newErrors["address.province"] = "Requerido";
+               if (!current.address?.district?.trim()) newErrors["address.district"] = "Requerido";
+               if (!current.address?.urbanization?.trim()) newErrors["address.urbanization"] = "Requerido";
+               if (!current.address?.reference?.trim()) newErrors["address.reference"] = "Requerido";
+
+               // Horarios (Al menos uno)
+               if (!current.schedules || current.schedules.length === 0) {
+                    newErrors.schedules = "Debe registrar al menos un horario de atención";
+               }
           }
 
           if (!isEditing || (isEditing && current.isChangingDirector)) {
