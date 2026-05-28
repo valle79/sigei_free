@@ -146,8 +146,27 @@ export default function AdminInstitutionModal({
                if (!current.classroomType) newErrors.classroomType = "Tipo de aula requerido";
                if (!current.ugel?.trim()) newErrors.ugel = "UGEL requerida";
                if (!current.dre?.trim()) newErrors.dre = "DRE requerida";
-               if (!current.phone?.trim()) newErrors.phone = "Teléfono de contacto requerido";
-               if (!current.email?.trim()) newErrors.email = "Correo electrónico requerido";
+               
+               if (!current.phone?.trim()) {
+                    newErrors.phone = "Teléfono de contacto requerido";
+               } else {
+                    if (!/^\d+$/.test(current.phone)) {
+                         newErrors.phone = "El teléfono solo debe contener números";
+                    } else if (!current.phone.startsWith("9")) {
+                         newErrors.phone = "El teléfono debe iniciar obligatoriamente con el número 9";
+                    } else if (current.phone.length !== 9) {
+                         newErrors.phone = `El teléfono debe tener exactamente 9 dígitos (ingresados: ${current.phone.length}/9)`;
+                    }
+               }
+
+               if (!current.email?.trim()) {
+                    newErrors.email = "Correo electrónico requerido";
+               } else {
+                    const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+                    if (!emailRegex.test(current.email)) {
+                         newErrors.email = "El correo electrónico no es válido";
+                    }
+               }
 
                // Ubicación requerida
                if (!current.address?.department?.trim()) newErrors["address.department"] = "Requerido";
@@ -168,9 +187,40 @@ export default function AdminInstitutionModal({
                     if (!current.directorData?.firstName?.trim()) newErrors["directorData.firstName"] = "Requerido";
                     if (!current.directorData?.lastName?.trim()) newErrors["directorData.lastName"] = "Requerido";
                     if (!current.directorData?.motherLastName?.trim()) newErrors["directorData.motherLastName"] = "Requerido";
-                    if (!current.directorData?.documentNumber?.trim()) newErrors["directorData.documentNumber"] = "Requerido";
-                    if (!current.directorData?.phone?.trim()) newErrors["directorData.phone"] = "Requerido";
-                    if (!current.directorData?.email?.trim()) newErrors["directorData.email"] = "Requerido";
+                    
+                    if (!current.directorData?.documentNumber?.trim()) {
+                         newErrors["directorData.documentNumber"] = "Requerido";
+                    } else {
+                         const docType = current.directorData.documentType || "DNI";
+                         if (docType.toUpperCase() === "DNI") {
+                              if (!/^\d+$/.test(current.directorData.documentNumber)) {
+                                   newErrors["directorData.documentNumber"] = "El DNI solo debe contener números";
+                              } else if (current.directorData.documentNumber.length !== 8) {
+                                   newErrors["directorData.documentNumber"] = `El DNI debe tener exactamente 8 dígitos (ingresados: ${current.directorData.documentNumber.length}/8)`;
+                              }
+                         }
+                    }
+
+                    if (!current.directorData?.phone?.trim()) {
+                         newErrors["directorData.phone"] = "Requerido";
+                    } else {
+                         if (!/^\d+$/.test(current.directorData.phone)) {
+                              newErrors["directorData.phone"] = "El celular solo debe contener números";
+                         } else if (!current.directorData.phone.startsWith("9")) {
+                              newErrors["directorData.phone"] = "El celular debe iniciar obligatoriamente con el número 9";
+                         } else if (current.directorData.phone.length !== 9) {
+                              newErrors["directorData.phone"] = `El celular debe tener exactamente 9 dígitos (ingresados: ${current.directorData.phone.length}/9)`;
+                         }
+                    }
+
+                    if (!current.directorData?.email?.trim()) {
+                         newErrors["directorData.email"] = "Requerido";
+                    } else {
+                         const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+                         if (!emailRegex.test(current.directorData.email)) {
+                              newErrors["directorData.email"] = "El correo electrónico no es válido";
+                         }
+                    }
                } else if (current.directorAction === "EXISTING" && !current.director) {
                     newErrors.director = "Seleccione un director existente";
                }

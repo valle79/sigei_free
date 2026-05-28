@@ -58,8 +58,26 @@ export default function InstitutionProfile({
           if (!current.classroomType) newErrors.classroomType = "Tipo de aula requerido";
           if (!current.ugel?.trim()) newErrors.ugel = "UGEL requerida";
           if (!current.dre?.trim()) newErrors.dre = "DRE requerida";
-          if (!current.phone?.trim()) newErrors.phone = "Teléfono de contacto requerido";
-          if (!current.email?.trim()) newErrors.email = "Correo electrónico requerido";
+          if (!current.phone?.trim()) {
+               newErrors.phone = "Teléfono de contacto requerido";
+          } else {
+               if (!/^\d+$/.test(current.phone)) {
+                    newErrors.phone = "El teléfono solo debe contener números";
+               } else if (!current.phone.startsWith("9")) {
+                    newErrors.phone = "El teléfono debe iniciar obligatoriamente con el número 9";
+               } else if (current.phone.length !== 9) {
+                    newErrors.phone = `El teléfono debe tener exactamente 9 dígitos (ingresados: ${current.phone.length}/9)`;
+               }
+          }
+
+          if (!current.email?.trim()) {
+               newErrors.email = "Correo electrónico requerido";
+          } else {
+               const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+               if (!emailRegex.test(current.email)) {
+                    newErrors.email = "El correo electrónico no es válido";
+               }
+          }
 
           // Ubicación
           if (!current.address?.department?.trim()) newErrors["address.department"] = "Requerido";

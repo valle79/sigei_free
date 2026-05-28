@@ -44,46 +44,92 @@ export default function InstitutionForm({
      const emailValidation = useRealTimeValidation(userService.existsByEmail);
      const phoneValidation = useRealTimeValidation(userService.existsByPhone);
 
-     const validateField = (name, value, allData = form.directorData || {}) => {
+     const validateField = (fieldName, value, allDirData = form.directorData || {}) => {
           setLocalErrors((prev) => {
                const errs = { ...prev };
                
-               if (name === "firstName") {
+               if (fieldName === "directorData.firstName") {
                     if (!value.trim()) {
-                         errs.firstName = "El nombre es requerido";
+                         errs["directorData.firstName"] = "El nombre es requerido";
                     } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
-                         errs.firstName = "El nombre solo debe contener letras (no se permiten números ni símbolos)";
+                         errs["directorData.firstName"] = "El nombre solo debe contener letras (no se permiten números ni símbolos)";
                     } else {
-                         delete errs.firstName;
+                         delete errs["directorData.firstName"];
                     }
                }
 
-               if (name === "lastName") {
+               if (fieldName === "directorData.lastName") {
                     if (!value.trim()) {
-                         errs.lastName = "El apellido paterno es requerido";
+                         errs["directorData.lastName"] = "El apellido paterno es requerido";
                     } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
-                         errs.lastName = "El apellido paterno solo debe contener letras (no se permiten números ni símbolos)";
+                         errs["directorData.lastName"] = "El apellido paterno solo debe contener letras (no se permiten números ni símbolos)";
                     } else {
-                         delete errs.lastName;
+                         delete errs["directorData.lastName"];
                     }
                }
 
-               if (name === "motherLastName") {
+               if (fieldName === "directorData.motherLastName") {
                     if (value.trim() && !/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(value)) {
-                         errs.motherLastName = "El apellido materno solo debe contener letras (no se permiten números ni símbolos)";
+                         errs["directorData.motherLastName"] = "El apellido materno solo debe contener letras (no se permiten números ni símbolos)";
                     } else {
-                         delete errs.motherLastName;
+                         delete errs["directorData.motherLastName"];
                     }
                }
 
-               if (name === "phone") {
+               if (fieldName === "directorData.phone") {
                     if (value.trim()) {
                          if (!/^\d+$/.test(value)) {
-                              errs.phone = "El celular solo debe contener números (no se permiten letras ni símbolos)";
+                              errs["directorData.phone"] = "El celular solo debe contener números";
                          } else if (!value.startsWith("9")) {
-                              errs.phone = "El celular debe iniciar obligatoriamente con el número 9";
+                              errs["directorData.phone"] = "El celular debe iniciar obligatoriamente con el número 9";
                          } else if (value.length !== 9) {
-                              errs.phone = `El celular debe tener exactamente 9 dígitos (ingresados: ${value.length}/9)`;
+                              errs["directorData.phone"] = `El celular debe tener exactamente 9 dígitos (ingresados: ${value.length}/9)`;
+                         } else {
+                              delete errs["directorData.phone"];
+                         }
+                    } else {
+                         delete errs["directorData.phone"];
+                    }
+               }
+
+               if (fieldName === "directorData.email") {
+                    if (value.trim()) {
+                         const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+                         if (!emailRegex.test(value)) {
+                              errs["directorData.email"] = "El correo electrónico no es válido";
+                         } else {
+                              delete errs["directorData.email"];
+                         }
+                    } else {
+                         delete errs["directorData.email"];
+                    }
+               }
+
+               if (fieldName === "directorData.documentNumber") {
+                    const docType = allDirData.documentType || "DNI";
+                    if (docType?.toUpperCase() === 'DNI') {
+                         if (!value) {
+                              errs["directorData.documentNumber"] = "El DNI es requerido";
+                         } else if (!/^\d+$/.test(value)) {
+                              errs["directorData.documentNumber"] = "El DNI solo debe contener números";
+                         } else if (value.length !== 8) {
+                              errs["directorData.documentNumber"] = `El DNI debe tener exactamente 8 dígitos (ingresados: ${value.length}/8)`;
+                         } else {
+                              delete errs["directorData.documentNumber"];
+                         }
+                    } else {
+                         delete errs["directorData.documentNumber"];
+                    }
+               }
+
+               if (fieldName === "phone") {
+                    if (value.trim()) {
+                         if (!/^\d+$/.test(value)) {
+                              errs.phone = "El teléfono solo debe contener números";
+                         } else if (!value.startsWith("9")) {
+                              errs.phone = "El teléfono debe iniciar obligatoriamente con el número 9";
+                         } else if (value.length !== 9) {
+                              errs.phone = `El teléfono debe tener exactamente 9 dígitos (ingresados: ${value.length}/9)`;
                          } else {
                               delete errs.phone;
                          }
@@ -92,20 +138,16 @@ export default function InstitutionForm({
                     }
                }
 
-               if (name === "documentNumber") {
-                    const docType = allData.documentType || "DNI";
-                    if (docType?.toUpperCase() === 'DNI') {
-                         if (!value) {
-                              errs.documentNumber = "El DNI es requerido";
-                         } else if (!/^\d+$/.test(value)) {
-                              errs.documentNumber = "El DNI solo debe contener números (no se permiten letras ni símbolos)";
-                         } else if (value.length !== 8) {
-                              errs.documentNumber = `El DNI debe tener exactamente 8 dígitos (ingresados: ${value.length}/8)`;
+               if (fieldName === "email") {
+                    if (value.trim()) {
+                         const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+                         if (!emailRegex.test(value)) {
+                              errs.email = "El correo electrónico no es válido";
                          } else {
-                              delete errs.documentNumber;
+                              delete errs.email;
                          }
                     } else {
-                         delete errs.documentNumber;
+                         delete errs.email;
                     }
                }
 
@@ -203,9 +245,15 @@ export default function InstitutionForm({
 
           let finalValue = value;
           if (field === "directorData.phone") {
-               if (value.replace(/\D/g, '').startsWith('519') && value.replace(/\D/g, '').length > 9) {
-                    finalValue = value.replace(/\D/g, '').slice(2);
+               const cleaned = value.replace(/\D/g, '');
+               if (cleaned.startsWith('519') && cleaned.length > 9) {
+                    finalValue = cleaned.slice(2);
+               } else {
+                    finalValue = cleaned;
                }
+          }
+          if (field === "phone") {
+               finalValue = value.replace(/\D/g, '');
           }
 
           setForm((prev) => {
@@ -224,15 +272,18 @@ export default function InstitutionForm({
                     if (dirField === "phone") phoneValidation.validate(finalValue);
                     
                     const nextDirData = { ...prev.directorData, [dirField]: finalValue };
-                    validateField(dirField, finalValue, nextDirData);
+                    validateField(field, finalValue, nextDirData);
                     if (dirField === "documentType") {
-                         validateField("documentNumber", nextDirData.documentNumber, nextDirData);
+                         validateField("directorData.documentNumber", nextDirData.documentNumber, nextDirData);
                     }
                     
                     return {
                          ...prev,
                          directorData: nextDirData,
                     };
+               }
+               if (["phone", "email"].includes(field)) {
+                    validateField(field, finalValue);
                }
                return { ...prev, [field]: finalValue };
           });
@@ -452,7 +503,7 @@ export default function InstitutionForm({
                </FormSection>
 
                {/* Gestión */}
-               <FormSection title="Gestión" description="UGEL, DRE y Director">
+               <FormSection title="Gestión" description={isAdmin ? "UGEL, DRE y Director" : "UGEL y DRE"}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          <Input
                               label="UGEL"
@@ -470,7 +521,7 @@ export default function InstitutionForm({
                               error={errors.dre}
                               placeholder="Ej: DRE LIMA METROPOLITANA"
                          />
-                         {!isCreating && (
+                         {isAdmin && !isCreating && (
                               <div className="flex flex-col justify-end">
                                    {isChangingDirector ? (
                                         <div className="flex flex-col gap-3">
@@ -542,7 +593,7 @@ export default function InstitutionForm({
                     </div>
                </FormSection>
 
-               {((isCreating && isAdmin && directorAction === "NEW") || 
+               {isAdmin && ((isCreating && directorAction === "NEW") || 
                   (!isCreating && isChangingDirector && directorAction === "NEW") || 
                   (!isCreating && !isChangingDirector && !!form.directorData?.documentNumber)) && (
                     <FormSection 
@@ -637,7 +688,7 @@ export default function InstitutionForm({
                                    maxLength={form.directorData?.documentType?.toUpperCase() === 'DNI' ? 8 : undefined}
                                    onChange={(e) => handleChange("directorData.documentNumber", e.target.value)}
                                    disabled={getFieldDisabled("directorData.documentNumber")}
-                                   error={localErrors.documentNumber || errors["directorData.documentNumber"] || docValidation.error}
+                                   error={localErrors["directorData.documentNumber"] || errors["directorData.documentNumber"] || docValidation.error}
                                    placeholder="N° de documento"
                               />
                               <Input
@@ -646,8 +697,8 @@ export default function InstitutionForm({
                                    maxLength={9}
                                    onChange={(e) => handleChange("directorData.phone", e.target.value)}
                                    disabled={getFieldDisabled("directorData.phone")}
-                                   error={localErrors.phone || errors["directorData.phone"] || phoneValidation.error}
-                                   placeholder="123456789"
+                                   error={localErrors["directorData.phone"] || errors["directorData.phone"] || phoneValidation.error}
+                                   placeholder="987654321"
                               />
                               <Input
                                    label="Correo Electrónico"
@@ -655,7 +706,7 @@ export default function InstitutionForm({
                                    value={form.directorData?.email || ""}
                                    onChange={(e) => handleChange("directorData.email", e.target.value)}
                                    disabled={getFieldDisabled("directorData.email")}
-                                   error={errors["directorData.email"] || emailValidation.error}
+                                   error={localErrors["directorData.email"] || errors["directorData.email"] || emailValidation.error}
                                    placeholder="director@institucion.edu.pe"
                               />
                          </div>
@@ -668,17 +719,18 @@ export default function InstitutionForm({
                          <Input
                               label="Teléfono"
                               value={form.phone}
+                              maxLength={9}
                               onChange={(e) => handleChange("phone", e.target.value)}
                               disabled={getFieldDisabled("phone")}
-                              error={errors.phone}
-                              placeholder="Ej: 01-2345678"
+                              error={localErrors.phone || errors.phone}
+                              placeholder="987654321"
                          />
                          <Input
                               label="Correo Electrónico"
                               value={form.email}
                               onChange={(e) => handleChange("email", e.target.value)}
                               disabled={getFieldDisabled("email")}
-                              error={errors.email}
+                              error={localErrors.email || errors.email}
                               placeholder="correo@institucion.edu.pe"
                          />
                     </div>
