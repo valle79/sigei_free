@@ -108,40 +108,36 @@ export default function EnrollmentEditPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50/40 py-6">
-      <div className="max-w-2xl mx-auto px-4">
-        {/* Header */}
-        <div className="mb-6">
-          <button
-            onClick={handleCancel}
-            className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-955 mb-3 transition-colors font-medium"
-          >
-            <ArrowLeft size={16} />
-            Volver a la lista
-          </button>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-955 tracking-tight">Editar Matrícula</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Código: <span className="font-mono text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded text-xs">{enrollment.enrollmentCode || enrollment.id}</span>
-            </p>
-          </div>
-        </div>
-
-        {/* Errores de validación */}
-        {Object.keys(validationErrors).length > 0 && (
-          <div className="mb-6">
-            <EnrollmentValidation validationErrors={validationErrors} />
-          </div>
-        )}
-
-        {/* Formulario */}
-        <IntegratedEnrollmentForm
-          enrollment={enrollment}
-          onSubmit={handleSubmit}
-          onCancel={handleCancel}
-          isLoading={isSubmitting}
-        />
+    <div className="container mx-auto px-4 py-8">
+      {/* Header */}
+      <div className="mb-6">
+        <button
+          onClick={handleCancel}
+          className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4"
+        >
+          <ArrowLeft size={20} />
+          Volver a la lista
+        </button>
+        <h1 className="text-3xl font-bold text-gray-900">Editar Matrícula</h1>
+        <p className="text-gray-600 mt-1">
+          Código: {enrollment.enrollmentCode || enrollment.id}
+        </p>
       </div>
+
+      {/* Errores de validación */}
+      {Object.keys(validationErrors).length > 0 && (
+        <div className="mb-6">
+          <EnrollmentValidation validationErrors={validationErrors} />
+        </div>
+      )}
+
+      {/* Formulario */}
+      <IntegratedEnrollmentForm
+        enrollment={enrollment}
+        onSubmit={handleSubmit}
+        onCancel={handleCancel}
+        isLoading={isSubmitting}
+      />
     </div>
   );
 }

@@ -46,22 +46,36 @@ export default function EnrollmentCreatePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/40 py-6">
-      <div className="max-w-2xl mx-auto px-4">
+    <div className="min-h-screen bg-gray-50">
+      <div className="container mx-auto px-4 py-8">
         {/* Header */}
-        <div className="mb-6">
+        <div className="mb-8">
           <button
             onClick={handleCancel}
-            className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-950 mb-3 transition-colors font-medium"
+            className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4 transition-colors"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={20} />
             Volver a la lista
           </button>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-950 tracking-tight">Nueva Matrícula</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Complete los datos del estudiante y adjunte los documentos correspondientes para registrar la matrícula.
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Nueva Matrícula</h1>
+            <p className="text-gray-600">
+              Complete toda la información requerida para registrar una nueva matrícula
             </p>
+            <div className="mt-4 flex items-center gap-4 text-sm text-gray-500">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                <span>Campos obligatorios</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                <span>Información académica</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                <span>Documentos</span>
+              </div>
+            </div>
           </div>
         </div>
 

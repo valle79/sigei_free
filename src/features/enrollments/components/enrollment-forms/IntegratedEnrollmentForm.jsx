@@ -1,6 +1,6 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { User, FileText, CheckCircle, AlertCircle, CreditCard, Shield, Image, Heart, FileCheck, Brain, FileQuestion } from "lucide-react";
+import { User, FileText, CheckCircle, AlertCircle } from "lucide-react";
 import { EnrollmentForm } from "./EnrollmentForm";
 import { REQUIRED_DOCUMENTS, createEmptyEnrollment, getDocumentUrlKey } from "../../models/enrollmentModel";
 import { useAuth } from "@/core/auth/AuthContext";
@@ -106,7 +106,7 @@ export function IntegratedEnrollmentForm({
   const requiredProgress = Math.round((completedRequiredDocs / requiredDocs.length) * 100);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Navegación por pestañas */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         <div className="border-b border-gray-200">
@@ -114,33 +114,40 @@ export function IntegratedEnrollmentForm({
             <button
               type="button"
               onClick={() => setActiveTab("basic")}
-              className={`py-3.5 px-6 border-b-2 font-medium text-sm flex items-center transition-colors ${activeTab === "basic"
-                ? "border-blue-600 text-blue-600"
+              className={`py-4 px-6 border-b-2 font-medium text-sm flex items-center transition-colors ${activeTab === "basic"
+                ? "border-blue-500 text-blue-600 bg-blue-50"
                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                 }`}
             >
+              <User className="h-5 w-5 mr-2" />
               Información Básica
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("documents")}
-              className={`py-3.5 px-6 border-b-2 font-medium text-sm flex items-center transition-colors ${activeTab === "documents"
-                ? "border-blue-600 text-blue-600"
+              className={`py-4 px-6 border-b-2 font-medium text-sm flex items-center transition-colors ${activeTab === "documents"
+                ? "border-blue-500 text-blue-600 bg-blue-50"
                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                 }`}
             >
+              <FileText className="h-5 w-5 mr-2" />
               Documentos
               <div className="ml-2 flex items-center gap-1">
-                <Badge variant={progress === 100 ? "success" : progress >= 70 ? "warning" : "danger"} size="sm">
-                  {completedDocs}/{totalDocs}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant={progress === 100 ? "success" : progress >= 70 ? "warning" : "danger"} size="sm">
+                    {completedDocs}/{totalDocs}
+                  </Badge>
+                  {requiredProgress === 100 && (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  )}
+                </div>
               </div>
             </button>
           </nav>
         </div>
 
         {/* Contenido de las pestañas */}
-        <div className="p-5">
+        <div className="p-6">
           {activeTab === "basic" && (
             <EnrollmentForm
               enrollment={formData}
@@ -175,24 +182,48 @@ export function IntegratedEnrollmentForm({
                 </button>
               </div>
 
-              {/* Barra de progreso minimalista */}
-              <div className="bg-gray-50 rounded-lg p-3.5 border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex items-center gap-4 text-xs font-medium text-gray-500">
-                  <div className="flex items-center gap-1.5">
-                    <span>Progreso Total:</span>
-                    <span className="text-gray-900 font-semibold">{completedDocs}/{totalDocs} ({progress}%)</span>
+              {/* Barra de progreso mejorada */}
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-100">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-700">
+                        Progreso Total: {completedDocs} de {totalDocs}
+                      </span>
+                      <span className="text-sm font-bold text-blue-600">{progress}%</span>
+                    </div>
+                    <div className="h-4 w-px bg-gray-300"></div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-700">
+                        Obligatorios: {completedRequiredDocs} de {requiredDocs.length}
+                      </span>
+                      <span className="text-sm font-bold text-green-600">{requiredProgress}%</span>
+                    </div>
                   </div>
-                  <div className="h-3 w-px bg-gray-200 hidden md:block"></div>
-                  <div className="flex items-center gap-1.5">
-                    <span>Obligatorios:</span>
-                    <span className="text-green-600 font-semibold">{completedRequiredDocs}/{requiredDocs.length} ({requiredProgress}%)</span>
-                  </div>
+                  {requiredProgress === 100 && (
+                    <div className="flex items-center gap-1 text-green-600">
+                      <CheckCircle className="h-4 w-4" />
+                      <span className="text-sm font-medium">Completo</span>
+                    </div>
+                  )}
                 </div>
-                <div className="flex-1 max-w-xs bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="h-full bg-blue-600 transition-all duration-500"
-                    style={{ width: `${progress}%` }}
-                  ></div>
+
+                {/* Barra de progreso visual */}
+                <div className="space-y-2">
+                  <div className="w-full bg-gray-200 rounded-full h-2.5">
+                    <div
+                      className={`h-2.5 rounded-full transition-all duration-500 ${progress === 100 ? "bg-green-500" :
+                        progress >= 70 ? "bg-yellow-500" : "bg-red-500"
+                        }`}
+                      style={{ width: `${progress}%` }}
+                    ></div>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-1.5">
+                    <div
+                      className="h-1.5 rounded-full bg-green-500 transition-all duration-500"
+                      style={{ width: `${requiredProgress}%` }}
+                    ></div>
+                  </div>
                 </div>
               </div>
 
@@ -267,13 +298,15 @@ export function IntegratedEnrollmentForm({
             </div>
           )}
         </div>
+      </div>
 
-        {/* Footer de acciones dentro de la tarjeta */}
-        <div className="px-5 py-4 border-t border-gray-100 bg-gray-50/40 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-b-lg">
-          <div className="flex items-center gap-3 text-xs text-gray-500">
+      {/* Botones de acción con componentes compartidos */}
+      <Card>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4 text-sm text-gray-600">
             <div className="flex items-center gap-2">
               <Badge variant={requiredProgress === 100 ? "success" : "danger"} size="sm" dot>
-                {requiredProgress === 100 ? 'Obligatorios completos' : 'Faltan obligatorios'}
+                {requiredProgress === 100 ? 'Documentos obligatorios completos' : 'Faltan documentos obligatorios'}
               </Badge>
             </div>
             <div className="flex items-center gap-2">
@@ -286,29 +319,30 @@ export function IntegratedEnrollmentForm({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-            <button
+          <div className="flex items-center gap-3">
+            <Button
               type="button"
+              variant="outline"
               onClick={onCancel}
               disabled={isLoading}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 transition-colors"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              disabled={isLoading}
+              variant="primary"
+              icon={CheckCircle}
+              loading={isLoading}
               onClick={() => {
                 const basicData = formData || {};
                 handleFormSubmit(basicData);
               }}
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors"
             >
-              {isLoading ? "Guardando..." : enrollment?.id ? "Actualizar Matrícula" : "Crear Matrícula"}
-            </button>
+              {enrollment?.id ? "Actualizar Matrícula" : "Crear Matrícula"}
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -319,64 +353,57 @@ export function IntegratedEnrollmentForm({
 function DocumentCard({ doc, checked, onChange, documentUrl, onDocumentUrlChange, disabled, required }) {
   const getDocumentIcon = (key) => {
     const icons = {
-      birthCertificate: FileText,
-      studentDni: CreditCard,
-      guardianDni: User,
-      vaccinationCard: Heart,
-      disabilityCertificate: Shield,
-      utilityBill: FileText,
-      psychologicalReport: Brain,
-      studentPhoto: Image,
-      healthRecord: Heart,
-      signedEnrollmentForm: FileCheck,
-      dniVerification: CheckCircle
+      birthCertificate: "📄",
+      studentDni: "🆔",
+      guardianDni: "👤",
+      vaccinationCard: "💉",
+      disabilityCertificate: "♿",
+      utilityBill: "🧾",
+      psychologicalReport: "🧠",
+      studentPhoto: "📸",
+      healthRecord: "🏥",
+      signedEnrollmentForm: "📝",
+      dniVerification: "✅"
     };
-    return icons[key] || FileQuestion;
+    return icons[key] || "📄";
   };
-
-  const IconComponent = getDocumentIcon(doc.key);
 
   return (
     <div
-      className={`relative p-4 border rounded-lg transition-all duration-200 ${
+      className={`relative p-5 border-2 rounded-xl transition-all ${
         checked
           ? required
-            ? "border-green-200 bg-green-50/20"
-            : "border-blue-200 bg-blue-50/20"
-          : "border-gray-200 bg-white hover:border-gray-300 shadow-sm"
+            ? "border-green-500 bg-green-50"
+            : "border-blue-500 bg-blue-50"
+          : "border-gray-200 bg-white"
       } ${disabled ? "opacity-50" : ""}`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-4">
         {/* Icono y checkbox */}
-        <div className="flex items-center gap-3 flex-shrink-0">
-          <div className={`p-2 rounded-lg border transition-colors ${
-            checked 
-              ? required
-                ? "bg-green-50 text-green-600 border-green-100"
-                : "bg-blue-50 text-blue-600 border-blue-100"
-              : "bg-gray-50 text-gray-400 border-gray-100"
-          }`}>
-            <IconComponent className="h-5 w-5" />
-          </div>
-          <label className="flex items-center cursor-pointer">
+        <div className="flex items-start gap-3 flex-shrink-0">
+          <div className="text-3xl">{getDocumentIcon(doc.key)}</div>
+          <label className="flex items-center cursor-pointer mt-1">
             <input
               type="checkbox"
               checked={checked}
               onChange={(e) => onChange(e.target.checked)}
               disabled={disabled}
-              className="w-4 h-4 text-blue-600 border-gray-200 rounded focus:ring-blue-500 cursor-pointer"
+              className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500 cursor-pointer"
             />
           </label>
         </div>
 
         {/* Contenido */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="font-medium text-gray-900 text-sm">{doc.label}</span>
-            {required && <span className="text-red-500 text-xs font-bold">*</span>}
+          <div className="flex items-center gap-2 mb-3">
+            <span className="font-semibold text-gray-900 text-base">{doc.label}</span>
+            {required && <span className="text-red-500 text-sm font-bold">*</span>}
+            {checked && (
+              <CheckCircle className={`h-5 w-5 ml-auto ${required ? "text-green-500" : "text-blue-500"}`} />
+            )}
           </div>
           
-          <div className="mb-2">
+          <div className="mb-3">
             <Badge variant={required ? "danger" : "primary"} size="sm">
               {required ? "Obligatorio" : "Opcional"}
             </Badge>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
 import { X, User, Save, AlertCircle } from "lucide-react";
 import { studentService } from "@/features/students/services/studentService";
@@ -69,69 +70,100 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
         e.preventDefault();
         e.stopPropagation();
 
-        console.log("🔍 Form submit triggered");
-
         if (!validateForm()) {
-            console.log("🔍 Validation failed");
             return;
         }
 
         setLoading(true);
         try {
+            // Generar CUI temporal basado en el DNI (el backend puede generar uno real)
+            const temporaryCui = `CUI-${formData.documentNumber}`;
+            
             const payload = {
+                // CUI (requerido por el backend)
+                cui: temporaryCui,
+                
                 // Campos básicos requeridos
                 firstName: formData.firstName.trim(),
                 lastName: formData.lastName.trim(),
-                motherLastName: formData.motherLastName.trim() || null,
+                motherLastName: formData.motherLastName.trim() || "",
                 documentType: formData.documentType,
                 documentNumber: formData.documentNumber.trim(),
                 dateOfBirth: formData.dateOfBirth,
-                gender: formData.gender,
+                
+                // Género: convertir de "MASCULINO"/"FEMENINO" a "M"/"F"
+                gender: formData.gender === "MASCULINO" ? "M" : formData.gender === "FEMENINO" ? "F" : formData.gender,
                 
                 // Campos de ubicación
                 address: "",
-                photoUrl: null,
+                photoUrl: "",
                 
                 // Campos de institución y aula
                 institutionId: institutionId,
-                classroomId: null,
+                classroomId: "",
                 
-                // Campos de desarrollo (requeridos por el backend)
-                motorDevelopment: "ESPERADO",
-                languageDevelopment: "ESPERADO", 
-                socialDevelopment: "ESPERADO",
+                // Campos de desarrollo (opcionales según el modelo)
+                motorDevelopment: "",
+                languageDevelopment: "", 
+                socialDevelopment: "",
                 developmentObservations: "",
                 
                 // Campos médicos (opcionales)
-                bloodType: null,
-                allergies: null,
-                medications: null,
-                conditions: null,
+                bloodType: "",
+                allergies: "",
+                medications: "",
+                conditions: "",
                 emergencyNotes: "",
-                
-                // Estado
-                status: "ACTIVE"
             };
 
-            console.log("🔍 Sending payload:", JSON.stringify(payload, null, 2));
+            if (process.env.NODE_ENV === 'development') {
+                console.log("📤 Creando estudiante:", payload.firstName, payload.lastName);
+                console.log("📦 Payload completo:", JSON.stringify(payload, null, 2));
+            }
 
             const response = await studentService.create(payload);
-            console.log("🔍 Raw response:", response);
 
-            // Manejar respuesta del backend
+            if (process.env.NODE_ENV === 'development') {
+                console.log("📥 Respuesta del servidor:", response);
+            }
+
+            // Manejar respuesta del backend con múltiples formatos posibles
             let createdStudent;
+            
+            // Formato 1: { success: true, data: {...} }
             if (response && response.success && response.data) {
                 createdStudent = response.data;
-            } else if (response && response.id) {
+            } 
+            // Formato 2: { id: "...", firstName: "...", ... } (objeto directo)
+            else if (response && response.id) {
                 createdStudent = response;
-            } else if (Array.isArray(response) && response.length > 0) {
+            } 
+            // Formato 3: [{ id: "...", ... }] (array con un elemento)
+            else if (Array.isArray(response) && response.length > 0) {
                 createdStudent = response[0];
-            } else {
-                console.error("🔍 Unexpected response format:", response);
+            }
+            // Formato 4: Respuesta envuelta en data
+            else if (response && response.data && response.data.id) {
+                createdStudent = response.data;
+            }
+            else {
+                console.error("❌ Respuesta inesperada del servidor:", response);
                 throw new Error("Respuesta inesperada del servidor");
             }
 
-            console.log("✅ Student created:", createdStudent);
+            // Validar que el estudiante creado tenga los campos mínimos necesarios
+            if (!createdStudent.id || !createdStudent.firstName || !createdStudent.lastName) {
+                console.error("❌ Estudiante creado sin campos requeridos:", createdStudent);
+                throw new Error("El estudiante se creó pero faltan datos requeridos");
+            }
+
+            if (process.env.NODE_ENV === 'development') {
+                console.log("✅ Estudiante creado exitosamente:", {
+                    id: createdStudent.id,
+                    nombre: `${createdStudent.firstName} ${createdStudent.lastName}`,
+                    dni: createdStudent.documentNumber
+                });
+            }
 
             // Notificar al componente padre que se creó el estudiante
             onStudentCreated(createdStudent);
@@ -139,27 +171,61 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
             // Cerrar modal y limpiar formulario
             handleClose();
         } catch (error) {
-            console.error("❌ Error creating student:", error);
+            console.error("❌ Error al crear estudiante:", error);
+            
+            // Log detallado del error para debugging
+            if (error.response) {
+                console.error("📛 Detalles del error:");
+                console.error("  - Status:", error.response.status);
+                console.error("  - Data:", error.response.data);
+                console.error("  - Headers:", error.response.headers);
+            }
             
             let errorMessage = "Error al crear el estudiante. Por favor, intente nuevamente.";
             
             if (error.response?.status === 0 || error.code === 'ECONNABORTED') {
                 errorMessage = "No se pudo conectar con el servidor. Verifique su conexión.";
+            } else if (error.response?.status === 400) {
+                // Error 400 - Bad Request
+                if (error.response.data?.message) {
+                    errorMessage = error.response.data.message;
+                } else if (error.response.data?.error) {
+                    errorMessage = error.response.data.error;
+                } else if (error.response.data?.details) {
+                    // Si hay detalles específicos de validación
+                    const details = error.response.data.details;
+                    if (Array.isArray(details)) {
+                        errorMessage = details.join(", ");
+                    } else if (typeof details === 'object') {
+                        // Convertir objeto de errores a mensaje legible
+                        errorMessage = Object.entries(details)
+                            .map(([field, msg]) => `${field}: ${msg}`)
+                            .join(", ");
+                    } else {
+                        errorMessage = details;
+                    }
+                } else {
+                    errorMessage = "Datos inválidos. Verifique que todos los campos estén correctos.";
+                }
+                
+                // Detectar errores específicos de campos
+                const errorText = errorMessage.toLowerCase();
+                if (errorText.includes("cui") || errorText.includes("dni") || errorText.includes("document")) {
+                    setErrors({ documentNumber: errorMessage });
+                    return;
+                } else if (errorText.includes("fecha") || errorText.includes("date") || errorText.includes("birth")) {
+                    setErrors({ dateOfBirth: errorMessage });
+                    return;
+                } else if (errorText.includes("nombre") || errorText.includes("name")) {
+                    setErrors({ firstName: errorMessage });
+                    return;
+                }
             } else if (error.response?.status === 500) {
                 errorMessage = "Error interno del servidor. El servicio puede estar temporalmente no disponible.";
             } else if (error.response?.data?.message) {
                 errorMessage = error.response.data.message;
-                
-                // Detectar errores específicos
-                if (errorMessage.toLowerCase().includes("cui")) {
-                    setErrors({ documentNumber: "Este DNI ya está registrado en el sistema" });
-                    return;
-                } else if (errorMessage.toLowerCase().includes("dni") || errorMessage.toLowerCase().includes("document")) {
-                    setErrors({ documentNumber: "Este DNI ya está registrado en el sistema" });
-                    return;
-                }
             } else if (error.response?.data?.details) {
-                errorMessage = error.response.data.details.join(", ");
+                errorMessage = error.response.data.details.join ? error.response.data.details.join(", ") : error.response.data.details;
             } else if (error.message) {
                 errorMessage = error.message;
             }
@@ -176,8 +242,6 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
             e.stopPropagation();
         }
 
-        console.log("🔍 Closing modal");
-
         setFormData({
             firstName: "",
             lastName: "",
@@ -193,16 +257,13 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
         onClose();
     };
 
+    // Early return si el modal no está abierto (sin logs para evitar spam en consola)
     if (!isOpen) {
-        console.log("🔍 Modal not open, isOpen:", isOpen);
-        console.log("🔍 institutionId:", institutionId);
         return null;
     }
 
-    console.log("🔍 Modal rendering, isOpen:", isOpen);
-    console.log("🔍 institutionId:", institutionId);
-
-    return (
+    // Renderizar el modal usando Portal para evitar problemas de form anidados
+    const modalContent = (
         <div
             className="fixed inset-0 z-50 overflow-y-auto"
             style={{ zIndex: 9999 }}
@@ -367,8 +428,8 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
                                     disabled={loading}
                                 >
                                     <option value="">Seleccionar</option>
-                                    <option value="MASCULINO">Masculino</option>
-                                    <option value="FEMENINO">Femenino</option>
+                                    <option value="M">Masculino</option>
+                                    <option value="F">Femenino</option>
                                 </select>
                                 {errors.gender && (
                                     <p className="mt-1 text-sm text-red-600">{errors.gender}</p>
@@ -435,6 +496,9 @@ export function CreateStudentModal({ isOpen, onClose, onStudentCreated, institut
             </div>
         </div>
     );
+
+    // Usar createPortal para renderizar fuera del árbol DOM del formulario padre
+    return createPortal(modalContent, document.body);
 }
 
 CreateStudentModal.propTypes = {

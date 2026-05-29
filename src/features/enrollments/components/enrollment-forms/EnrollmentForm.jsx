@@ -66,31 +66,27 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       // Si el usuario tiene institución asignada, crear enrollment con esa institución
       const newFormData = createEmptyEnrollment(user.institutionId);
       setFormData(newFormData);
-      // Notificar al componente padre sobre los datos iniciales
+      // Notificar al componente padre sobre los datos iniciales (sin causar re-renders)
       if (onFormDataChange) {
-        onFormDataChange(newFormData);
+        setTimeout(() => onFormDataChange(newFormData), 0);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enrollment, hasUserInstitution, user?.institutionId]);
 
-  const handleMultipleChanges = (updates) => {
-    setFormData((prevData) => {
-      const updatedData = { ...prevData, ...updates };
+  const handleChange = (field, value) => {
+    setFormData(prevData => {
+      const updatedData = { ...prevData, [field]: value };
       
+      // Notificar al componente padre sobre los cambios (usando el estado actualizado)
       if (onFormDataChange) {
-        // Usar setTimeout para evitar advertencias de React al llamar a un callback durante la renderización/actualización de estado
+        // Usar setTimeout para evitar actualizaciones durante el render
         setTimeout(() => onFormDataChange(updatedData), 0);
       }
       
       return updatedData;
     });
     
-    Object.keys(updates).forEach(clearFieldError);
-  };
-
-  const handleChange = (field, value) => {
-    handleMultipleChanges({ [field]: value });
+    clearFieldError(field);
   };
 
   const handleSubmit = async (e) => {
@@ -107,7 +103,7 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-6">
       {/* Campo informativo de institución */}
       {hasUserInstitution && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -130,8 +126,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       )}
 
       {/* Información del Estudiante */}
-      <div className="pb-5 border-b border-gray-100">
-        <h3 className="text-lg font-medium text-gray-900 mb-6">Información del Estudiante</h3>
+      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información del Estudiante</h3>
 
         <div className="space-y-4">
           <div>
@@ -141,22 +137,57 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
             <EnhancedStudentSelector
               value={formData.studentId}
               onChange={(studentId, studentData) => {
-                const updates = { studentId };
-                
-                // Auto-completar edad si el estudiante tiene fecha de nacimiento
-                if (studentData?.dateOfBirth) {
-                  const age = calculateAge(studentData.dateOfBirth);
-                  if (age) {
-                    updates.studentAge = age;
+                // Validar que tenemos un studentId válido
+                if (!studentId) {
+                  // Si se deselecciona, limpiar todos los campos relacionados
+                  setFormData(prevData => {
+                    const updatedData = {
+                      ...prevData,
+                      studentId: "",
+                      studentAge: null,
+                      ageGroup: "",
+                    };
                     
-                    // Auto-seleccionar grupo de edad basado en la edad calculada
-                    if (age === 3) updates.ageGroup = "3 años";
-                    else if (age === 4) updates.ageGroup = "4 años";
-                    else if (age === 5) updates.ageGroup = "5 años";
-                  }
+                    if (onFormDataChange) {
+                      setTimeout(() => onFormDataChange(updatedData), 0);
+                    }
+                    
+                    return updatedData;
+                  });
+                  clearFieldError("studentId");
+                  return;
                 }
                 
-                handleMultipleChanges(updates);
+                // Actualizar el formData con todos los cambios en una sola operación
+                setFormData(prevData => {
+                  const updatedData = { ...prevData, studentId };
+                  
+                  // Auto-completar edad si el estudiante tiene fecha de nacimiento
+                  if (studentData?.dateOfBirth) {
+                    const age = calculateAge(studentData.dateOfBirth);
+                    if (age !== null && age >= 2 && age <= 7) {
+                      updatedData.studentAge = age;
+                      
+                      // Auto-seleccionar grupo de edad basado en la edad calculada
+                      if (age === 3) {
+                        updatedData.ageGroup = "3 años";
+                      } else if (age === 4) {
+                        updatedData.ageGroup = "4 años";
+                      } else if (age === 5) {
+                        updatedData.ageGroup = "5 años";
+                      }
+                    }
+                  }
+                  
+                  // Notificar al componente padre sobre los cambios
+                  if (onFormDataChange) {
+                    setTimeout(() => onFormDataChange(updatedData), 0);
+                  }
+                  
+                  return updatedData;
+                });
+                
+                clearFieldError("studentId");
               }}
               institutionId={formData.institutionId}
               disabled={isLoading}
@@ -206,8 +237,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       </div>
 
       {/* Información del Aula */}
-      <div className="py-5 border-b border-gray-100">
-        <h3 className="text-lg font-medium text-gray-900 mb-6">Información del Aula</h3>
+      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información del Aula</h3>
 
         <div className="space-y-4">
           <div>
@@ -228,8 +259,8 @@ export function EnrollmentForm({ enrollment, onSubmit, onCancel, isLoading = fal
       </div>
 
       {/* Información Académica */}
-      <div className="pt-5">
-        <h3 className="text-lg font-medium text-gray-900 mb-6">Información Académica</h3>
+      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Información Académica</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
