@@ -15,331 +15,271 @@ export function useEnrollments() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchAll = useCallback(async () => {
+  // ==============================
+  // 🔹 HELPERS REUTILIZABLES
+  // ==============================
+
+  const execute = async (fn) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await enrollmentService.getAll();
-      const data = isSuccessResponse(response) ? extractData(response) : response;
-      // Ordenar por fecha de creación descendente (más reciente primero)
-      const sortedData = Array.isArray(data) 
-        ? data.sort((a, b) => {
-            const dateA = new Date(a.enrollmentDate || a.createdAt || 0);
-            const dateB = new Date(b.enrollmentDate || b.createdAt || 0);
-            return dateB - dateA; // Descendente
-          })
-        : [];
-      setEnrollments(sortedData);
-      return sortedData;
+      return await fn();
     } catch (err) {
       setError(err);
       alertApiError(err);
-      return [];
+      throw err;
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
-  const fetchByStudent = useCallback(async (studentId) => {
-    setLoading(true);
-    setError(null);
-    try {
+  const sortEnrollments = (data) => {
+    return [...data].sort((a, b) => {
+      const dateA = new Date(a.enrollmentDate || a.createdAt || 0);
+      const dateB = new Date(b.enrollmentDate || b.createdAt || 0);
+      return dateB - dateA;
+    });
+  };
+
+  const enrichEnrollmentsWithStudents = async (data) => {
+    let enrichedData = Array.isArray(data) ? data : [];
+
+    const needsEnrichment = enrichedData.some(
+      (e) => e.studentId && !e.studentFullName
+    );
+
+    if (!needsEnrichment) return enrichedData;
+
+    console.log("🔄 Enriqueciendo matrículas...");
+
+    const studentIds = [
+      ...new Set(
+        enrichedData.filter((e) => e.studentId).map((e) => e.studentId)
+      ),
+    ];
+
+    const studentDataPromises = studentIds.map(async (studentId) => {
+      try {
+        const res = await studentService.getById(studentId);
+        const student = isSuccessResponse(res) ? extractData(res) : res;
+        return { id: studentId, data: student };
+      } catch {
+        return { id: studentId, data: null };
+      }
+    });
+
+    const studentsDataArray = await Promise.all(studentDataPromises);
+    const studentsMap = new Map(
+      studentsDataArray.map((s) => [s.id, s.data])
+    );
+
+    return enrichedData.map((enrollment) => {
+      const student = studentsMap.get(enrollment.studentId);
+      if (!student) return enrollment;
+
+      return {
+        ...enrollment,
+        studentFullName:
+          student.fullName ||
+          `${student.firstName || ""} ${student.paternalLastName || ""} ${student.maternalLastName || ""}`.trim() ||
+          null,
+        studentDocumentNumber: student.documentNumber || null,
+        student,
+      };
+    });
+  };
+
+  const mapEnrollmentError = (error, fallback) => {
+    let msg = fallback;
+
+    if (error.response?.data?.message) msg = error.response.data.message;
+    else if (error.response?.data?.error) msg = error.response.data.error;
+    else if (error.message) msg = error.message;
+
+    if (msg.includes("Student") || msg.includes("estudiante"))
+      return "El estudiante no existe o no está activo";
+    if (msg.includes("Institution") || msg.includes("institución"))
+      return "La institución no es válida";
+    if (msg.includes("Duplicate") || msg.includes("duplicado"))
+      return "El estudiante ya está matriculado";
+    if (msg.includes("Classroom") || msg.includes("aula"))
+      return "El aula no pertenece a la institución";
+
+    return msg;
+  };
+
+  // ==============================
+  // 🔹 FETCHES
+  // ==============================
+
+  const fetchAll = useCallback(() =>
+    execute(async () => {
+      const response = await enrollmentService.getAll();
+      let data = isSuccessResponse(response)
+        ? extractData(response)
+        : response;
+
+      data = await enrichEnrollmentsWithStudents(data);
+      data = sortEnrollments(data);
+
+      setEnrollments(data);
+      return data;
+    }), []);
+
+  const fetchByStudent = useCallback((studentId) =>
+    execute(async () => {
       const response = await enrollmentService.getByStudent(studentId);
-      const data = isSuccessResponse(response) ? extractData(response) : response;
+      const data = isSuccessResponse(response)
+        ? extractData(response)
+        : response;
+
       setEnrollments(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err);
-      alertApiError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    }), []);
 
-  const fetchByAcademicPeriod = useCallback(async (periodId) => {
-    setLoading(true);
-    setError(null);
-    try {
-      // Nota: El endpoint BY_PERIOD no existe en el backend actual
-      // Se debe filtrar del lado del cliente o agregar el endpoint al backend
+  const fetchByAcademicPeriod = useCallback((periodId) =>
+    execute(async () => {
       const response = await enrollmentService.getAll();
-      const data = isSuccessResponse(response) ? extractData(response) : response;
-      const filtered = Array.isArray(data) 
-        ? data.filter(enrollment => enrollment.academicPeriodId === periodId)
-        : [];
-      setEnrollments(filtered);
-    } catch (err) {
-      setError(err);
-      alertApiError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      const data = isSuccessResponse(response)
+        ? extractData(response)
+        : response;
 
-  const fetchByInstitution = useCallback(async (institutionId) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await enrollmentService.getByInstitution(institutionId);
-      const data = isSuccessResponse(response) ? extractData(response) : response;
-      // Ordenar por fecha de creación descendente (más reciente primero)
-      const sortedData = Array.isArray(data)
-        ? data.sort((a, b) => {
-            const dateA = new Date(a.enrollmentDate || a.createdAt || 0);
-            const dateB = new Date(b.enrollmentDate || b.createdAt || 0);
-            return dateB - dateA; // Descendente
-          })
+      const filtered = Array.isArray(data)
+        ? data.filter((e) => e.academicPeriodId === periodId)
         : [];
-      setEnrollments(sortedData);
-    } catch (err) {
-      setError(err);
-      alertApiError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      setEnrollments(filtered);
+    }), []);
+
+  const fetchByInstitution = useCallback((institutionId) =>
+    execute(async () => {
+      const response = await enrollmentService.getByInstitution(institutionId);
+      let data = isSuccessResponse(response)
+        ? extractData(response)
+        : response;
+
+      data = await enrichEnrollmentsWithStudents(data);
+      data = sortEnrollments(data);
+
+      setEnrollments(data);
+    }), []);
 
   const fetchById = useCallback(async (id) => {
     try {
       const response = await enrollmentService.getById(id);
-      return isSuccessResponse(response) ? extractData(response) : response;
+      return isSuccessResponse(response)
+        ? extractData(response)
+        : response;
     } catch (err) {
       alertApiError(err);
       throw err;
     }
   }, []);
 
+  // ==============================
+  // 🔹 CREATE / UPDATE
+  // ==============================
+
+  const syncStudentClassroom = async (payload) => {
+    if (payload.studentId && payload.classroomId) {
+      try {
+        await studentService.update(payload.studentId, {
+          classroomId: payload.classroomId,
+          institutionId: payload.institutionId,
+        });
+      } catch (err) {
+        console.error("❌ Error sincronizando estudiante:", err);
+      }
+    }
+  };
+
   const createEnrollment = useCallback(async (payload) => {
-    console.log("📤 Payload enviado al backend:", payload);
     try {
       const response = await enrollmentService.create(payload);
-      
-      // Actualizar el aula en el registro del estudiante
-      if (payload.studentId && payload.classroomId) {
-        try {
-          console.log(`🔄 Sincronizando aula del estudiante ${payload.studentId} -> ${payload.classroomId}`);
-          await studentService.update(payload.studentId, { 
-            classroomId: payload.classroomId,
-            institutionId: payload.institutionId 
-          });
-          console.log("✅ Aula e institución del estudiante actualizadas exitosamente");
-        } catch (studentError) {
-          console.error("❌ Error al actualizar el aula del estudiante:", studentError);
-        }
-      } else {
-        console.warn("⚠️ No se pudo sincronizar el aula del estudiante: studentId o classroomId ausentes", {
-          studentId: payload.studentId,
-          classroomId: payload.classroomId
-        });
-      }
+
+      await syncStudentClassroom(payload);
 
       alertCreated("Matrícula");
       return response;
     } catch (error) {
-      console.error("❌ Error al crear matrícula:", error);
-      
-      // Extraer mensaje de error del backend
-      let errorMessage = "Error al crear la matrícula";
-      
-      if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.response?.data?.error) {
-        errorMessage = error.response.data.error;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      
-      // Mensajes específicos según el tipo de error
-      if (errorMessage.includes("Student") || errorMessage.includes("estudiante")) {
-        errorMessage = "El estudiante seleccionado no existe o no está activo";
-      } else if (errorMessage.includes("Institution") || errorMessage.includes("institución")) {
-        errorMessage = "La institución o el aula seleccionada no existe o no está activa";
-      } else if (errorMessage.includes("Duplicate") || errorMessage.includes("duplicado")) {
-        errorMessage = "El estudiante ya está matriculado en esta institución";
-      } else if (errorMessage.includes("Classroom") || errorMessage.includes("aula")) {
-        errorMessage = "El aula seleccionada no existe o no pertenece a la institución";
-      }
-      
-      alertApiError(new Error(errorMessage));
+      const msg = mapEnrollmentError(error, "Error al crear matrícula");
+      alertApiError(new Error(msg));
       throw error;
     }
   }, []);
 
   const updateEnrollment = useCallback(async (id, payload) => {
-    console.log("📤 Actualizando matrícula ID:", id);
-    console.log("📤 Payload de actualización:", payload);
-    console.log("📤 classroomId en actualización:", payload.classroomId);
-    
     try {
       const response = await enrollmentService.update(id, payload);
-      
-      // Actualizar el aula en el registro del estudiante si se proporcionó en el payload
-      // Usar payload.studentId si está presente, de lo contrario intentar obtenerlo si es necesario
-      const studentIdToUpdate = payload.studentId;
-      
-      if (studentIdToUpdate && payload.classroomId) {
-        try {
-          console.log(`🔄 Sincronizando aula del estudiante ${studentIdToUpdate} -> ${payload.classroomId}`);
-          await studentService.update(studentIdToUpdate, { 
-            classroomId: payload.classroomId,
-            institutionId: payload.institutionId
-          });
-          console.log("✅ Aula e institución del estudiante actualizadas exitosamente");
-        } catch (studentError) {
-          console.error("❌ Error al actualizar el aula del estudiante:", studentError);
-        }
-      } else if (payload.classroomId) {
-        console.warn("⚠️ No se pudo actualizar el aula del estudiante: studentId no presente en el payload de actualización", payload);
-      }
+
+      await syncStudentClassroom(payload);
 
       alertUpdated("Matrícula");
-      console.log("✅ Matrícula actualizada exitosamente:", response);
       return response;
     } catch (error) {
-      console.error("❌ Error al actualizar matrícula:", error);
-      
-      // Extraer mensaje de error del backend
-      let errorMessage = "Error al actualizar la matrícula";
-      
-      if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.response?.data?.error) {
-        errorMessage = error.response.data.error;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      
-      // Mensajes específicos según el tipo de error
-      if (errorMessage.includes("Classroom") || errorMessage.includes("aula")) {
-        errorMessage = "El aula seleccionada no existe o no pertenece a la institución";
-      } else if (errorMessage.includes("Institution") || errorMessage.includes("institución")) {
-        errorMessage = "La institución seleccionada no existe o no está activa";
-      } else if (errorMessage.includes("Student") || errorMessage.includes("estudiante")) {
-        errorMessage = "El estudiante seleccionado no existe o no está activo";
-      }
-      
-      alertApiError(new Error(errorMessage));
+      const msg = mapEnrollmentError(error, "Error al actualizar matrícula");
+      alertApiError(new Error(msg));
       throw error;
     }
   }, []);
+
+  // ==============================
+  // 🔹 DELETE / STATUS
+  // ==============================
 
   const deleteEnrollment = useCallback(async (id) => {
     try {
       const confirm = await alertConfirmDelete("matrícula");
       if (!confirm.isConfirmed) return null;
-      
-      console.log(`🗑️ Intentando eliminar matrícula con ID: ${id}`);
+
       await enrollmentService.delete(id);
       alertDeleted("Matrícula");
-      console.log(`✅ Matrícula ${id} eliminada exitosamente`);
+
       return true;
     } catch (err) {
-      console.error("❌ Error al eliminar matrícula:", {
-        id,
-        status: err.response?.status,
-        statusText: err.response?.statusText,
-        data: err.response?.data,
-        message: err.message
-      });
-      
-      // Manejo específico de errores
-      let errorMessage = "Error al eliminar la matrícula";
-      if (err.response?.status === 500) {
-        errorMessage = "Error interno del servidor. La matrícula podría estar siendo utilizada en otros registros o hay un problema en el servidor.";
-      } else if (err.response?.status === 404) {
-        errorMessage = "La matrícula no fue encontrada. Podría haber sido eliminada por otro usuario.";
-      } else if (err.response?.status === 403) {
-        errorMessage = "No tiene permisos para eliminar esta matrícula.";
-      } else if (err.response?.status === 409) {
-        errorMessage = "No se puede eliminar la matrícula porque está siendo utilizada en otros registros.";
-      } else if (err.response?.data?.message) {
-        errorMessage = err.response.data.message;
-      } else if (err.message) {
-        errorMessage = err.message;
-      }
-      
-      alertApiError(new Error(errorMessage));
+      let msg = "Error al eliminar la matrícula";
+
+      if (err.response?.status === 500)
+        msg = "Error interno del servidor";
+      else if (err.response?.status === 404)
+        msg = "No encontrada";
+      else if (err.response?.status === 403)
+        msg = "Sin permisos";
+      else if (err.response?.status === 409)
+        msg = "Está en uso";
+
+      alertApiError(new Error(msg));
       return false;
     }
   }, []);
 
-  const restoreEnrollment = useCallback(async (id) => {
-    // Nota: El endpoint RESTORE no existe en el backend actual
-    // El backend solo soporta soft delete, no restore
-    console.warn("Restore functionality not implemented in backend");
-    alertApiError(new Error("La funcionalidad de restaurar no está implementada en el backend"));
+  const restoreEnrollment = useCallback(async () => {
+    alertApiError(new Error("No implementado en backend"));
     return false;
   }, []);
 
   const activateEnrollment = useCallback(async (id) => {
     try {
-      console.log(`🔄 Activando matrícula con ID: ${id}`);
       await enrollmentService.activate(id);
-      
-      // Mostrar mensaje de éxito personalizado
       alertUpdated("Matrícula activada");
-      
-      console.log(`✅ Matrícula ${id} activada exitosamente`);
       return true;
     } catch (err) {
-      console.error("❌ Error al activar matrícula:", {
-        id,
-        status: err.response?.status,
-        statusText: err.response?.statusText,
-        data: err.response?.data,
-        message: err.message
-      });
-      
-      let errorMessage = "Error al activar la matrícula";
-      if (err.response?.status === 404) {
-        errorMessage = "La matrícula no fue encontrada.";
-      } else if (err.response?.status === 400) {
-        errorMessage = "La matrícula no se puede activar. Verifique que esté en estado PENDING.";
-      } else if (err.response?.data?.message) {
-        errorMessage = err.response.data.message;
-      } else if (err.message) {
-        errorMessage = err.message;
-      }
-      
-      alertApiError(new Error(errorMessage));
+      alertApiError(err);
       return false;
     }
   }, []);
 
   const setPendingEnrollment = useCallback(async (id) => {
     try {
-      console.log(`🔄 Cambiando matrícula a pendiente con ID: ${id}`);
       await enrollmentService.setPending(id);
-      
-      // Mostrar mensaje de éxito personalizado
-      alertUpdated("Matrícula cambiada a pendiente");
-      
-      console.log(`✅ Matrícula ${id} cambiada a pendiente exitosamente`);
+      alertUpdated("Matrícula pendiente");
       return true;
     } catch (err) {
-      console.error("❌ Error al cambiar matrícula a pendiente:", {
-        id,
-        status: err.response?.status,
-        statusText: err.response?.statusText,
-        data: err.response?.data,
-        message: err.message
-      });
-      
-      let errorMessage = "Error al cambiar la matrícula a pendiente";
-      if (err.response?.status === 404) {
-        errorMessage = "La matrícula no fue encontrada.";
-      } else if (err.response?.status === 400) {
-        errorMessage = "La matrícula no se puede cambiar a pendiente. Verifique que esté en estado INACTIVE.";
-      } else if (err.response?.data?.message) {
-        errorMessage = err.response.data.message;
-      } else if (err.message) {
-        errorMessage = err.message;
-      }
-      
-      alertApiError(new Error(errorMessage));
+      alertApiError(err);
       return false;
     }
   }, []);
 
+  // ==============================
   return {
     enrollments,
     loading,
