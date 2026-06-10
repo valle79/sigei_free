@@ -4,6 +4,7 @@ import { Plus, Heart, RefreshCw, SlidersHorizontal, FileText, ChevronDown, Chevr
 import { useAuth } from "@/core/auth/AuthContext";
 import { useSpecialNeedsSupport } from "../hooks/useSpecialNeedsSupport";
 import SpecialNeedsSupportTable from "../components/SpecialNeedsSupportTable";
+import MessageModal from "@/shared/components/ui/MessageModal";
 import { ROUTES } from "@/router";
 
 function Button({ variant = "primary", size = "md", icon: Icon, onClick, loading, children, className = "" }) {
@@ -205,6 +206,9 @@ export default function SpecialNeedsSupportPage() {
      const [statusMode, setStatusMode] = useState("active");
      const [showAdvanced, setShowAdvanced] = useState(false);
      const [advancedFilters, setAdvancedFilters] = useState(EMPTY_FILTERS);
+     
+     const [isMessageModalOpen, setIsMessageModalOpen] = useState(false);
+     const [selectedSupportForMessage, setSelectedSupportForMessage] = useState(null);
 
      useEffect(() => {
           fetchAll();
@@ -243,6 +247,11 @@ export default function SpecialNeedsSupportPage() {
 
      function handleView(support) {
           navigate(`/psicologo/atenciones/view/${support.id}`);
+     }
+
+     function handleMessage(support) {
+          setSelectedSupportForMessage(support);
+          setIsMessageModalOpen(true);
      }
 
      async function handleDelete(id) {
@@ -428,6 +437,7 @@ export default function SpecialNeedsSupportPage() {
                               supports={filteredSupports}
                               onView={handleView}
                               onEdit={handleEdit}
+                              onMessage={handleMessage}
                               onDelete={handleDelete}
                               onRestore={handleRestore}
                               onHardDelete={handleHardDelete}
@@ -435,6 +445,26 @@ export default function SpecialNeedsSupportPage() {
                          />
                     )}
                </div>
+
+               {/* Modal de Mensaje */}
+               <MessageModal
+                    isOpen={isMessageModalOpen}
+                    onClose={() => {
+                         setIsMessageModalOpen(false);
+                         setSelectedSupportForMessage(null);
+                    }}
+                    eventData={
+                         selectedSupportForMessage
+                              ? {
+                                     eventType: "INSTITUCIONAL",
+                                     title: `Plan de Soporte para ${selectedSupportForMessage.studentName}`,
+                                     startDate: new Date().toISOString(),
+                                }
+                              : null
+                    }
+                    institutionId={user?.institutionId}
+                    whatsappConnected={true} // Asumimos true o se debe obtener del contexto/backend
+               />
           </div>
      );
 }

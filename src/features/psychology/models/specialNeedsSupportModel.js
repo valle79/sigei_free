@@ -35,6 +35,10 @@ export function createEmptySupport() {
           progressNotes: "",
           lastReviewDate: "",
           nextReviewDate: "",
+          notificationChannels: [],
+          customMessage: "",
+          notifyParents: false,
+          sendImmediately: false,
           status: SUPPORT_STATUS.ACTIVE,
      };
 }
@@ -56,6 +60,10 @@ export function formatSupportForApi(support) {
           progressNotes: support.progressNotes || undefined,
           lastReviewDate: support.lastReviewDate || undefined,
           nextReviewDate: support.nextReviewDate || undefined,
+          notificationChannels: support.notificationChannels || [],
+          customMessage: support.customMessage || undefined,
+          notifyParents: support.notifyParents || false,
+          sendImmediately: support.sendImmediately || false,
      };
 }
 
@@ -77,6 +85,10 @@ export function parseSupportFromApi(apiData) {
           progressNotes: apiData.progressNotes || "",
           lastReviewDate: apiData.lastReviewDate || "",
           nextReviewDate: apiData.nextReviewDate || "",
+          notificationChannels: apiData.notificationChannels || [],
+          customMessage: apiData.customMessage || "",
+          notifyParents: apiData.notifyParents || false,
+          sendImmediately: apiData.sendImmediately || false,
           createdAt: apiData.createdAt || null,
           updatedAt: apiData.updatedAt || null,
           status: apiData.status === "A" || apiData.status === "ACTIVE" ? "ACTIVE" : "INACTIVE",

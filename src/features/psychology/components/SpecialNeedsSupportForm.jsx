@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, X, BookOpen, Heart, FileText, Layers } from "lucide-react";
+import { Plus, X, BookOpen, Heart, FileText, Layers, Bell } from "lucide-react";
 import { SUPPORT_TYPES } from "../models/specialNeedsSupportModel";
 
 function Input({ label, value, onChange, type = "text", required = false, disabled = false }) {
@@ -317,6 +317,91 @@ export default function SpecialNeedsSupportForm({
                               onChange={(e) => handleChange("nextReviewDate", e.target.value)}
                               disabled={readOnly}
                          />
+                    </div>
+               </div>
+
+               {/* Sección 5: Notificaciones */}
+               <div className="bg-blue-50 p-5 border border-blue-100 rounded-xl space-y-4">
+                    <h3 className="text-sm font-bold text-blue-900 border-b border-blue-200 pb-2 flex items-center gap-2">
+                         <Bell className="w-4 h-4 text-blue-600" />
+                         Configuración de Notificaciones
+                    </h3>
+                    
+                    <div className="space-y-3">
+                         <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-2 border border-blue-200 rounded-lg shadow-sm w-fit hover:bg-blue-50 transition-colors">
+                              <input
+                                   type="checkbox"
+                                   checked={support.notifyParents || false}
+                                   onChange={(e) => handleChange("notifyParents", e.target.checked)}
+                                   disabled={readOnly}
+                                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                              />
+                              <span className="text-sm font-semibold text-blue-900">Notificar a los apoderados / padres de familia</span>
+                         </label>
+
+                         {support.notifyParents && (
+                              <div className="pl-6 space-y-4 border-l-2 border-blue-200 ml-2 mt-2">
+                                   <div className="space-y-2">
+                                        <label className="block text-xs font-semibold text-gray-700">Canales de envío</label>
+                                        <div className="flex gap-4">
+                                             <label className="flex items-center gap-2 cursor-pointer">
+                                                  <input
+                                                       type="checkbox"
+                                                       checked={support.notificationChannels?.includes("EMAIL")}
+                                                       onChange={(e) => {
+                                                            const channels = new Set(support.notificationChannels || []);
+                                                            if (e.target.checked) channels.add("EMAIL");
+                                                            else channels.delete("EMAIL");
+                                                            handleChange("notificationChannels", Array.from(channels));
+                                                       }}
+                                                       disabled={readOnly}
+                                                       className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                                  />
+                                                  <span className="text-sm text-gray-700">Email</span>
+                                             </label>
+                                             <label className="flex items-center gap-2 cursor-pointer">
+                                                  <input
+                                                       type="checkbox"
+                                                       checked={support.notificationChannels?.includes("WHATSAPP")}
+                                                       onChange={(e) => {
+                                                            const channels = new Set(support.notificationChannels || []);
+                                                            if (e.target.checked) channels.add("WHATSAPP");
+                                                            else channels.delete("WHATSAPP");
+                                                            handleChange("notificationChannels", Array.from(channels));
+                                                       }}
+                                                       disabled={readOnly}
+                                                       className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                                  />
+                                                  <span className="text-sm text-gray-700">WhatsApp</span>
+                                             </label>
+                                        </div>
+                                   </div>
+
+                                   <TextArea
+                                        label="Mensaje Personalizado (Opcional)"
+                                        value={support.customMessage || ""}
+                                        onChange={(e) => handleChange("customMessage", e.target.value)}
+                                        rows={2}
+                                        disabled={readOnly}
+                                   />
+                                   <p className="text-xs text-gray-500 -mt-1">
+                                        Si se deja en blanco, se enviará una notificación con el formato estándar.
+                                   </p>
+
+                                   <label className="flex items-center gap-2 cursor-pointer mt-2">
+                                        <input
+                                             type="checkbox"
+                                             checked={support.sendImmediately || false}
+                                             onChange={(e) => handleChange("sendImmediately", e.target.checked)}
+                                             disabled={readOnly}
+                                             className="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500"
+                                        />
+                                        <span className="text-sm font-semibold text-gray-800">
+                                             ¡Enviar notificación en este momento!
+                                        </span>
+                                   </label>
+                              </div>
+                         )}
                     </div>
                </div>
           </div>

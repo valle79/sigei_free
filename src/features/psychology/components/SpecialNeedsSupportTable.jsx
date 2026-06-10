@@ -1,6 +1,6 @@
 import React, { useState as useStateLocal, useRef, useEffect } from "react";
 import ReactDOM from "react-dom";
-import { Eye, Pencil, Trash2, RotateCcw, MoreHorizontal } from "lucide-react";
+import { Eye, Pencil, Trash2, RotateCcw, MoreHorizontal, Send } from "lucide-react";
 import { SUPPORT_STATUS, SUPPORT_TYPES } from "../models/specialNeedsSupportModel";
 
 const SUPPORT_TYPE_INFO = {
@@ -12,7 +12,7 @@ const SUPPORT_TYPE_INFO = {
      CONDUCTUAL:  { label: "Conductual",  color: "bg-rose-100 text-rose-800",     desc: "Apoyo para dificultades de conducta en el entorno escolar." },
 };
 
-function ActionsMenu({ support, onView, onEdit, onDelete, onRestore, onHardDelete, userRole }) {
+function ActionsMenu({ support, onView, onEdit, onMessage, onDelete, onRestore, onHardDelete, userRole }) {
      const [open, setOpen] = useStateLocal(false);
      const [menuPos, setMenuPos] = useStateLocal(null);
      const btnRef = useRef(null);
@@ -48,9 +48,10 @@ function ActionsMenu({ support, onView, onEdit, onDelete, onRestore, onHardDelet
      const items = [
           { icon: Eye,      label: "Ver detalles",  color: "text-blue-600",    onClick: () => { close(); onView(support); } },
           { icon: Pencil,   label: "Editar",        color: "text-yellow-600",  onClick: () => { close(); onEdit(support); } },
+          { icon: Send,     label: "Enviar mensaje", color: "text-emerald-600", onClick: () => { close(); onMessage && onMessage(support); } },
           isActive
                ? { icon: Trash2,    label: "Desactivar",  color: "text-red-500",     onClick: () => { close(); onDelete(support.id); }, divider: true }
-               : { icon: RotateCcw, label: "Reactivar",   color: "text-emerald-600", onClick: () => { close(); onRestore && onRestore(support.id); }, divider: true },
+               : { icon: RotateCcw, label: "Reactivar",   color: "text-gray-600",    onClick: () => { close(); onRestore && onRestore(support.id); }, divider: true },
           ...(userRole === "ADMINISTRADOR"
                ? [{ icon: Trash2, label: "Eliminar permanente", color: "text-red-800", onClick: () => { close(); onHardDelete && onHardDelete(support.id); } }]
                : []),
@@ -104,7 +105,7 @@ function Card({ children, padding = "p-6" }) {
      );
 }
 
-export default function SpecialNeedsSupportTable({ supports, onView, onEdit, onDelete, onRestore, onHardDelete, userRole }) {
+export default function SpecialNeedsSupportTable({ supports, onView, onEdit, onMessage, onDelete, onRestore, onHardDelete, userRole }) {
      const [currentPage, setCurrentPage] = React.useState(1);
      const itemsPerPage = 7;
 
@@ -303,6 +304,7 @@ export default function SpecialNeedsSupportTable({ supports, onView, onEdit, onD
                                                        support={support}
                                                        onView={onView}
                                                        onEdit={onEdit}
+                                                       onMessage={onMessage}
                                                        onDelete={onDelete}
                                                        onRestore={onRestore}
                                                        onHardDelete={onHardDelete}
