@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar, Building2, HelpCircle } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
@@ -24,14 +24,13 @@ const EVAL_TYPE_LIST = [
 function EvalTypeTooltip() {
      const [open, setOpen] = useState(false);
      const [pos, setPos] = useState(null);
-     const ref = useState(null);
-     const btnRef = { current: null };
+     const btnRef = useRef(null);
 
      return (
           <span className="relative inline-flex items-center">
                <button
                     type="button"
-                    ref={el => { btnRef.current = el; }}
+                    ref={btnRef}
                     onMouseEnter={() => {
                          if (!btnRef.current) return;
                          const r = btnRef.current.getBoundingClientRect();
@@ -54,13 +53,10 @@ function EvalTypeTooltip() {
 
 function EvalTypePopover({ x, y, onClose }) {
      const [style, setStyle] = useState({ opacity: 0 });
-     const ref = { current: null };
-
-     useEffect(() => {
-          const el = document.getElementById("__eval_type_popover__");
-          if (!el) return;
-          const w = el.offsetWidth;
-          const h = el.offsetHeight;
+     const popoverRef = useCallback((node) => {
+          if (!node) return;
+          const w = node.offsetWidth;
+          const h = node.offsetHeight;
           const left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8));
           const top  = y - h - 10;
           setStyle({ left, top: top < 8 ? y + 24 : top, opacity: 1 });
@@ -68,7 +64,7 @@ function EvalTypePopover({ x, y, onClose }) {
 
      return (
           <div
-               id="__eval_type_popover__"
+               ref={popoverRef}
                onMouseLeave={onClose}
                style={{ position: "fixed", zIndex: 9999, pointerEvents: "none", ...style }}
                className="w-72 bg-white border border-gray-200 rounded-xl shadow-2xl p-3 transition-opacity duration-100"
@@ -221,7 +217,7 @@ export default function NewEvaluationPage() {
                     if (fullName) setFormData(prev => ({ ...prev, evaluatorName: fullName }));
                });
           }
-     }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+     }, [user]);
      const [loading, setLoading] = useState(false);
 
      const steps = [
@@ -317,7 +313,7 @@ export default function NewEvaluationPage() {
                suggested = "SEGUIMIENTO";
           }
           setFormData(f => ({ ...f, evaluationType: suggested }));
-     }, [evaluations, formData.studentId]); // eslint-disable-line react-hooks/exhaustive-deps
+     }, [evaluations, formData.studentId]);
 
      function validateStep1() {
           const requiredFields = [

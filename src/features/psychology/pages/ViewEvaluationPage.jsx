@@ -13,7 +13,7 @@ import { formatDateToSpanish } from "../utils/dateFormatter";
 import { exportStudentPDF } from "../utils/studentPdfExport";
 import { logView } from "../utils/auditLog";
 import AuditLogModal from "../components/AuditLogModal";
-import { getEvaluatorName } from "../utils/evaluatorHelper";
+import { getEvaluatorName, getEvaluatorId } from "../utils/evaluatorHelper";
 
 /* ── constants ─────────────────────────────────────────────────────────────── */
 
@@ -54,7 +54,8 @@ function Divider() {
 
 /* ── layout blocks ─────────────────────────────────────────────────────────── */
 
-function Section({ title, icon: Icon, children, action }) {
+function Section({ title, icon, children, action }) {
+     const Icon = icon;
      return (
           <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 bg-gray-50/60">
@@ -80,7 +81,8 @@ function Field({ label, value, placeholder = "—" }) {
      );
 }
 
-function DevCard({ icon: Icon, label, value, colors }) {
+function DevCard({ icon, label, value, colors }) {
+     const Icon = icon;
      const text = value ? capitalize(value) : null;
      return (
           <div className={`rounded-lg border p-4 ${colors.bg} ${colors.border}`}>
@@ -126,23 +128,28 @@ export default function ViewEvaluationPage() {
      const { fetchById, deleteEvaluation, restoreEvaluation, hardDeleteEvaluation } = usePsychology(user);
      const [ev, setEv] = useState(null);
      const [loading, setLoading] = useState(true);
-     const [auditOpen, setAuditOpen] = useState(false);
-     const auditLogged = useRef(false);
+      const [auditOpen, setAuditOpen] = useState(false);
+      const [canEdit, setCanEdit] = useState(false);
+      const auditLogged = useRef(false);
 
-     useEffect(() => { auditLogged.current = false; load(); }, [id]);
+     useEffect(() => { auditLogged.current = false; load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
      async function load() {
           setLoading(true);
           try {
-               const data = await fetchById(id);
-               if (data) {
-                    setEv(data);
-                    // Registrar acceso solo una vez por montaje
-                    if (!auditLogged.current) {
-                         auditLogged.current = true;
-                         logView(id, data.studentName, getEvaluatorName(user));
-                    }
-               } else navigate("/psicologo/evaluaciones");
+                const data = await fetchById(id);
+                if (data) {
+                     setEv(data);
+                     const currentUserId = getEvaluatorId(user);
+                     const isOwner = String(data.evaluatedBy) === String(currentUserId);
+                     const isAdmin = role === "ADMINISTRADOR";
+                     setCanEdit(isOwner || isAdmin);
+                     // Registrar acceso solo una vez por montaje
+                     if (!auditLogged.current) {
+                          auditLogged.current = true;
+                          logView(id, data.studentName, getEvaluatorName(user));
+                     }
+                } else navigate("/psicologo/evaluaciones");
           } catch { navigate("/psicologo/evaluaciones"); }
           finally { setLoading(false); }
      }
@@ -250,26 +257,30 @@ export default function ViewEvaluationPage() {
                                    >
                                         <Eye className="w-3.5 h-3.5" />
                                         Auditoría
-                                   </button>
-                                   <button
-                                        onClick={() => navigate(`/psicologo/evaluaciones/edit/${id}`)}
-                                        className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm"
-                                   >
-                                        <Edit3 className="w-3.5 h-3.5" />
-                                        Editar
-                                   </button>
-                                   <button
-                                        onClick={handleDelete}
-                                        className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors border ${
-                                             isActive
-                                                  ? "bg-white hover:bg-red-50 text-red-600 border-gray-200 hover:border-red-200"
-                                                  : "bg-white hover:bg-emerald-50 text-emerald-600 border-gray-200 hover:border-emerald-200"
-                                        }`}
-                                   >
-                                        {isActive ? <AlertTriangle className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                                        {isActive ? "Desactivar" : "Reactivar"}
-                                   </button>
-                                   {role === "ADMINISTRADOR" && (
+                                    </button>
+                                    {canEdit && (
+                                         <button
+                                              onClick={() => navigate(`/psicologo/evaluaciones/edit/${id}`)}
+                                              className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm"
+                                         >
+                                              <Edit3 className="w-3.5 h-3.5" />
+                                              Editar
+                                         </button>
+                                    )}
+                                    {canEdit && (
+                                         <button
+                                              onClick={handleDelete}
+                                              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors border ${
+                                                   isActive
+                                                        ? "bg-white hover:bg-red-50 text-red-600 border-gray-200 hover:border-red-200"
+                                                        : "bg-white hover:bg-emerald-50 text-emerald-600 border-gray-200 hover:border-emerald-200"
+                                              }`}
+                                         >
+                                              {isActive ? <AlertTriangle className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                                              {isActive ? "Desactivar" : "Reactivar"}
+                                         </button>
+                                    )}
+                                    {role === "ADMINISTRADOR" && (
                                         <button
                                              onClick={async () => { await hardDeleteEvaluation(id); navigate("/psicologo/evaluaciones"); }}
                                              className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-red-700 border border-red-200 hover:border-red-400 text-sm font-semibold rounded-lg transition-colors"

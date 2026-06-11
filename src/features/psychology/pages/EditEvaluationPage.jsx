@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar, Building2, HelpCircle } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
@@ -27,12 +27,12 @@ const EVAL_TYPE_LIST = [
 function EvalTypeTooltip() {
      const [open, setOpen] = useState(false);
      const [pos, setPos] = useState(null);
-     const btnRef = { current: null };
+     const btnRef = useRef(null);
      return (
           <span className="relative inline-flex items-center">
                <button
                     type="button"
-                    ref={el => { btnRef.current = el; }}
+                    ref={btnRef}
                     onMouseEnter={() => {
                          if (!btnRef.current) return;
                          const r = btnRef.current.getBoundingClientRect();
@@ -52,18 +52,17 @@ function EvalTypeTooltip() {
 
 function EvalTypePopover({ x, y, onClose }) {
      const [style, setStyle] = useState({ opacity: 0 });
-     useEffect(() => {
-          const el = document.getElementById("__eval_type_popover_edit__");
-          if (!el) return;
-          const w = el.offsetWidth;
-          const h = el.offsetHeight;
+     const popoverRef = useCallback((node) => {
+          if (!node) return;
+          const w = node.offsetWidth;
+          const h = node.offsetHeight;
           const left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8));
           const top  = y - h - 10;
           setStyle({ left, top: top < 8 ? y + 24 : top, opacity: 1 });
      }, [x, y]);
      return (
           <div
-               id="__eval_type_popover_edit__"
+               ref={popoverRef}
                onMouseLeave={onClose}
                style={{ position: "fixed", zIndex: 9999, pointerEvents: "none", ...style }}
                className="w-72 bg-white border border-gray-200 rounded-xl shadow-2xl p-3 transition-opacity duration-100"
@@ -138,8 +137,8 @@ function StepIndicator({ currentStep, steps }) {
 }
 
 export default function EditEvaluationPage() {
-     const { id } = useParams();
-     const { user } = useAuth();
+      const { id } = useParams();
+      const { user, role } = useAuth();
      const navigate = useNavigate();
      const { students, institutions, classrooms, setClassrooms, users, evaluations, updateEvaluation, fetchAll, fetchById, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology(user);
      const [currentStep, setCurrentStep] = useState(1);
@@ -209,15 +208,23 @@ export default function EditEvaluationPage() {
                try {
                     const data = await fetchById(id);
                     if (data) {
-                         // Si evaluatorName es null/vacío/placeholder, autocompletar con el usuario actual
-                         const invalidNames = ["evaluator not found", "sin evaluador", ""];
-                         const nameIsInvalid = !data.evaluatorName || invalidNames.includes(data.evaluatorName.toLowerCase().trim());
-                         if (nameIsInvalid && user) {
-                              data.evaluatorName = getEvaluatorName(user);
-                         }
-                         if (!data.evaluatedBy && user) {
-                              data.evaluatedBy = getEvaluatorId(user);
-                         }
+                          const currentUserId = getEvaluatorId(user);
+                          const isOwner = String(data.evaluatedBy) === String(currentUserId);
+                          const isAdmin = role === "ADMINISTRADOR";
+                          if (!isOwner && !isAdmin) {
+                               alertError("No tienes permiso para editar esta evaluación", "Acceso denegado");
+                               navigate("/psicologo/evaluaciones");
+                               return;
+                          }
+                          // Si evaluatorName es null/vacío/placeholder, autocompletar con el usuario actual
+                          const invalidNames = ["evaluator not found", "sin evaluador", ""];
+                          const nameIsInvalid = !data.evaluatorName || invalidNames.includes(data.evaluatorName.toLowerCase().trim());
+                          if (nameIsInvalid && user) {
+                               data.evaluatorName = getEvaluatorName(user);
+                          }
+                          if (!data.evaluatedBy && user) {
+                               data.evaluatedBy = getEvaluatorId(user);
+                          }
                          setFormData(data);
                          // Set selectedReasonType based on loaded data
                          const matchingReason = commonReasons.find(r => r === data.evaluationReason);
