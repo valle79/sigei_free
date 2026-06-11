@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { alertLoginSuccess, alertLoginError, alertWarning } from "@/shared/components/feedback";
@@ -10,8 +10,14 @@ export default function LoginPage() {
      const [password, setPassword] = useState("");
      const [showPassword, setShowPassword] = useState(false);
      const [isLoading, setIsLoading] = useState(false);
-     const { login } = useAuth();
+     const { login, isAuthenticated, role, loading } = useAuth();
      const navigate = useNavigate();
+
+     useEffect(() => {
+          if (!loading && isAuthenticated && role) {
+               navigate(getRouteByRole(role), { replace: true });
+          }
+     }, [isAuthenticated, role, loading, navigate]);
 
      const handleSubmit = async (e) => {
           e.preventDefault();
