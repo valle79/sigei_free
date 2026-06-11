@@ -27,6 +27,7 @@ export function AuthProvider({ children }) {
           localStorage.removeItem("access_token");
           localStorage.removeItem("refresh_token");
           localStorage.removeItem("user_profile");
+          localStorage.removeItem("sigei_institution_cache");
           setUser(null);
           setRole(null);
      }, []);
