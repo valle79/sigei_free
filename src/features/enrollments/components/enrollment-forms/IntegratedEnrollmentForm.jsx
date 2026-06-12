@@ -52,21 +52,31 @@ export function IntegratedEnrollmentForm({
   };
 
   const handleFormSubmit = (enrollmentData) => {
-    const completeData = {
-      ...enrollmentData,
-      ...documents,
-    };
+    console.log("📤 handleFormSubmit - documents state:", JSON.stringify(documents));
+    console.log("📤 handleFormSubmit - documentUrls state:", JSON.stringify(documentUrls));
+    console.log("📤 handleFormSubmit - enrollmentData keys:", Object.keys(enrollmentData));
 
-    // Agregar URLs de documentos
+    // Partir de los datos básicos del formulario
+    const completeData = { ...enrollmentData };
+
+    // Sobrescribir SOLO los documentos booleanos desde el estado actual de documentos
+    REQUIRED_DOCUMENTS.forEach((doc) => {
+      completeData[doc.key] = documents[doc.key] === true;
+    });
+
+    // Sobrescribir SOLO las URLs de documentos desde el estado actual
     REQUIRED_DOCUMENTS.forEach((doc) => {
       const urlKey = getDocumentUrlKey(doc.key);
-      completeData[urlKey] = documentUrls[doc.key];
+      completeData[urlKey] = documentUrls[doc.key] || null;
     });
+
+    console.log("📤 handleFormSubmit - completeData healthRecord:", completeData.healthRecord, "healthRecordUrl:", completeData.healthRecordUrl);
 
     onSubmit(completeData);
   };
 
   const handleDocumentChange = (docKey, checked) => {
+    console.log(`📄 DocumentChange: ${docKey} -> ${checked}`);
     setDocuments((prev) => ({
       ...prev,
       [docKey]: checked,
@@ -74,6 +84,7 @@ export function IntegratedEnrollmentForm({
   };
 
   const handleDocumentUrlChange = (docKey, url) => {
+    console.log(`📄 DocumentUrlChange: ${docKey} -> ${url}`);
     setDocumentUrls((prev) => ({
       ...prev,
       [docKey]: url,

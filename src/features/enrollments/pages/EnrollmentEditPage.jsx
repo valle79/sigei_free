@@ -51,6 +51,8 @@ export default function EnrollmentEditPage() {
       // Formatear datos para la API
       const payload = formatEnrollmentUpdateForApi(enrollmentData);
 
+      console.log("📤 Enviando payload al PUT /api/v1/enrollments/" + id + ":", JSON.stringify(payload, null, 2));
+
       // Actualizar matrícula
       await updateEnrollment(id, payload);
 

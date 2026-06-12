@@ -2,11 +2,19 @@ import { useEffect } from "react";
 import PropTypes from "prop-types";
 import { X, Download, FileText, ExternalLink } from "lucide-react";
 
+function getExtension(url) {
+  return url.split(".").pop()?.split("?")[0]?.toLowerCase();
+}
+
 function isImageUrl(url) {
   if (!url) return false;
   if (url.includes("/image/upload/")) return true;
-  const ext = url.split(".").pop()?.split("?")[0]?.toLowerCase();
-  return ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"].includes(ext);
+  return ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"].includes(getExtension(url));
+}
+
+function isRawUrl(url) {
+  if (!url) return false;
+  return url.includes("/raw/upload/") && !url.includes("/image/upload/");
 }
 
 export function DocumentPreviewModal({ isOpen, onClose, url, title }) {
@@ -24,6 +32,8 @@ export function DocumentPreviewModal({ isOpen, onClose, url, title }) {
   if (!isOpen || !url) return null;
 
   const isImage = isImageUrl(url);
+  const isRaw = isRawUrl(url);
+  const isPdf = isRaw && getExtension(url) === "pdf";
   const fileName = title || url.split("/").pop()?.split("?")[0] || "Documento";
 
   return (
@@ -84,6 +94,38 @@ export function DocumentPreviewModal({ isOpen, onClose, url, title }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors shadow-sm text-sm font-medium"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Abrir documento completo
+              </a>
+            </div>
+          ) : isPdf ? (
+            <div className="flex flex-col items-center gap-4 w-full h-full">
+              <object
+                data={url}
+                type="application/pdf"
+                className="w-full min-h-[75vh] rounded-lg border-0"
+              >
+                <div className="flex flex-col items-center justify-center text-gray-500 py-12">
+                  <FileText className="h-16 w-16 mb-4 text-gray-300" />
+                  <p className="text-lg font-medium text-gray-700 mb-1">El navegador no pudo renderizar el PDF</p>
+                  <p className="text-sm text-gray-400 mb-6">Haz clic abajo para abrirlo</p>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-md"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Abrir documento
+                  </a>
+                </div>
+              </object>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors shadow-sm text-sm font-medium flex-shrink-0"
               >
                 <ExternalLink className="h-4 w-4" />
                 Abrir documento completo

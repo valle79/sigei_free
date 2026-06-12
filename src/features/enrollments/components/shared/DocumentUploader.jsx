@@ -168,13 +168,13 @@ export function DocumentUploader({
  * Función auxiliar para subir archivos a Cloudinary
  */
 async function uploadFileToCloudinary(file, documentKey) {
-  const CLOUD_NAME = "dlnkis1lj";
-  const UPLOAD_PRESET = "sigei_pdfs";
+  const CLOUD_NAME = "dz5ytt6lc";
+  const UPLOAD_PRESET = "enrollments";
 
   const formData = new FormData();
   formData.append("file", file);
   formData.append("upload_preset", UPLOAD_PRESET);
-  formData.append("folder", `sigei/enrollments/${documentKey}`);
+  formData.append("folder", `enrollments/documents/${documentKey}`);
   
   // Determinar el tipo de recurso según la extensión
   const fileExtension = file.name.split(".").pop().toLowerCase();

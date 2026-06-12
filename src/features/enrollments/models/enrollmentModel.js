@@ -175,26 +175,41 @@ export function formatEnrollmentForApi(enrollment) {
  */
 export function formatEnrollmentUpdateForApi(enrollment) {
   const payload = {};
-  const fields = [
+
+  // Campos base de la matrícula
+  const baseFields = [
     "studentId", "institutionId", "classroomId", "academicYear", "academicPeriodId",
     "enrollmentStatus", "enrollmentType", "previousInstitution", "observations",
     "ageGroup", "shift", "section", "modality", "educationalLevel", "studentAge",
-    "enrollmentCode", "birthCertificate", "studentDni", "guardianDni", "vaccinationCard",
-    "disabilityCertificate", "utilityBill", "psychologicalReport", "studentPhoto",
-    "healthRecord", "signedEnrollmentForm", "dniVerification",
-    "birthCertificateUrl", "studentDniUrl", "guardianDniUrl", "vaccinationCardUrl",
-    "disabilityCertificateUrl", "utilityBillUrl", "psychologicalReportUrl", "studentPhotoUrl",
-    "healthRecordUrl", "signedEnrollmentFormUrl", "dniVerificationUrl"
+    "enrollmentCode"
   ];
-
-  fields.forEach((field) => {
+  baseFields.forEach((field) => {
     if (enrollment[field] !== undefined && enrollment[field] !== null) {
       payload[field] = enrollment[field];
     }
   });
 
-  console.log("📝 Payload de actualización formateado:", payload);
-  console.log("📝 classroomId en payload:", payload.classroomId);
+  // Documentos booleanos — siempre incluirlos explícitamente
+  const docBooleanFields = [
+    "birthCertificate", "studentDni", "guardianDni", "vaccinationCard",
+    "disabilityCertificate", "utilityBill", "psychologicalReport", "studentPhoto",
+    "healthRecord", "signedEnrollmentForm", "dniVerification"
+  ];
+  docBooleanFields.forEach((field) => {
+    payload[field] = enrollment[field] === true;
+  });
+
+  // URLs de documentos — siempre incluirlas (incluso si son null)
+  const docUrlFields = [
+    "birthCertificateUrl", "studentDniUrl", "guardianDniUrl", "vaccinationCardUrl",
+    "disabilityCertificateUrl", "utilityBillUrl", "psychologicalReportUrl", "studentPhotoUrl",
+    "healthRecordUrl", "signedEnrollmentFormUrl", "dniVerificationUrl"
+  ];
+  docUrlFields.forEach((field) => {
+    payload[field] = enrollment[field] || null;
+  });
+
+  console.log("📝 Payload de actualización formateado:", JSON.stringify(payload, null, 2));
   
   return payload;
 }
