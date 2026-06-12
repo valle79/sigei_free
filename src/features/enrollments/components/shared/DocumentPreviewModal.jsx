@@ -73,11 +73,22 @@ export function DocumentPreviewModal({ isOpen, onClose, url, title }) {
         </div>
         <div className="flex-1 overflow-auto bg-gray-50 p-4 flex items-center justify-center min-h-[300px]">
           {isImage ? (
-            <img
-              src={url}
-              alt={fileName}
-              className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
-            />
+            <div className="flex flex-col items-center gap-4">
+              <img
+                src={url}
+                alt={fileName}
+                className="max-w-full max-h-[65vh] object-contain rounded-lg shadow-lg"
+              />
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors shadow-sm text-sm font-medium"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Abrir documento completo
+              </a>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center text-gray-500 py-12">
               <FileText className="h-20 w-20 mb-4 text-gray-300" />
