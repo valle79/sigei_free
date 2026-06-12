@@ -4,7 +4,7 @@ import { ArrowLeft, User, Brain, MessageSquare, CheckCircle, FileText, Calendar,
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { createEmptyEvaluation, formatEvaluationForApi, EVALUATION_TYPES } from "../models/psychologyModel";
-import { alertWarning, alertError, alertCreated } from "../../../shared/components/feedback/SweetAlertService";
+import { toastWarning, toastError, toastSuccess, toastConfirmCustom } from "../utils/notifications.jsx";
 import { getEvaluatorName, getEvaluatorId, fetchEvaluatorFullName } from "../utils/evaluatorHelper";
 
 const EVAL_TYPE_DESCS = {
@@ -146,35 +146,27 @@ export default function NewEvaluationPage() {
      const { students, institutions, classrooms, users, evaluations, createEvaluation, fetchAll, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers } = usePsychology(user);
      const [currentStep, setCurrentStep] = useState(1);
      const [selectedReasonType, setSelectedReasonType] = useState("");
-     const [isScheduled, setIsScheduled] = useState(false);
-     
-     // Calcular fechas límite según si es programada o no
-     const getPeruDate = () => {
-          const now = new Date();
-          const peruTime = new Date(now.toLocaleString("en-US", { timeZone: "America/Lima" }));
-          return peruTime;
-     };
-     
-     const getDateString = (date) => {
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, '0');
-          const day = String(date.getDate()).padStart(2, '0');
-          return `${year}-${month}-${day}`;
-     };
-     
-     const today = getPeruDate();
-     
-     // Si es programada: mañana hasta 3 meses. Si no: 3 días atrás hasta 7 días adelante
-     const minDate = new Date(today);
-     const maxDate = new Date(today);
-     
-     if (isScheduled) {
-          minDate.setDate(minDate.getDate() + 1); // Mañana
-          maxDate.setMonth(maxDate.getMonth() + 3); // 3 meses adelante
-     } else {
-          minDate.setDate(minDate.getDate() - 3); // 3 días atrás
-          maxDate.setDate(maxDate.getDate() + 7); // 7 días adelante
-     }
+       const getPeruDate = () => {
+            const now = new Date();
+            const formatter = new Intl.DateTimeFormat("en-US", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" });
+            const parts = formatter.formatToParts(now);
+            const find = (t) => parseInt(parts.find(p => p.type === t).value, 10);
+            return new Date(find("year"), find("month") - 1, find("day"));
+       };
+       
+       const getDateString = (date) => {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+       };
+      
+      const today = getPeruDate();
+      
+       // Rango: 3 días atrás hasta hoy
+       const minDate = new Date(today);
+       const maxDate = new Date(today);
+       minDate.setDate(minDate.getDate() - 3);
      
      // Casos comunes de evaluación
      const commonReasons = [
@@ -226,26 +218,25 @@ export default function NewEvaluationPage() {
           { title: "Observaciones", icon: MessageSquare },
      ];
 
-     useEffect(() => {
-          fetchAll();
-          fetchInstitutions();
-          fetchUsers();
-          if (user?.institutionId) {
-               fetchClassroomsByInstitution(user.institutionId);
-          } else {
-               fetchClassrooms();
-          }
-          fetchStudents();
-     }, [fetchAll, fetchStudents, fetchInstitutions, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers, user?.institutionId]);
+      useEffect(() => {
+           fetchAll();
+           fetchUsers();
+           if (user?.institutionId) {
+                fetchClassroomsByInstitution(user.institutionId);
+           } else {
+                fetchClassrooms();
+           }
+           fetchStudents();
+      }, [fetchAll, fetchStudents, fetchClassrooms, fetchClassroomsByInstitution, fetchUsers, user?.institutionId]);
 
-     // When classroom changes, reset student selection
-     function handleChange(field, value) {
+      // When classroom changes, reset student selection
+      async function handleChange(field, value) {
           if (field === "classroomId") {
                // Validar si el aula tiene estudiantes
                if (value) {
                     const studentsInClassroom = students.filter(s => String(s.classroomId) === String(value));
                     if (studentsInClassroom.length === 0) {
-                         alertWarning("Esta aula no tiene estudiantes registrados. Por favor selecciona otra aula.", "Aula sin estudiantes");
+                          toastWarning("Esta aula no tiene estudiantes registrados. Por favor selecciona otra aula.");
                          setFormData(prev => ({ ...prev, classroomId: "", studentId: "" }));
                          return;
                     }
@@ -261,10 +252,7 @@ export default function NewEvaluationPage() {
                );
                
                if (scheduledSession) {
-                    alertWarning(
-                         "Este estudiante ya tiene una sesión programada. Debes iniciar esa sesión antes de crear una nueva evaluación.",
-                         "Sesión programada pendiente"
-                    );
+                     toastWarning("Este estudiante ya tiene una sesión programada. Debes iniciar esa sesión antes de crear una nueva evaluación.");
                     setFormData(prev => ({ ...prev, studentId: "" }));
                     return;
                }
@@ -284,13 +272,13 @@ export default function NewEvaluationPage() {
                setFormData(prev => ({ ...prev, studentId: value, evaluationType: value ? suggestedType : "INICIAL" }));
                return;
           }
-          // For text fields, prevent leading spaces
-          if (typeof value === 'string' && (field === 'evaluationReason' || field === 'observations' || field === 'recommendations')) {
-               if (value.length > 0 && value[0] === ' ') {
-                    value = value.trimStart();
-               }
-          }
-          setFormData(prev => ({ ...prev, [field]: value }));
+           // For text fields, prevent leading spaces
+           if (typeof value === 'string' && (field === 'evaluationReason' || field === 'observations' || field === 'recommendations')) {
+                if (value.length > 0 && value[0] === ' ') {
+                     value = value.trimStart();
+                }
+           }
+            setFormData(prev => ({ ...prev, [field]: value }));
      }
 
      // Sesiones previas del estudiante seleccionado
@@ -327,7 +315,7 @@ export default function NewEvaluationPage() {
           
           // Check if all required fields are filled
           if (!requiredFields.every(field => field)) {
-               alertWarning("Por favor, complete todos los campos obligatorios antes de continuar.", "Campos incompletos");
+                toastWarning("Por favor, complete todos los campos obligatorios antes de continuar.");
                return false;
           }
           
@@ -335,7 +323,7 @@ export default function NewEvaluationPage() {
           if (selectedReasonType === "Otros (especificar)") {
                const reasonWithoutSpaces = formData.evaluationReason.replace(/\s/g, '');
                if (!reasonWithoutSpaces || reasonWithoutSpaces.length < 10) {
-                    alertWarning("El motivo de evaluación debe tener al menos 10 caracteres (sin contar espacios).", "Motivo incompleto");
+                     toastWarning("El motivo de evaluación debe tener al menos 10 caracteres (sin contar espacios).");
                     return false;
                }
           }
@@ -343,46 +331,61 @@ export default function NewEvaluationPage() {
           return true;
      }
 
-     function validateStep3() {
-          // Validate observations (minimum 10 characters excluding ALL whitespace)
-          const observationsWithoutSpaces = formData.observations.replace(/\s/g, '');
+      function validateStep2() {
+           const devFields = [
+                { key: "emotionalDevelopment", label: "Desarrollo Emocional" },
+                { key: "socialDevelopment", label: "Desarrollo Social" },
+                { key: "cognitiveDevelopment", label: "Desarrollo Cognitivo" },
+                { key: "motorDevelopment", label: "Desarrollo Motor" },
+           ];
+           for (const field of devFields) {
+                if (!formData[field.key]) {
+                     toastWarning(`El campo "${field.label}" es obligatorio.`);
+                     return false;
+                }
+           }
+           return true;
+      }
+
+      function validateStep3() {
+           // Validate observations (minimum 10 characters excluding ALL whitespace)
+           const observationsWithoutSpaces = formData.observations.replace(/\s/g, '');
           if (!observationsWithoutSpaces || observationsWithoutSpaces.length < 10) {
-               alertWarning("Las observaciones deben tener al menos 10 caracteres (sin contar espacios).", "Observaciones incompletas");
+                toastWarning("Las observaciones deben tener al menos 10 caracteres (sin contar espacios).");
                return false;
           }
           
           // Validate recommendations (minimum 10 characters excluding ALL whitespace)
           const recommendationsWithoutSpaces = formData.recommendations.replace(/\s/g, '');
           if (!recommendationsWithoutSpaces || recommendationsWithoutSpaces.length < 10) {
-               alertWarning("Las recomendaciones deben tener al menos 10 caracteres (sin contar espacios).", "Recomendaciones incompletas");
+                toastWarning("Las recomendaciones deben tener al menos 10 caracteres (sin contar espacios).");
                return false;
           }
           
           // If follow-up is required, validate frequency is selected
           if (formData.requiresFollowUp && !formData.followUpFrequency) {
-               alertWarning("Por favor, seleccione la frecuencia de seguimiento.", "Frecuencia de seguimiento requerida");
+                toastWarning("Por favor, seleccione la frecuencia de seguimiento.");
                return false;
           }
           
           return true;
      }
 
-     async function handleNext() {
-          // Validate Step 1 before moving to Step 2
-          if (currentStep === 1 && !validateStep1()) {
-               return;
-          }
-          
-          // Si es sesión programada, guardar directamente después del Step 1
-          if (currentStep === 1 && isScheduled) {
-               await handleSubmit();
-               return;
-          }
-          
-          // Validate Step 3 before submitting
-          if (currentStep === 3 && !validateStep3()) {
-               return;
-          }
+      async function handleNext() {
+           // Validate Step 1 before moving to Step 2
+           if (currentStep === 1 && !validateStep1()) {
+                return;
+           }
+           
+           // Validate Step 2 before moving to Step 3
+           if (currentStep === 2 && !validateStep2()) {
+                return;
+           }
+            
+            // Validate Step 3 before submitting
+           if (currentStep === 3 && !validateStep3()) {
+                return;
+           }
           
           if (currentStep < steps.length) {
                setCurrentStep(currentStep + 1);
@@ -412,10 +415,7 @@ export default function NewEvaluationPage() {
                          e.status === "ACTIVE"
                     );
                     if (duplicate) {
-                         alertError(
-                              `${duplicate.studentName} ya tiene una evaluación INICIAL activa en el año ${resolvedData.academicYear}. Use el tipo Seguimiento para nuevas sesiones.`,
-                              "Evaluación duplicada"
-                         );
+                          toastError(`${duplicate.studentName} ya tiene una evaluación INICIAL activa en el año ${resolvedData.academicYear}. Use el tipo Seguimiento para nuevas sesiones.`);
                          setLoading(false);
                          return;
                     }
@@ -439,26 +439,24 @@ export default function NewEvaluationPage() {
                          resolvedData.evaluatorName = getEvaluatorName(user);
                     }
                }
-               const payload = formatEvaluationForApi(resolvedData);
-               payload.scheduled = isScheduled; // Agregar flag de sesión programada
-               await createEvaluation(payload);
-               await alertCreated("Evaluación psicológica");
-               navigate("/psicologo/evaluaciones");
+                 const payload = formatEvaluationForApi(resolvedData);
+                 await createEvaluation(payload);
+
+                 toastSuccess("Evaluación psicológica creada exitosamente");
+                navigate("/psicologo/evaluaciones");
           } catch (error) {
                console.error("Error:", error);
                console.error("Error response:", error.response?.data);
-               alertError(
-                    error.response?.data?.message || "No se pudo crear la evaluación",
-                    "Error al guardar"
-               );
+                toastError(error.response?.data?.message || "No se pudo crear la evaluación");
           } finally {
                setLoading(false);
           }
      }
 
      return (
-          <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50/30 to-indigo-50/20 p-4">
-               <div className="max-w-6xl mx-auto">
+           <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50/30 to-indigo-50/20 p-4 new-eval-page">
+                <style>{'.new-eval-page select { appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important; }'}</style>
+                <div className="max-w-6xl mx-auto">
                     {/* Header */}
                     <div className="mb-6">
                          <div className="flex items-center gap-3 mb-3">
@@ -477,7 +475,7 @@ export default function NewEvaluationPage() {
                               </div>
                               <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-lg shadow-sm border border-gray-200">
                                    <Calendar className="w-4 h-4 text-gray-500" />
-                                   <span className="text-xs text-gray-700 font-medium">{new Date().toLocaleDateString('es-PE', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                                   <span className="text-xs text-gray-700 font-medium">{today.toLocaleDateString('es-PE', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
                               </div>
                          </div>
                     </div>
@@ -629,11 +627,9 @@ export default function NewEvaluationPage() {
                                                                       }`}
                                                                  />
                                                             </div>
-                                                            <p className="text-xs text-gray-500 mt-1 ml-1">
-                                                                 {isScheduled 
-                                                                      ? "Rango: Mañana hasta 3 meses adelante" 
-                                                                      : "Rango: 3 días atrás hasta 7 días adelante"}
-                                                            </p>
+                                                             <p className="text-xs text-gray-500 mt-1 ml-1">
+                                                                  Rango: 3 días atrás hasta hoy
+                                                             </p>
                                                        </div>
                                                   </div>
 
@@ -760,41 +756,7 @@ export default function NewEvaluationPage() {
                                                             )}
                                                        </div>
                                                   </div>
-
-                                                  {/* Checkbox para programar sesión */}
-                                                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200">
-                                                       <div className="flex items-start gap-3">
-                                                            <input
-                                                                 type="checkbox"
-                                                                 id="isScheduled"
-                                                                 checked={isScheduled}
-                                                                 onChange={(e) => {
-                                                                      const checked = e.target.checked;
-                                                                      setIsScheduled(checked);
-                                                                      // Actualizar fecha según el modo
-                                                                      if (checked) {
-                                                                           // Programada: establecer mañana
-                                                                           const tomorrow = new Date(today);
-                                                                           tomorrow.setDate(tomorrow.getDate() + 1);
-                                                                           handleChange("evaluationDate", getDateString(tomorrow));
-                                                                      } else {
-                                                                           // Normal: establecer hoy
-                                                                           handleChange("evaluationDate", getDateString(today));
-                                                                      }
-                                                                 }}
-                                                                 className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 mt-0.5"
-                                                            />
-                                                            <div className="flex-1">
-                                                                 <label htmlFor="isScheduled" className="text-sm font-bold text-gray-900 cursor-pointer">
-                                                                      📅 Programar sesión para fecha futura
-                                                                 </label>
-                                                                 <p className="text-xs text-gray-600 mt-0.5">
-                                                                      Marque si desea crear una sesión programada sin completar los campos clínicos ahora. Podrá iniciarla cuando llegue la fecha.
-                                                                 </p>
-                                                            </div>
-                                                       </div>
-                                                  </div>
-                                             </div>
+                                              </div>
                                         )}
 
                                         {currentStep === 2 && (
@@ -990,47 +952,49 @@ export default function NewEvaluationPage() {
                                                        </div>
                                                   </div>
 
-                                                  <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg p-4 border border-purple-200">
-                                                       <div className="flex items-start gap-3">
-                                                            <input
-                                                                 type="checkbox"
-                                                                 id="requiresFollowUp"
-                                                                 checked={formData.requiresFollowUp}
-                                                                 onChange={(e) => handleChange("requiresFollowUp", e.target.checked)}
-                                                                 className="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500 mt-0.5"
-                                                            />
-                                                            <div className="flex-1">
-                                                                 <label htmlFor="requiresFollowUp" className="text-sm font-bold text-gray-900 cursor-pointer">
-                                                                      Requiere seguimiento psicológico
-                                                                 </label>
-                                                                 <p className="text-xs text-gray-600 mt-0.5">
-                                                                      Marque si el estudiante necesita sesiones de seguimiento
-                                                                 </p>
-                                                            </div>
-                                                       </div>
+                                                   <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg p-4 border border-purple-200">
+                                                        <div className="flex items-start gap-3">
+                                                             <input
+                                                                  type="checkbox"
+                                                                  id="requiresFollowUp"
+                                                                  checked={formData.requiresFollowUp}
+                                                                  onChange={(e) => handleChange("requiresFollowUp", e.target.checked)}
+                                                                  className="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500 mt-0.5"
+                                                             />
+                                                             <div className="flex-1">
+                                                                  <label htmlFor="requiresFollowUp" className="text-sm font-bold text-gray-900 cursor-pointer">
+                                                                       Requiere seguimiento psicológico
+                                                                  </label>
+                                                                  <p className="text-xs text-gray-600 mt-0.5">
+                                                                       Marque si el estudiante necesita sesiones de seguimiento
+                                                                  </p>
+                                                             </div>
+                                                        </div>
 
-                                                       {formData.requiresFollowUp && (
-                                                            <div className="mt-3 pt-3 border-t border-purple-200">
-                                                                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                                                                      Frecuencia de Seguimiento <span className="text-red-500">*</span>
-                                                                 </label>
-                                                                 <select
-                                                                      value={formData.followUpFrequency}
-                                                                      onChange={(e) => handleChange("followUpFrequency", e.target.value)}
-                                                                      className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all text-sm ${
-                                                                           formData.followUpFrequency ? "border-blue-300 bg-white" : "border-gray-300 bg-white"
-                                                                      }`}
-                                                                 >
-                                                                      <option value="">Seleccionar frecuencia</option>
-                                                                      <option value="SEMANAL">📅 Semanal</option>
-                                                                      <option value="QUINCENAL">📅 Quincenal</option>
-                                                                      <option value="MENSUAL">📅 Mensual</option>
-                                                                      <option value="BIMESTRAL">📅 Bimestral</option>
-                                                                      <option value="TRIMESTRAL">📅 Trimestral</option>
-                                                                 </select>
-                                                            </div>
-                                                       )}
-                                                  </div>
+                                                        {formData.requiresFollowUp && (
+                                                             <div className="mt-3 pt-3 border-t border-purple-200 space-y-3">
+                                                                  <div>
+                                                                       <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                                                                            Frecuencia de Seguimiento <span className="text-red-500">*</span>
+                                                                       </label>
+                                                                       <select
+                                                                            value={formData.followUpFrequency}
+                                                                            onChange={(e) => handleChange("followUpFrequency", e.target.value)}
+                                                                            className={`w-full px-3 py-2.5 border-2 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all text-sm ${
+                                                                                 formData.followUpFrequency ? "border-blue-300 bg-white" : "border-gray-300 bg-white"
+                                                                            }`}
+                                                                       >
+                                                                            <option value="">Seleccionar frecuencia</option>
+                                                                            <option value="SEMANAL">📅 Semanal (7 días)</option>
+                                                                            <option value="QUINCENAL">📅 Quincenal (15 días)</option>
+                                                                            <option value="MENSUAL">📅 Mensual (30 días)</option>
+                                                                            <option value="BIMESTRAL">📅 Bimestral (60 días)</option>
+                                                                            <option value="TRIMESTRAL">📅 Trimestral (90 días)</option>
+                                                                   </select>
+                                                                   </div>
+                                                             </div>
+                                                        )}
+                                                   </div>
 
                                                   <div>
                                                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">
@@ -1071,8 +1035,8 @@ export default function NewEvaluationPage() {
                                                   onClick={handleNext}
                                                   disabled={loading}
                                                   className={`px-6 py-2.5 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 font-bold transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5 text-sm ${
-                                                       currentStep === steps.length || (currentStep === 1 && isScheduled)
-                                                            ? "bg-gradient-to-r from-green-600 via-green-700 to-emerald-700 hover:from-green-700 hover:via-green-800 hover:to-emerald-800" 
+                                                        currentStep === steps.length
+                                                             ? "bg-gradient-to-r from-green-600 via-green-700 to-emerald-700 hover:from-green-700 hover:via-green-800 hover:to-emerald-800" 
                                                             : "bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700 hover:from-blue-700 hover:via-blue-800 hover:to-indigo-800"
                                                   }`}
                                              >
@@ -1091,19 +1055,14 @@ export default function NewEvaluationPage() {
                                                             </svg>
                                                             Guardar Evaluación
                                                        </>
-                                                  ) : currentStep === 1 && isScheduled ? (
-                                                       <>
-                                                            <Calendar className="w-5 h-5" />
-                                                            Programar Sesión
-                                                       </>
-                                                  ) : (
-                                                       <>
-                                                            Siguiente
-                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                                                            </svg>
-                                                       </>
-                                                  )}
+                                                    ) : (
+                                                        <>
+                                                             Siguiente
+                                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+                                                             </svg>
+                                                        </>
+                                                   )}
                                              </button>
                                         </div>
                                    </div>

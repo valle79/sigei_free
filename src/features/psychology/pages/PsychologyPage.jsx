@@ -2,14 +2,14 @@ import { useState, useEffect, useRef } from "react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/router";
-import { Plus, Brain, RefreshCw, SlidersHorizontal, FileText, ChevronDown, ChevronUp, X, Search, CheckCircle2, XCircle, LayoutList, Calendar, Building2, School, Tag, Clock, FileDown } from "lucide-react";
-import EvaluationReportModal from "../components/EvaluationReportModal";
+import { Plus, Brain, RefreshCw, SlidersHorizontal, FileText, ChevronDown, ChevronUp, X, Search, CheckCircle2, XCircle, LayoutList, Calendar, Tag, Clock, FileDown, Loader2 } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import StatsCards from "../components/StatsCards";
 import EvaluationTable from "../components/EvaluationTable";
 import EvaluationModal from "../components/EvaluationModal";
 import EvaluationForm from "../components/EvaluationForm";
+import { usePsychologyReport } from "../hooks/usePsychologyReport";
 
 function Button({ variant = "primary", size = "md", icon: Icon, onClick, loading, children, className = "", active }) {
      const variants = {
@@ -141,7 +141,7 @@ function StudentSearchCombobox({ value, onChange, onSelect, students, placeholde
 }
 
 // Advanced filters panel
-function AdvancedFilters({ filters, onChange, institutions, classrooms, setClassrooms, onReset }) {
+function AdvancedFilters({ filters, onChange, onReset }) {
      const hasFilters = Object.values(filters).some(v => v !== "");
      return (
           <div className="mt-4 pt-4 border-t border-gray-100">
@@ -210,51 +210,7 @@ function AdvancedFilters({ filters, onChange, institutions, classrooms, setClass
                               className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                          />
                     </div>
-                    <div className="space-y-1">
-                         <label className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                              <Building2 className="w-3 h-3" /> Institución
-                         </label>
-                         <select
-                              value={filters.institutionId}
-                              onChange={e => onChange({ ...filters, institutionId: e.target.value, classroomId: "" })}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                         >
-                              <option value="">Todas las instituciones</option>
-                              {institutions.map(i => (
-                                   <option key={i.id} value={String(i.id)}>{i.name}</option>
-                              ))}
-                         </select>
-                    </div>
-                    <div className="space-y-1">
-                         <label className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                              <School className="w-3 h-3" /> Aula
-                         </label>
-                         <select
-                              value={filters.classroomId}
-                              onChange={e => onChange({ ...filters, classroomId: e.target.value })}
-                              disabled={!filters.institutionId}
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                         >
-                              <option value="">{filters.institutionId ? "Todas las aulas" : "Seleccione institución primero"}</option>
-                              {classrooms.map(c => (
-                                   <option key={c.id} value={String(c.id)}>{c.classroomName}</option>
-                              ))}
-                         </select>
-                    </div>
-                    <div className="space-y-1">
-                         <label className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                              <Calendar className="w-3 h-3" /> Año académico
-                         </label>
-                         <input
-                              type="number"
-                              value={filters.academicYear}
-                              onChange={e => onChange({ ...filters, academicYear: e.target.value })}
-                              placeholder="Ej: 2025"
-                              min="2000"
-                              max="2100"
-                              className="w-full text-sm bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-400 focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                         />
-                    </div>
+
                </div>
           </div>
      );
@@ -265,9 +221,6 @@ const EMPTY_FILTERS = {
      requiresFollowUp: "",
      dateFrom: "",
      dateTo: "",
-     institutionId: "",
-     classroomId: "",
-     academicYear: "",
 };
 
 // statusMode: "active" | "inactive" | "all"
@@ -275,14 +228,11 @@ export default function PsychologyPage() {
      const { user, role } = useAuth();
      const navigate = useNavigate();
      const {
-          evaluations,
-          students,
-          institutions,
-          classrooms, setClassrooms,
-          loading,
-          fetchAll,
-          fetchClassroomsByInstitution,
-          fetchClassrooms,
+           evaluations,
+           students,
+           institutions,
+           loading,
+           fetchAll,
           deleteEvaluation,
           restoreEvaluation,
           hardDeleteEvaluation,
@@ -292,24 +242,16 @@ export default function PsychologyPage() {
      const [statusMode, setStatusMode] = useState("active");
      const [showAdvanced, setShowAdvanced] = useState(false);
      const [advancedFilters, setAdvancedFilters] = useState(EMPTY_FILTERS);
-     const [modalOpen, setModalOpen] = useState(false);
-     const [reportModalOpen, setReportModalOpen] = useState(false);
+      const [modalOpen, setModalOpen] = useState(false);
      const [detailModalOpen, setDetailModalOpen] = useState(false);
-     const [selectedEvaluation, setSelectedEvaluation] = useState(null);
+      const [selectedEvaluation, setSelectedEvaluation] = useState(null);
+      const { generating, generateGeneral, generateIndividual } = usePsychologyReport();
 
-     useEffect(() => {
-          fetchAll();
-     }, [fetchAll]);
+      useEffect(() => {
+           fetchAll();
+      }, [fetchAll]);
 
-     useEffect(() => {
-          if (advancedFilters.institutionId) {
-               fetchClassroomsByInstitution(advancedFilters.institutionId);
-          } else {
-               setClassrooms([]);
-          }
-     }, [advancedFilters.institutionId, fetchClassroomsByInstitution]);
-
-     const activeFilterCount = Object.values(advancedFilters).filter(v => v !== "").length;
+      const activeFilterCount = Object.values(advancedFilters).filter(v => v !== "").length;
 
      const filteredEvaluations = evaluations.filter((ev) => {
           // Status filter
@@ -331,12 +273,9 @@ export default function PsychologyPage() {
                if (ev.requiresFollowUp !== expected) return false;
           }
           if (advancedFilters.dateFrom && ev.evaluationDate && ev.evaluationDate < advancedFilters.dateFrom) return false;
-          if (advancedFilters.dateTo && ev.evaluationDate && ev.evaluationDate > advancedFilters.dateTo) return false;
-          if (advancedFilters.institutionId && String(ev.institutionId) !== advancedFilters.institutionId) return false;
-          if (advancedFilters.classroomId && String(ev.classroomId) !== advancedFilters.classroomId) return false;
-          if (advancedFilters.academicYear && String(ev.academicYear) !== advancedFilters.academicYear) return false;
+           if (advancedFilters.dateTo && ev.evaluationDate && ev.evaluationDate > advancedFilters.dateTo) return false;
 
-          return true;
+           return true;
      });
 
      function handleCreate() {
@@ -498,32 +437,45 @@ export default function PsychologyPage() {
                               {showAdvanced ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                          </button>
 
-                         <div className="ml-auto flex items-center gap-2">
-                              {/* Results count pill */}
-                              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-500 font-medium">
-                                   <FileText className="w-3.5 h-3.5" />
-                                   {filteredEvaluations.length} resultado{filteredEvaluations.length !== 1 ? "s" : ""}
-                              </span>
-                              <button
-                                   onClick={fetchAll}
-                                   className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-primary-600 hover:border-primary-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                   title="Actualizar"
-                              >
-                                   <RefreshCw className="w-4 h-4" />
-                              </button>
-                         </div>
+                          <div className="ml-auto flex items-center gap-2">
+                               {/* General report button */}
+                               <button
+                                    onClick={() => {
+                                         const inst = institutions.find(i => String(i.id) === String(user?.institutionId))
+                                              || (filteredEvaluations[0] && institutions.find(i => String(i.id) === String(filteredEvaluations[0].institutionId)))
+                                              || null;
+                                         generateGeneral(filteredEvaluations, inst);
+                                    }}
+                                    disabled={generating}
+                                    className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-primary-600 hover:border-primary-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    title="Reporte general"
+                               >
+                                    {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+                                    {generating ? "Generando..." : "Reporte"}
+                               </button>
+                               {/* Results count pill */}
+                               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-500 font-medium">
+                                    <FileText className="w-3.5 h-3.5" />
+                                    {filteredEvaluations.length} resultado{filteredEvaluations.length !== 1 ? "s" : ""}
+                               </span>
+                               <button
+                                    onClick={fetchAll}
+                                    className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-primary-600 hover:border-primary-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    title="Actualizar"
+                               >
+                                    <RefreshCw className="w-4 h-4" />
+                               </button>
+                          </div>
                     </div>
 
                     {/* Advanced filters panel */}
-                    {showAdvanced && (
-                         <AdvancedFilters
-                              filters={advancedFilters}
-                              onChange={setAdvancedFilters}
-                              institutions={institutions}
-                              classrooms={classrooms}
-                              onReset={() => setAdvancedFilters(EMPTY_FILTERS)}
-                         />
-                    )}
+                     {showAdvanced && (
+                          <AdvancedFilters
+                               filters={advancedFilters}
+                               onChange={setAdvancedFilters}
+                               onReset={() => setAdvancedFilters(EMPTY_FILTERS)}
+                          />
+                     )}
                </div>
 
                {/* Results */}
@@ -540,16 +492,22 @@ export default function PsychologyPage() {
                               </div>
                          </Card>
                     ) : (
-                         <EvaluationTable
-                              evaluations={filteredEvaluations}
-                              onView={handleView}
-                              onEdit={handleEdit}
-                              onDelete={handleDelete}
-                              onRestore={handleRestore}
-                              onHardDelete={handleHardDelete}
-                              onStartScheduled={handleStartScheduled}
-                              userRole={role}
-                         />
+                          <EvaluationTable
+                               evaluations={filteredEvaluations}
+                               onView={handleView}
+                               onEdit={handleEdit}
+                               onDelete={handleDelete}
+                               onRestore={handleRestore}
+                               onHardDelete={handleHardDelete}
+                               onStartScheduled={handleStartScheduled}
+                               userRole={role}
+                               onPdfExport={(evaluation) => {
+                                    const inst = institutions.find(i => String(i.id) === String(evaluation.institutionId))
+                                         || institutions.find(i => String(i.id) === String(user?.institutionId))
+                                         || null;
+                                    generateIndividual(evaluation, inst);
+                               }}
+                          />
                     )}
                </div>
 
@@ -559,18 +517,7 @@ export default function PsychologyPage() {
                     evaluation={selectedEvaluation}
                />
 
-               <EvaluationReportModal
-                    isOpen={reportModalOpen}
-                    onClose={() => setReportModalOpen(false)}
-                    evaluations={filteredEvaluations}
-                    institution={
-                         (user?.institutionId && institutions.find((i) => String(i.id) === String(user.institutionId))) ||
-                         (filteredEvaluations[0]?.institutionId && institutions.find((i) => String(i.id) === String(filteredEvaluations[0].institutionId))) ||
-                         null
-                    }
-               />
-
-               <Modal
+                <Modal
                     isOpen={detailModalOpen}
                     onClose={() => setDetailModalOpen(false)}
                     title="Detalles de la Evaluación"

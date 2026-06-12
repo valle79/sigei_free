@@ -45,12 +45,12 @@ export function useSpecialNeedsSupport(currentUser = null) {
      const fetchAll = useCallback(async () => {
           setLoading(true);
           try {
-               const [supportsResponse, studentsResponse, institutionsResponse, classroomsResponse] = await Promise.all([
-                    specialNeedsSupportService.getAll().catch(() => ({ data: [] })),
-                    psychologyService.getAllStudents().catch(() => ({ data: [] })),
-                    psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
-                    psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
-               ]);
+                const [supportsResponse, studentsResponse, institutionsResponse, classroomsResponse] = await Promise.all([
+                     specialNeedsSupportService.getAll().catch(() => ({ data: [] })),
+                     psychologyService.getAllStudents().catch(() => ({ data: [] })),
+                     psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
+                     psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
+                ]);
 
                setStudents(studentsResponse.data || []);
                setInstitutions(institutionsResponse.data || []);
@@ -98,9 +98,9 @@ export function useSpecialNeedsSupport(currentUser = null) {
                if (response && response.success && response.data) {
                     const parsed = parseSupportFromApi(response.data);
                     const [studentsRes, classroomsRes, institutionsRes] = await Promise.all([
-                         psychologyService.getAllStudents().catch(() => ({ data: [] })),
-                         psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
-                         psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
+                          psychologyService.getAllStudents().catch(() => ({ data: [] })),
+                          psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
+                          psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
                     ]);
                     const student = (studentsRes.data || []).find(s => String(s.id) === String(response.data.studentId));
                     const classroom = (classroomsRes.data || []).find(c => String(c.id) === String(response.data.classroomId));

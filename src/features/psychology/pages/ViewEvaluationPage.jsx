@@ -5,12 +5,11 @@ import {
      Calendar, User, Building2, School, BookOpen, Clock,
      AlertTriangle, CheckCircle2, Edit3, Activity,
      MessageSquare, TrendingUp, ChevronRight, Repeat2, Trash2, RotateCcw,
-     FileDown, Eye
+      Eye
 } from "lucide-react";
 import { useAuth } from "../../../core/auth/AuthContext";
 import { usePsychology } from "../hooks/usePsychology";
 import { formatDateToSpanish } from "../utils/dateFormatter";
-import { exportStudentPDF } from "../utils/studentPdfExport";
 import { logView } from "../utils/auditLog";
 import AuditLogModal from "../components/AuditLogModal";
 import { getEvaluatorName, getEvaluatorId } from "../utils/evaluatorHelper";
@@ -238,19 +237,8 @@ export default function ViewEvaluationPage() {
                                    </div>
                               </div>
                               {/* actions */}
-                              <div className="flex items-center gap-2 flex-shrink-0">
-                                   <button
-                                        onClick={() => {
-                                             const allEvs = [ev]; // solo esta evaluación para PDF individual
-                                             exportStudentPDF(ev.studentName, allEvs);
-                                        }}
-                                        className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 text-sm font-medium rounded-lg transition-colors"
-                                        title="Exportar PDF de esta evaluación"
-                                   >
-                                        <FileDown className="w-3.5 h-3.5" />
-                                        PDF
-                                   </button>
-                                   <button
+                               <div className="flex items-center gap-2 flex-shrink-0">
+                                    <button
                                         onClick={() => setAuditOpen(true)}
                                         className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 text-sm font-medium rounded-lg transition-colors"
                                         title="Ver auditoría de accesos"

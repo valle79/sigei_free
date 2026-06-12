@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { psychologyService } from "../services/psychologyService";
 import { parseEvaluationFromApi } from "../models/psychologyModel";
-import Swal from "sweetalert2";
+import { toastSuccess, toastError, toastConfirm } from "../utils/notifications.jsx";
 
 // Nombres que indican que el evaluador no fue resuelto correctamente
 const INVALID_EVALUATOR_NAMES = ["evaluator not found", "sin evaluador", ""];
@@ -10,37 +10,6 @@ function isValidEvaluatorName(name) {
      if (!name) return false;
      return !INVALID_EVALUATOR_NAMES.includes(name.toLowerCase().trim());
 }
-
-const alertSuccess = (message, title = "¡Éxito!") => {
-     return Swal.fire({
-          icon: "success",
-          title,
-          text: message,
-          confirmButtonColor: "#3b82f6",
-     });
-};
-
-const alertConfirm = (message, title = "¿Estás seguro?") => {
-     return Swal.fire({
-          icon: "warning",
-          title,
-          text: message,
-          showCancelButton: true,
-          confirmButtonColor: "#3b82f6",
-          cancelButtonColor: "#6b7280",
-          confirmButtonText: "Sí, continuar",
-          cancelButtonText: "Cancelar",
-     });
-};
-
-const alertError = (message, title = "Error") => {
-     return Swal.fire({
-          icon: "error",
-          title,
-          text: message,
-          confirmButtonColor: "#3b82f6",
-     });
-};
 
 export function usePsychology(currentUser = null) {
      const [evaluations, setEvaluations] = useState([]);
@@ -53,13 +22,20 @@ export function usePsychology(currentUser = null) {
      const fetchAll = useCallback(async () => {
           setLoading(true);
           try {
-               const [evalResponse, studentsResponse, institutionsResponse, classroomsResponse, usersResponse] = await Promise.all([
-                    psychologyService.getAll(),
-                    psychologyService.getAllStudents().catch(() => ({ data: [] })),
-                    psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
-                    psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
-                    psychologyService.getAllUsers().catch(() => ({ data: [] })),
-               ]);
+                const institutionId = currentUser?.institutionId;
+                const institutionsPromise = institutionId
+                     ? psychologyService.getInstitutionById(institutionId)
+                          .then(res => ({ data: res?.data ? [res.data] : (res ? [res] : []) }))
+                          .catch(() => ({ data: [] }))
+                     : Promise.resolve({ data: [] });
+
+                const [evalResponse, studentsResponse, institutionsResponse, classroomsResponse, usersResponse] = await Promise.all([
+                     psychologyService.getAll(),
+                     psychologyService.getAllStudents().catch(() => ({ data: [] })),
+                     institutionsPromise,
+                     psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
+                     psychologyService.getAllUsers().catch(() => ({ data: [] })),
+                ]);
 
                setStudents(studentsResponse.data || []);
                setInstitutions(institutionsResponse.data || []);
@@ -132,7 +108,7 @@ export function usePsychology(currentUser = null) {
           } catch (err) {
                console.error("Error:", err);
                setEvaluations([]);
-               Swal.fire({ icon: "error", title: "Error", text: "No se pudieron cargar las evaluaciones" });
+                toastError("No se pudieron cargar las evaluaciones");
           } finally {
                setLoading(false);
           }
@@ -147,14 +123,20 @@ export function usePsychology(currentUser = null) {
           }
      }, []);
 
-     const fetchInstitutions = useCallback(async () => {
-          try {
-               const response = await psychologyService.getAllInstitutions();
-               setInstitutions(response.data || []);
-          } catch (err) {
-               console.error("Error fetching institutions:", err);
-          }
-     }, []);
+      const fetchInstitutions = useCallback(async () => {
+           try {
+                if (currentUser?.institutionId) {
+                     const response = await psychologyService.getInstitutionById(currentUser.institutionId);
+                     const raw = response?.success ? response.data : response;
+                     setInstitutions(raw ? [raw] : []);
+                } else {
+                     setInstitutions([]);
+                }
+           } catch (err) {
+                console.error("Error fetching institution:", err);
+                setInstitutions([]);
+           }
+      }, [currentUser]);
 
      const fetchClassrooms = useCallback(async () => {
           try {
@@ -188,11 +170,18 @@ export function usePsychology(currentUser = null) {
                const response = await psychologyService.getById(id);
                if (response && response.success && response.data) {
                     const parsed = parseEvaluationFromApi(response.data);
-                    const [studentsRes, classroomsRes, institutionsRes] = await Promise.all([
-                         psychologyService.getAllStudents().catch(() => ({ data: [] })),
-                         psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
-                         psychologyService.getAllInstitutions().catch(() => ({ data: [] })),
-                    ]);
+                const institutionId = currentUser?.institutionId;
+                const institutionsPromise = institutionId
+                     ? psychologyService.getInstitutionById(institutionId)
+                          .then(res => ({ data: res?.data ? [res.data] : (res ? [res] : []) }))
+                          .catch(() => ({ data: [] }))
+                     : Promise.resolve({ data: [] });
+
+                const [studentsRes, classroomsRes, institutionsRes] = await Promise.all([
+                     psychologyService.getAllStudents().catch(() => ({ data: [] })),
+                     psychologyService.getAllClassrooms().catch(() => ({ data: [] })),
+                     institutionsPromise,
+                ]);
                     const student = (studentsRes.data || []).find(s => String(s.id) === String(response.data.studentId));
                     const classroom = (classroomsRes.data || []).find(c => String(c.id) === String(response.data.classroomId));
                     const institution = (institutionsRes.data || []).find(i => String(i.id) === String(response.data.institutionId));
@@ -209,50 +198,48 @@ export function usePsychology(currentUser = null) {
                return null;
           } catch (err) {
                console.error("Error fetching evaluation:", err);
-               Swal.fire({ icon: "error", title: "Error", text: "No se pudo cargar la evaluación" });
+                toastError("No se pudo cargar la evaluación");
                return null;
           } finally {
                setLoading(false);
           }
      }, []);
 
-     const createEvaluation = useCallback(async (payload) => {
-          const response = await psychologyService.create(payload);
-          alertSuccess("Evaluación psicológica creada exitosamente", "¡Creado!");
-          return response;
-     }, []);
+      const createEvaluation = useCallback(async (payload) => {
+           const response = await psychologyService.create(payload);
+           return response;
+      }, []);
 
-     const updateEvaluation = useCallback(async (id, payload) => {
-          const response = await psychologyService.update(id, payload);
-          alertSuccess("Evaluación psicológica actualizada exitosamente", "¡Actualizado!");
-          return response;
-     }, []);
+      const updateEvaluation = useCallback(async (id, payload) => {
+           const response = await psychologyService.update(id, payload);
+           return response;
+      }, []);
 
-     const deleteEvaluation = useCallback(async (id) => {
-          const confirm = await alertConfirm("La evaluación pasará a estado inactivo", "¿Desactivar evaluación psicológica?");
-          if (!confirm.isConfirmed) return null;
-          await psychologyService.delete(id);
-          alertSuccess("Evaluación psicológica desactivada exitosamente", "¡Desactivado!");
-     }, []);
+      const deleteEvaluation = useCallback(async (id) => {
+           const confirm = await toastConfirm("La evaluación pasará a estado inactivo", "¿Desactivar evaluación psicológica?");
+           if (!confirm.isConfirmed) return null;
+           await psychologyService.delete(id);
+           toastSuccess("Evaluación psicológica desactivada exitosamente");
+      }, []);
 
-     const hardDeleteEvaluation = useCallback(async (id) => {
-          const confirm = await alertConfirm("Esta acción es irreversible, se eliminará permanentemente", "¿Eliminar evaluación permanentemente?");
-          if (!confirm.isConfirmed) return null;
-          await psychologyService.hardDelete(id);
-          alertSuccess("Evaluación psicológica eliminada permanentemente", "¡Eliminado!");
-     }, []);
+      const hardDeleteEvaluation = useCallback(async (id) => {
+           const confirm = await toastConfirm("Esta acción es irreversible, se eliminará permanentemente", "¿Eliminar evaluación permanentemente?");
+           if (!confirm.isConfirmed) return null;
+           await psychologyService.hardDelete(id);
+           toastSuccess("Evaluación psicológica eliminada permanentemente");
+      }, []);
 
-     const restoreEvaluation = useCallback(async (id) => {
-          const confirm = await alertConfirm("La evaluación volverá a estado activo", "¿Reactivar evaluación psicológica?");
-          if (!confirm.isConfirmed) return null;
-          try {
-               await psychologyService.restore(id);
-               alertSuccess("Evaluación psicológica restaurada exitosamente", "¡Restaurado!");
-          } catch (error) {
-               console.error("Error al restaurar evaluación:", error);
-               alertError("No se pudo reactivar la evaluación. Intenta nuevamente.", "Error");
-          }
-     }, []);
+      const restoreEvaluation = useCallback(async (id) => {
+           const confirm = await toastConfirm("La evaluación volverá a estado activo", "¿Reactivar evaluación psicológica?");
+           if (!confirm.isConfirmed) return null;
+           try {
+                await psychologyService.restore(id);
+                toastSuccess("Evaluación psicológica restaurada exitosamente");
+           } catch (error) {
+                console.error("Error al restaurar evaluación:", error);
+                toastError("No se pudo reactivar la evaluación. Intenta nuevamente.");
+           }
+      }, []);
 
      return {
           evaluations,
