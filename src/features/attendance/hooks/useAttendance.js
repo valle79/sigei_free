@@ -162,7 +162,11 @@ export function useAttendance(currentUser = null) {
                     const [studentsRes, classroomsRes, institutionsRes, usersRes] = await Promise.all([
                          attendanceService.getAllStudents().catch(() => ({ data: [] })),
                          attendanceService.getAllClassrooms().catch(() => ({ data: [] })),
-                         attendanceService.getAllInstitutions().catch(() => ({ data: [] })),
+                    currentUser?.institutionId
+                         ? attendanceService.getInstitutionById(currentUser.institutionId)
+                              .then(res => ({ data: [res.data || res] }))
+                              .catch(() => ({ data: [] }))
+                         : attendanceService.getAllInstitutions().catch(() => ({ data: [] })),
                          attendanceService.getAllUsers().catch(() => ({ data: [] })),
                     ]);
                     const student = (studentsRes.data || []).find(s => String(s.id) === String(response.studentId));

@@ -3,18 +3,17 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen, Users, CheckCircle2, ChevronLeft, Search,
-  RefreshCw, QrCode, Download, Plus, Clock, AlertTriangle,
-  CalendarDays, UserCheck, UserX, MinusCircle, ScanLine,
+  RefreshCw, Download, Plus, Clock, AlertTriangle,
+  CalendarDays, UserCheck, UserX, MinusCircle,
   MoreHorizontal, ArrowUpDown, Activity, CheckCircle, X,
-  FileText, Lock, Paperclip,
+  FileText, Lock, Paperclip, ClipboardList,
 } from "lucide-react";
 import Swal from "sweetalert2";
 
 import { useAuth } from "@/core/auth/AuthContext";
 import { useAttendance } from "../hooks/useAttendance";
 import { attendanceService } from "../services/attendanceService";
-import QRScannerModal from "../components/QRScannerModal";
-import StudentsQRModal from "../components/StudentsQRModal";
+import { parseAttendanceFromApi } from "../models/attendanceModel";
 import ViewDocumentModal from "../components/ViewDocumentModal";
 import { exportAttendanceCsv, exportAttendancePdf, exportAttendancePdfAllDays } from "../services/attendanceReportService";
 import { calendarService } from "@/features/events/services/calendarService";
@@ -42,6 +41,18 @@ const SC = {
   ABSENT:    { label: "Ausente",     short: "A", badge: "bg-red-50 text-red-600 ring-red-200",           dot: "bg-red-500",     cell: "bg-red-500 text-white",       header: "bg-red-50 border-red-200 text-red-800"         },
   "-":       { label: "Sin registro",short: "–", badge: "bg-slate-100 text-slate-400 ring-slate-200",   dot: "bg-slate-300",   cell: "bg-slate-100 text-slate-400", header: "bg-slate-50 border-slate-200 text-slate-500"   },
 };
+
+function getCellConfig(status, justificationReason) {
+  if (status === "LATE" && justificationReason)
+    return { short: "TJ", label: "Tard. Justif.", badge: "bg-blue-50 text-blue-700 ring-blue-200", dot: "bg-blue-500", cell: "bg-blue-500 text-white", header: "bg-blue-50 border-blue-200 text-blue-800" };
+  if (status === "LATE")
+    return { short: "TI", label: "Tard. Injust.", badge: "bg-amber-50 text-amber-700 ring-amber-200", dot: "bg-amber-500", cell: "bg-amber-500 text-white", header: "bg-amber-50 border-amber-200 text-amber-800" };
+  if (status === "JUSTIFIED" || (status === "ABSENT" && justificationReason))
+    return { short: "IJ", label: "Inas. Justif.", badge: "bg-blue-50 text-blue-700 ring-blue-200", dot: "bg-blue-500", cell: "bg-blue-500 text-white", header: "bg-blue-50 border-blue-200 text-blue-800" };
+  if (status === "ABSENT")
+    return { short: "II", label: "Inas. Injust.", badge: "bg-red-50 text-red-600 ring-red-200", dot: "bg-red-500", cell: "bg-red-500 text-white", header: "bg-red-50 border-red-200 text-red-800" };
+  return SC[status] || SC["-"];
+}
 
 /* ── Sub-components ── */
 function MetricCard({ icon: Icon, label, value, color = "slate" }) {
@@ -71,8 +82,9 @@ function MetricCard({ icon: Icon, label, value, color = "slate" }) {
   );
 }
 
-function StatusBadge({ status }) {
-  const cfg = SC[status] || SC["-"];
+function StatusBadge({ cell }) {
+  const status = cell?.status || "-";
+  const cfg = getCellConfig(status, cell?.justificationReason);
   return (
     <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ring-1 ${cfg.badge}`}>
       <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
@@ -81,8 +93,9 @@ function StatusBadge({ status }) {
   );
 }
 
-function DayCell({ status, isToday }) {
-  const cfg = SC[status] || SC["-"];
+function DayCell({ cell, isToday }) {
+  const status = cell?.status || "-";
+  const cfg = getCellConfig(status, cell?.justificationReason);
   return (
     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold transition-transform hover:scale-110 ${cfg.cell} ${isToday ? "ring-2 ring-offset-1 ring-blue-400" : ""}`}>
       {cfg.short}
@@ -151,7 +164,7 @@ function CellEditorPopover({ x, y, student, ymd, cell, onClose, onSave, onOpenDe
 
   const canArrival   = status === "PRESENT" || status === "LATE";
   const canDeparture = status === "PRESENT";
-  const canJustify   = status === "JUSTIFIED";
+  const canJustify   = status === "LATE" || status === "ABSENT";
   const justifyMissing = canJustify && !String(justificationReason || "").trim();
 
   const isExistingRecord     = Boolean(initial.cellId);
@@ -161,12 +174,12 @@ function CellEditorPopover({ x, y, student, ymd, cell, onClose, onSave, onOpenDe
   const allowDepartureInput  = canDeparture && !lockDeparture;
   const isClosedReadOnly     = Boolean((cell?.status === "PRESENT" || cell?.status === "LATE") && cell?.arrivalTime && cell?.departureTime);
 
-  const cfg = SC[status] || SC["-"];
+  const cfg = getCellConfig(status, cell?.justificationReason);
 
   const statusOptions = [
-    { val: "ABSENT",    label: "Ausente" },
     { val: "PRESENT",   label: "Presente" },
     { val: "LATE",      label: "Tardanza" },
+    { val: "ABSENT",    label: "Ausente" },
     { val: "JUSTIFIED", label: "Justificado" },
   ];
 
@@ -366,7 +379,7 @@ function CellEditorPopover({ x, y, student, ymd, cell, onClose, onSave, onOpenDe
 /* ── DayDetailModal — redesigned ── */
 function DayDetailModal({ student, ymd, cell, onClose, onViewDocument }) {
   const secureUrl = cell?.justificationDocumentUrl?.replace(/^http:/, "https:");
-  const cfg = SC[cell?.status || "-"] || SC["-"];
+  const cfg = getCellConfig(cell?.status || "-", cell?.justificationReason);
 
   const fields = [
     { label: "DNI",      val: student?.documentNumber || "-" },
@@ -430,7 +443,77 @@ function DayDetailModal({ student, ymd, cell, onClose, onViewDocument }) {
   );
 }
 
-/* ── Main page — same logic, polished shell ── */
+/* ── StudentIncidenceModal ── */
+function StudentIncidenceModal({ student, attendances, onClose }) {
+  const counts = useMemo(() => {
+    let inasJust = 0, inasInjust = 0, tardJust = 0, tardInjust = 0;
+    for (const a of attendances || []) {
+      const st = a.status;
+      if (st === "JUSTIFIED") inasJust++;
+      else if (st === "ABSENT") inasInjust++;
+      else if (st === "LATE" && a.justificationReason) tardJust++;
+      else if (st === "LATE") tardInjust++;
+    }
+    return { inasJust, inasInjust, tardJust, tardInjust };
+  }, [attendances]);
+
+  const items = [
+    { label: "Inasistencias Justificadas", value: counts.inasJust, color: "blue" },
+    { label: "Inasistencias Injustificadas", value: counts.inasInjust, color: "red" },
+    { label: "Tardanzas Justificadas", value: counts.tardJust, color: "amber" },
+    { label: "Tardanzas Injustificadas", value: counts.tardInjust, color: "orange" },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.95, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.2 }}
+        className="relative bg-white/95 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200/80 backdrop-blur-md">
+        <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-800 to-slate-700 flex items-start justify-between">
+          <div>
+            <p className="text-sm font-bold text-white">
+              {student ? `${student.lastName}, ${student.firstName}` : "Estudiante"}
+            </p>
+            <p className="text-xs text-white/60 mt-1">Incidencias registradas</p>
+          </div>
+          <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="p-5 space-y-3">
+          {items.map(item => {
+            const colorMap = {
+              blue: "from-blue-500 to-blue-600",
+              red: "from-red-500 to-red-600",
+              amber: "from-amber-500 to-amber-600",
+              orange: "from-orange-500 to-orange-600",
+            };
+            const bgMap = {
+              blue: "bg-blue-50 border-blue-200",
+              red: "bg-red-50 border-red-200",
+              amber: "bg-amber-50 border-amber-200",
+              orange: "bg-orange-50 border-orange-200",
+            };
+            const textMap = {
+              blue: "text-blue-800",
+              red: "text-red-800",
+              amber: "text-amber-800",
+              orange: "text-orange-800",
+            };
+            return (
+              <div key={item.label} className={`rounded-xl p-3.5 border ${bgMap[item.color]} flex items-center justify-between`}>
+                <p className={`text-sm font-semibold ${textMap[item.color]}`}>{item.label}</p>
+                <span className={`text-xl font-black ${textMap[item.color]}`}>{item.value}</span>
+              </div>
+            );
+          })}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+/* ── Main page ── */
 export default function DailyAttendanceSheetPage() {
   const { user }    = useAuth();
   const navigate    = useNavigate();
@@ -440,12 +523,11 @@ export default function DailyAttendanceSheetPage() {
 
   const [sheetLoading, setSheetLoading]         = useState(false);
   const [startingDay, setStartingDay]           = useState(false);
-  const [scanOpen, setScanOpen]                 = useState(false);
-  const [qrModalOpen, setQrModalOpen]           = useState(false);
   const [classroomAttendances, setClassroomAttendances] = useState([]);
   const [cellEditor, setCellEditor]             = useState({ open: false, studentId: null, ymd: null, x: 0, y: 0 });
   const [detailModal, setDetailModal]           = useState({ open: false, studentId: null, ymd: null });
   const [docModal, setDocModal]                 = useState({ open: false, url: "", title: "" });
+  const [incidenceModal, setIncidenceModal]     = useState({ open: false, studentId: null });
   const [celebrations, setCelebrations]         = useState([]);
   const [blockedReason, setBlockedReason]       = useState("");
   const [lastSync, setLastSync]                 = useState(new Date());
@@ -468,7 +550,7 @@ export default function DailyAttendanceSheetPage() {
       const response = await attendanceService.getByClassroom(classroomId);
       const list = Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
       const filtered = (list || []).filter(a => user?.institutionId ? String(a.institutionId) === String(user.institutionId) : true);
-      setClassroomAttendances(filtered);
+      setClassroomAttendances(filtered.map(a => parseAttendanceFromApi(a)));
       setLastSync(new Date());
     } catch (err) {
       console.error("Error loading daily sheet:", err);
@@ -504,8 +586,6 @@ export default function DailyAttendanceSheetPage() {
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 30000);
-    return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classroomId]);
 
@@ -563,6 +643,34 @@ export default function DailyAttendanceSheetPage() {
     .toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })
     .replace(/^\w/, l => l.toUpperCase());
 
+  const isTeacher = window.location.pathname.includes("/docente/");
+
+  const handleDateDelete = async (ymd) => {
+    if (isTeacher) {
+      await Swal.fire({ icon: "warning", title: "Acción no permitida", text: "Los docentes no pueden eliminar registros de asistencia.", confirmButtonColor: "#2563eb" });
+      return;
+    }
+    if (ymd !== todayYmd) {
+      await Swal.fire({ icon: "info", title: "Solo hoy", text: "Solo se puede restablecer el día de hoy.", confirmButtonColor: "#2563eb" });
+      return;
+    }
+    const records = (classroomAttendances || []).filter(a => String(a.attendanceDate || "").slice(0, 10) === ymd);
+    if (!records.length) {
+      await Swal.fire({ icon: "info", title: "Sin registros", text: "No hay registros para esta fecha.", confirmButtonColor: "#2563eb" });
+      return;
+    }
+    const confirm = await Swal.fire({ icon: "warning", title: "Restablecer día", text: `Se eliminarán todos los registros de asistencia de ${formatDate(ymd)}. ¿Deseas continuar?`, showCancelButton: true, confirmButtonText: "Sí, eliminar", cancelButtonText: "Cancelar", confirmButtonColor: "#ef4444", cancelButtonColor: "#6b7280" });
+    if (!confirm.isConfirmed) return;
+    try {
+      await Promise.all(records.map(r => attendanceService.delete(r.id).catch(() => {})));
+      await refresh();
+      await Swal.fire({ icon: "success", title: "Día restablecido", text: "Registros eliminados correctamente.", timer: 1500, showConfirmButton: false });
+    } catch (err) {
+      console.error("Error deleting day:", err);
+      await Swal.fire({ icon: "error", title: "Error", text: "No se pudieron eliminar los registros.", confirmButtonColor: "#2563eb" });
+    }
+  };
+
   const classroomName = currentClassroom?.classroomName || currentClassroom?.name || "Aula";
   const classroomSub  = [currentClassroom?.level, currentClassroom?.section].filter(Boolean).join(" · ") || "Hoja de asistencia diaria";
 
@@ -604,19 +712,6 @@ export default function DailyAttendanceSheetPage() {
     if (dateColumns.includes(todayYmd)) return true;
     await Swal.fire({ icon: "warning", title: "Día no iniciado", text: 'Primero presiona "Nuevo Día" para crear la columna de hoy.', confirmButtonColor: "#2563eb" });
     return false;
-  };
-
-  const handleScan = async (payload) => {
-    if (!(await ensureTodayExists())) return;
-    const scannedStudent = payload?.studentId
-      ? (students || []).find(s => String(s.id) === String(payload.studentId))
-      : payload?.dni ? (students || []).find(s => String(s.documentNumber) === String(payload.dni)) : null;
-    if (!scannedStudent) { Swal.fire({ icon: "warning", title: "No encontrado", text: "El estudiante escaneado no está en esta aula.", confirmButtonColor: "#2563eb" }); return; }
-    const existing = getCell(scannedStudent.id, todayYmd);
-    const nowTime = getNowTimeHm();
-    const shouldRegisterExit = existing?.status === "PRESENT" && Boolean(existing?.arrivalTime) && !String(existing?.departureTime || "").trim();
-    if (shouldRegisterExit) { await saveCell({ studentId: scannedStudent.id, ymd: todayYmd, patch: { status: "PRESENT", departureTime: nowTime } }); return; }
-    await saveCell({ studentId: scannedStudent.id, ymd: todayYmd, patch: { status: "PRESENT", arrivalTime: existing?.arrivalTime || nowTime } });
   };
 
   const handleStartDay = async () => {
@@ -687,49 +782,44 @@ export default function DailyAttendanceSheetPage() {
     <div className="min-h-screen bg-slate-50">
 
       {/* Topbar */}
-      <div className="bg-white/95 border-b border-slate-100/80 sticky top-0 z-20 backdrop-blur-sm">
+      <div className="bg-gradient-to-r from-slate-800 to-slate-700 shadow-md rounded-b-2xl">
         <div className="max-w-full mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <button onClick={() => navigate("/auxiliar/asistencia")}
-              className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all shrink-0">
+              className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-all shrink-0">
               <ChevronLeft size={20} />
             </button>
             <div className="min-w-0">
-              <p className="font-bold text-slate-800 text-base truncate leading-tight">{classroomName}</p>
-              <p className="text-xs text-slate-400 leading-tight">{classroomSub}</p>
+              <p className="font-bold text-white text-base truncate leading-tight">{classroomName}</p>
+              <p className="text-xs text-white/60 leading-tight">{classroomSub}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-sm text-slate-400 hidden md:block">{todayLabel}</span>
+            <span className="text-sm text-white/70 hidden md:block">{todayLabel}</span>
 
             <button onClick={refresh} disabled={sheetLoading} title="Actualizar"
-              className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all disabled:opacity-50">
+              className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-all disabled:opacity-50">
               <RefreshCw size={16} className={sheetLoading ? "animate-spin" : ""} />
             </button>
 
-            <span className="hidden sm:flex items-center gap-2 text-sm text-slate-400 border border-slate-100 rounded-full px-3 py-1.5">
+            <span className="hidden sm:flex items-center gap-2 text-sm text-white/60 border border-white/15 rounded-full px-3 py-1.5">
               <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
               {lastSync.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })}
             </span>
 
-            <button onClick={() => setQrModalOpen(true)} disabled={sheetLoading}
-              className="hidden sm:flex items-center gap-2 text-sm px-4 py-2 border border-slate-200 rounded-xl text-slate-600 hover:border-slate-300 hover:bg-slate-50 transition-all font-semibold disabled:opacity-40">
-              <QrCode size={14} /> QR Estudiantes
-            </button>
-
             <button onClick={handleExport} disabled={sheetLoading || startingDay}
-              className="hidden sm:flex items-center gap-2 text-sm px-4 py-2 border border-slate-200 rounded-xl text-slate-600 hover:border-slate-300 hover:bg-slate-50 transition-all font-semibold disabled:opacity-40">
+              className="hidden sm:flex items-center gap-2 text-sm px-4 py-2 border border-white/20 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-all font-semibold disabled:opacity-40">
               <Download size={14} /> Exportar
             </button>
 
-            <button onClick={() => setScanOpen(true)} disabled={sheetLoading || startingDay || !!blockedReason}
-              className="flex items-center gap-2 text-sm px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl transition-colors font-semibold disabled:opacity-40 disabled:cursor-not-allowed">
-              <ScanLine size={14} /> Escanear QR
-            </button>
-
-            <button onClick={handleStartDay} disabled={sheetLoading || startingDay || !!blockedReason}
-              className="flex items-center gap-2 text-sm px-4 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-white rounded-xl transition-colors font-semibold disabled:opacity-40 disabled:cursor-not-allowed">
+            <button onClick={handleStartDay} disabled={isTeacher || sheetLoading || startingDay || !!blockedReason}
+              className={`flex items-center gap-2 text-sm px-4 py-2 rounded-xl transition-colors font-semibold backdrop-blur-sm ${
+                isTeacher
+                  ? "bg-white/10 text-white/30 cursor-not-allowed"
+                  : "bg-white/15 hover:bg-white/25 active:bg-white/35 text-white disabled:opacity-40 disabled:cursor-not-allowed"
+              }`}
+              title={isTeacher ? "Solo el auxiliar puede iniciar un nuevo día" : ""}>
               {startingDay ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
               Nuevo Día
             </button>
@@ -790,13 +880,20 @@ export default function DailyAttendanceSheetPage() {
               <span className="flex-1">Estudiante</span>
               <div className="hidden sm:flex items-center gap-3">
                 {dateColumns.map(d => (
-                  <span key={d} className={`w-9 text-center ${d === todayYmd ? "text-blue-500" : ""}`}>
+                  <button key={d} onClick={() => handleDateDelete(d)}
+                    className={`w-9 text-center cursor-pointer transition-colors relative group ${d === todayYmd ? "text-blue-500" : "text-slate-400 hover:text-red-500"}`}
+                    title={d === todayYmd ? (isTeacher ? "Solo auxiliar puede eliminar" : "Haz clic para restablecer este día") : "Solo se puede restablecer el día de hoy"}>
                     {formatDate(d)}
-                  </span>
+                    {d === todayYmd && !isTeacher && (
+                      <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span className="text-white text-[8px] font-bold">×</span>
+                      </span>
+                    )}
+                  </button>
                 ))}
               </div>
               <span className="w-28 text-right hidden sm:block">Estado hoy</span>
-              <span className="w-6" />
+              <span className="w-16 hidden sm:block" />
             </div>
           )}
 
@@ -825,7 +922,7 @@ export default function DailyAttendanceSheetPage() {
                   const status = todayAtt?.status || "-";
                   const name = `${r.student.lastName} ${r.student.firstName}`;
                   const dni = r.student.documentNumber || "-";
-                  const cfg = SC[status] || SC["-"];
+                  const cfg = getCellConfig(status, todayAtt?.justificationReason);
 
                   return (
                     <motion.div
@@ -853,19 +950,26 @@ export default function DailyAttendanceSheetPage() {
                       {/* History days */}
                       <div className="hidden sm:flex items-center gap-2.5 shrink-0">
                         {dateColumns.map(d => (
-                          <DayCell key={d} status={getCell(r.student.id, d)?.status || "-"} isToday={d === todayYmd} />
+                          <DayCell key={d} cell={getCell(r.student.id, d)} isToday={d === todayYmd} />
                         ))}
                       </div>
 
                       {/* Today status */}
                       <div className="hidden sm:block shrink-0 w-28 text-right">
-                        <StatusBadge status={status} />
+                        <StatusBadge cell={todayAtt} />
                       </div>
 
                       {/* Mobile dot */}
                       <span className={`sm:hidden w-3 h-3 rounded-full shrink-0 ${cfg.dot}`} />
 
-                      <MoreHorizontal size={16} className="text-slate-200 group-hover:text-slate-400 transition-colors shrink-0" />
+                      <div className="hidden sm:flex items-center gap-1 w-16 shrink-0 justify-end">
+                        <button onClick={e => { e.stopPropagation(); setIncidenceModal({ open: true, studentId: r.student.id }); }}
+                          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-300 hover:text-slate-600 transition-all"
+                          title="Ver incidencias">
+                          <ClipboardList size={13} />
+                        </button>
+                        <MoreHorizontal size={16} className="text-slate-200 group-hover:text-slate-400 transition-colors shrink-0" />
+                      </div>
                     </motion.div>
                   );
                 })}
@@ -874,10 +978,6 @@ export default function DailyAttendanceSheetPage() {
           )}
         </div>
       </div>
-
-      {/* Modals */}
-      <QRScannerModal open={scanOpen} onClose={() => setScanOpen(false)} onScan={handleScan} />
-      <StudentsQRModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} students={students} />
 
       <AnimatePresence>
         {cellEditor.open && (
@@ -920,6 +1020,16 @@ export default function DailyAttendanceSheetPage() {
         documentUrl={docModal.url}
         title={docModal.title || "Documento"}
       />
+
+      <AnimatePresence>
+        {incidenceModal.open && (
+          <StudentIncidenceModal
+            student={(students || []).find(s => String(s.id) === String(incidenceModal.studentId)) || null}
+            attendances={(classroomAttendances || []).filter(a => String(a.studentId) === String(incidenceModal.studentId))}
+            onClose={() => setIncidenceModal({ open: false, studentId: null })}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 export { default as AttendancePage } from "./pages/AttendancePage";
 export { default as NewAttendancePage } from "./pages/NewAttendancePage";
 export { default as DailyAttendanceSheetPage } from "./pages/DailyAttendanceSheetPage";
+export { default as IncidencesPage } from "./pages/IncidencesPage";
 export { default as DocenteAttendanceRedirect } from "./components/DocenteAttendanceRedirect";
 export { default as QRScannerModal } from "./components/QRScannerModal";
 export { default as StudentsQRModal } from "./components/StudentsQRModal";

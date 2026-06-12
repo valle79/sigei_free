@@ -27,7 +27,7 @@ import {
      EditSpecialNeedsSupportPage,
      ViewSpecialNeedsSupportPage,
 } from "@/features/psychology";
-import { AttendancePage, NewAttendancePage, DailyAttendanceSheetPage, DocenteAttendanceRedirect } from "@/features/attendance";
+import { AttendancePage, NewAttendancePage, DailyAttendanceSheetPage, DocenteAttendanceRedirect, IncidencesPage } from "@/features/attendance";
 import {
      EnrollmentsListPage,
      EnrollmentCreatePage,
@@ -219,7 +219,7 @@ export default function AppRouter() {
                     <Route path="asistencia" element={<AttendancePage />} />
                     <Route path="asistencia/nuevo" element={<NewAttendancePage />} />
                     <Route path="asistencia/aula/:classroomId" element={<DailyAttendanceSheetPage />} />
-                    <Route path="incidencias" element={<EnDesarrollo titulo="Incidencias" />} />
+                    <Route path="incidencias" element={<IncidencesPage />} />
                     <Route path="reportes" element={<IncidentsPage />} />
                     <Route path="estudiantes" element={<StudentsListPage />} />
                     <Route path="perfil" element={<ProfilePage />} />
