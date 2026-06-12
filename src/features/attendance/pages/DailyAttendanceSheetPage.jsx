@@ -45,21 +45,27 @@ const SC = {
 
 /* ── Sub-components ── */
 function MetricCard({ icon: Icon, label, value, color = "slate" }) {
-  const p = {
-    slate:   { bg: "bg-slate-50",   icon: "text-slate-400",   val: "text-slate-800"   },
-    emerald: { bg: "bg-emerald-50", icon: "text-emerald-500", val: "text-emerald-700" },
-    amber:   { bg: "bg-amber-50",   icon: "text-amber-500",   val: "text-amber-700"   },
-    red:     { bg: "bg-red-50",     icon: "text-red-500",     val: "text-red-700"     },
-  }[color] || { bg: "bg-slate-50", icon: "text-slate-400", val: "text-slate-800" };
+  const colors = {
+    slate:   "bg-slate-50 text-slate-400",
+    emerald: "bg-emerald-50 text-emerald-500",
+    red:     "bg-red-50 text-red-500",
+    amber:   "bg-amber-50 text-amber-500",
+  };
+  const valColors = {
+    slate:   "text-slate-800",
+    emerald: "text-emerald-700",
+    red:     "text-red-700",
+    amber:   "text-amber-700",
+  };
 
   return (
-    <div className="bg-white/90 border border-slate-100/80 rounded-2xl p-6 flex items-center gap-5 shadow-sm backdrop-blur-sm">
-      <div className={`p-4 rounded-2xl ${p.bg} shrink-0`}>
-        <Icon size={22} strokeWidth={1.8} className={p.icon} />
+    <div className="bg-white border border-slate-100 rounded-xl p-4 flex items-start gap-3 shadow-sm">
+      <div className={`p-2 rounded-lg ${colors[color] || colors.slate}`}>
+        <Icon size={16} strokeWidth={1.8} />
       </div>
       <div>
-        <p className="text-xs text-slate-400 font-semibold tracking-wide uppercase mb-1.5">{label}</p>
-        <p className={`text-3xl font-bold leading-none ${p.val}`}>{value}</p>
+        <p className="text-xs text-slate-400 mb-0.5">{label}</p>
+        <p className={`text-2xl font-semibold leading-none ${valColors[color] || valColors.slate}`}>{value}</p>
       </div>
     </div>
   );
@@ -68,7 +74,7 @@ function MetricCard({ icon: Icon, label, value, color = "slate" }) {
 function StatusBadge({ status }) {
   const cfg = SC[status] || SC["-"];
   return (
-    <span className={`inline-flex items-center gap-2 text-sm font-semibold px-3 py-1.5 rounded-full ring-1 ${cfg.badge}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ring-1 ${cfg.badge}`}>
       <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
       {cfg.label}
     </span>
@@ -831,17 +837,17 @@ export default function DailyAttendanceSheetPage() {
                         const rect = e.currentTarget.getBoundingClientRect();
                         setCellEditor({ open: true, studentId: r.student.id, ymd: todayYmd, x: rect.left + rect.width / 2, y: rect.bottom + 8 });
                       }}
-                      className="flex items-center gap-5 px-6 py-5 hover:bg-slate-50/80 cursor-pointer group transition-colors"
+                      className="flex items-center gap-5 px-6 py-3.5 hover:bg-slate-50/80 cursor-pointer group transition-colors"
                     >
                       {/* N° */}
-                      <span className="w-8 text-center text-sm text-slate-300 font-semibold shrink-0">{r.idx}</span>
+                      <span className="w-8 text-center text-xs text-slate-300 font-semibold shrink-0">{r.idx}</span>
 
                       {/* DNI */}
-                      <span className="w-24 text-sm font-mono text-slate-400 shrink-0 truncate">{dni}</span>
+                      <span className="w-24 text-xs font-mono text-slate-400 shrink-0 truncate">{dni}</span>
 
                       {/* Name */}
                       <div className="flex-1 min-w-0">
-                        <p className="text-base font-semibold text-slate-800 truncate">{name}</p>
+                        <p className="text-sm font-semibold text-slate-800 truncate">{name}</p>
                       </div>
 
                       {/* History days */}

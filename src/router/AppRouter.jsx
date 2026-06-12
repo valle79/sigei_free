@@ -27,7 +27,7 @@ import {
      EditSpecialNeedsSupportPage,
      ViewSpecialNeedsSupportPage,
 } from "@/features/psychology";
-import { AttendancePage, NewAttendancePage, DailyAttendanceSheetPage } from "@/features/attendance";
+import { AttendancePage, NewAttendancePage, DailyAttendanceSheetPage, DocenteAttendanceRedirect } from "@/features/attendance";
 import {
      EnrollmentsListPage,
      EnrollmentCreatePage,
@@ -191,7 +191,7 @@ export default function AppRouter() {
                     <Route path="cursos/:age" element={<AcademicByAgePage />} />
                     <Route path="cursos/:age/:courseId" element={<CourseDetailPage />} />
 
-                    <Route path="asistencia" element={<AttendancePage />} />
+                    <Route path="asistencia" element={<DocenteAttendanceRedirect />} />
                     <Route path="asistencia/nuevo" element={<NewAttendancePage />} />
                     <Route path="asistencia/aula/:classroomId" element={<DailyAttendanceSheetPage />} />
                     <Route path="calificaciones" element={<GradesPage />} />
