@@ -10,6 +10,7 @@ import InstitutionProfile from "../components/director/InstitutionProfile";
 import ClassroomTable from "../components/director/ClassroomTable";
 import ClassroomModal from "../components/director/ClassroomModal";
 import { classroomReportService } from "../services/classroomReportService";
+import { storage } from "@/core/utils/storage";
 
 export default function DirectorInstitutionPage() {
      const { user, role } = useAuth();
@@ -80,7 +81,8 @@ export default function DirectorInstitutionPage() {
 
      async function handleUpdateInstitution(id, data) {
           await updateInstitution(id, data);
-          fetchById(institutionId);
+          storage.remove("sigei_institution_cache");
+          window.location.reload();
      }
 
      async function handleGenerateClassroomReport() {

@@ -44,7 +44,7 @@ export function useInstitution() {
 
      const updateInstitution = useCallback(async (id, payload) => {
           const response = await institutionService.update(id, payload);
-          alertUpdated("Institución");
+          await alertUpdated("Institución");
           return response;
      }, []);
 
