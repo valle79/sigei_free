@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import PropTypes from "prop-types";
-import { Upload, X, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { Upload, X, CheckCircle, AlertCircle, Loader2, Eye } from "lucide-react";
+import { DocumentPreviewModal } from "./DocumentPreviewModal";
 
 /**
  * Componente para subir documentos a Cloudinary
@@ -14,6 +15,7 @@ export function DocumentUploader({
 }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
+  const [showPreview, setShowPreview] = useState(false);
   const fileInputRef = useRef(null);
 
   const handleFileSelect = async (e) => {
@@ -121,6 +123,14 @@ export function DocumentUploader({
             </a>
             <p className="text-xs text-green-600">Archivo subido correctamente</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            className="p-1.5 hover:bg-green-100 rounded-lg transition-colors"
+            title="Ver documento"
+          >
+            <Eye className="h-4 w-4 text-green-700" />
+          </button>
           {!disabled && (
             <button
               type="button"
@@ -144,6 +154,12 @@ export function DocumentUploader({
       <p className="text-xs text-gray-500">
         Formatos: PDF, JPG, PNG, DOC, DOCX (máx. 10MB)
       </p>
+
+      <DocumentPreviewModal
+        isOpen={showPreview}
+        onClose={() => setShowPreview(false)}
+        url={value}
+      />
     </div>
   );
 }

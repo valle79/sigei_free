@@ -1,11 +1,16 @@
+import { useState } from "react";
 import PropTypes from "prop-types";
-import { FileText, ExternalLink, CheckCircle, XCircle } from "lucide-react";
+import { FileText, Eye, CheckCircle, XCircle } from "lucide-react";
 import { REQUIRED_DOCUMENTS, getDocumentUrlKey } from "../../models/enrollmentModel";
+import { DocumentPreviewModal } from "./DocumentPreviewModal";
 
 /**
  * Componente para visualizar documentos de una matrícula (modo solo lectura)
  */
 export function DocumentViewer({ enrollment }) {
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewTitle, setPreviewTitle] = useState("");
+
   if (!enrollment) return null;
 
   const requiredDocs = REQUIRED_DOCUMENTS.filter(doc => doc.required);
@@ -65,15 +70,17 @@ export function DocumentViewer({ enrollment }) {
             </div>
 
             {documentUrl && (
-              <a
-                href={documentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 hover:underline"
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewUrl(documentUrl);
+                  setPreviewTitle(doc.label);
+                }}
+                className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 hover:underline"
               >
-                <ExternalLink className="h-4 w-4" />
+                <Eye className="h-4 w-4" />
                 Ver documento
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -172,6 +179,13 @@ export function DocumentViewer({ enrollment }) {
           </div>
         </div>
       )}
+
+      <DocumentPreviewModal
+        isOpen={!!previewUrl}
+        onClose={() => setPreviewUrl(null)}
+        url={previewUrl}
+        title={previewTitle}
+      />
     </div>
   );
 }
