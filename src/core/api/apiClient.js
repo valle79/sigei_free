@@ -1,7 +1,7 @@
 import axios from "axios";
 import { setupInterceptors } from "./interceptors";
 
-const API_BASE_URL = window.APP_CONFIG?.API_URL || "https://lab.vallegrande.edu.pe/sigei/gateway";
+const API_BASE_URL = window.APP_CONFIG?.API_URL || import.meta.env.VITE_API_URL
 
 console.log("[ApiClient] BASE_URL:", API_BASE_URL);
 
