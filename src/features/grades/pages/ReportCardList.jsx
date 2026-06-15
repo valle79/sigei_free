@@ -103,7 +103,11 @@ export function ReportCardList() {
         try {
           const { data: stData } = await apiClient.get(ENDPOINTS.STUDENTS.BY_CLASSROOM(cl.id))
           const list = stData?.data || stData || []
-          setStudents(Array.isArray(list) ? list : [])
+          const sorted = (Array.isArray(list) ? list : []).sort((a, b) =>
+            `${a.lastName} ${a.motherLastName || ''} ${a.firstName}`.trim()
+              .localeCompare(`${b.lastName} ${b.motherLastName || ''} ${b.firstName}`.trim(), 'es')
+          )
+          setStudents(sorted)
         } catch {}
         try {
           const conComp = await cargarCursosConCompetencias(user.institutionId, cl.classroomAge)

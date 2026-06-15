@@ -3,6 +3,7 @@ import apiClient from '@/core/api/apiClient'
 import { ENDPOINTS } from '@/core/api/endpoints'
 import { uploadPdfToCloudinary } from '@/core/utils/cloudinaryUtils'
 import { filtrarPorPeriodo, calcularNLporCompetencia, getConclusion } from '@/core/utils/reportCardUtils'
+import { getPeriodDates } from '@/core/utils/periodUtils'
 
 const ESCUDO_URL = '/SIGEI/EscudoNacional.png'
 
@@ -44,6 +45,41 @@ async function calcularNLParaPeriodo({ evaluaciones, studentId, periodNumber, ac
   return calcularNLporCompetencia(detalles)
 }
 
+async function calcularAsistenciaPorBimestre({ studentId, academicYear }) {
+  const result = {}
+  for (let b = 1; b <= 4; b++) {
+    result[b] = { faltasJustificadas: 0, faltasInjustificadas: 0, tardiasJustificadas: 0, tardiasInjustificadas: 0 }
+  }
+  try {
+    const { data } = await apiClient.get(ENDPOINTS.ATTENDANCE.BY_STUDENT(studentId))
+    const registros = Array.isArray(data) ? data : (data?.data || [])
+    for (let b = 1; b <= 4; b++) {
+      const period = getPeriodDates('BIMESTRE', b, academicYear)
+      if (!period) continue
+      const delBimestre = registros.filter(r => {
+        if (!r.attendanceDate) return false
+        const [y, m, d] = r.attendanceDate.slice(0, 10).split('-').map(Number)
+        const fecha = new Date(y, m - 1, d)
+        return fecha >= period.startDate && fecha <= period.endDate
+      })
+      for (const r of delBimestre) {
+        const status = r.status
+        const justified = r.isJustified
+        if (status === 'ABSENT') {
+          if (justified) result[b].faltasJustificadas++
+          else result[b].faltasInjustificadas++
+        } else if (status === 'LATE') {
+          if (justified) result[b].tardiasJustificadas++
+          else result[b].tardiasInjustificadas++
+        } else if (status === 'JUSTIFIED' || status === 'EXCUSED') {
+          result[b].faltasJustificadas++
+        }
+      }
+    }
+  } catch (_e) {}
+  return result
+}
+
 export async function generarBoletaIndividual({
   student, classroom, user, institution,
   cursosConCompetencias,
@@ -51,10 +87,30 @@ export async function generarBoletaIndividual({
   observations = '', attendancePercentage = null,
   reportCardsService,
 }) {
+  // Leer comentarios del docente guardados en localStorage (por bimestre)
+  let competencyComments = {}
+  try {
+    const stored = JSON.parse(localStorage.getItem('sigei_competency_comments') || '{}')
+    // Filtrar solo los del estudiante actual, indexados por competencyId__bimestre
+    Object.entries(stored).forEach(([key, val]) => {
+      if (key.startsWith(student.id + '__')) {
+        const rest = key.replace(student.id + '__', '') // competencyId__B1
+        const parts = rest.split('__B')
+        if (parts.length === 2) {
+          const compId = parts[0]
+          const b = Number(parts[1])
+          if (!competencyComments[compId]) competencyComments[compId] = {}
+          competencyComments[compId][b] = val
+        }
+      }
+    })
+  } catch (_e) {}
   const { data: evalsData } = await apiClient.get(
     ENDPOINTS.GRADES.EVALUATIONS.BY_TEACHER_CLASSROOM(user.userId, classroom.id)
   )
   const evaluaciones = Array.isArray(evalsData) ? evalsData : []
+
+  const asistenciaPorBimestre = await calcularAsistenciaPorBimestre({ studentId: student.id, academicYear })
 
   const nlPorBimestre = {}
   for (let b = 1; b <= 4; b++) {
@@ -98,6 +154,8 @@ export async function generarBoletaIndividual({
     periodNumber, academicYear,
     observations, attendancePercentage,
     escudoBase64,
+    asistenciaPorBimestre,
+    competencyComments,
   })
 
   const studentFullName = `${student.lastName || ''}${student.motherLastName ? '_' + student.motherLastName : ''}_${student.firstName || ''}`.replace(/\s+/g, '_').toUpperCase()
@@ -172,6 +230,8 @@ async function generarPDF({
   periodNumber, academicYear,
   observations, attendancePercentage,
   escudoBase64,
+  asistenciaPorBimestre = {},
+  competencyComments = {},
 }) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const PW = 210
@@ -254,10 +314,13 @@ async function generarPDF({
   // ── DATOS ESTUDIANTE ──────────────────────────────────────────────────────
   const studentName = [student?.lastName, student?.motherLastName].filter(Boolean).join(' ') + ', ' + (student?.firstName || '')
   const teacherName = [user?.lastName, user?.firstName].filter(Boolean).join(', ')
-  const gradoSeccion = (classroom?.classroomAge || '—') + '   Sección: ' + (classroom?.classroomName || '—')
+  const gradoVal = classroom?.classroomAge || '—'
+  const seccionVal = classroom?.classroomName || '—'
 
   cell('Grado:', M, y, lW, rH, { bold: true, fill: [235,240,250] })
-  cell(gradoSeccion, M + lW, y, CW - lW, rH)
+  cell(gradoVal, M + lW, y, vW, rH)
+  cell('Sección:', M + lW + vW, y, lW, rH, { bold: true, fill: [235,240,250] })
+  cell(seccionVal, M + lW * 2 + vW, y, vW, rH)
   y += rH
 
   cell('Apellidos y nombres del estudiante:', M, y, lW + 20, rH, { bold: true, fill: [235,240,250] })
@@ -349,7 +412,7 @@ async function generarPDF({
         let cx = M + cA + cC
         for (let b = 1; b <= 4; b++) {
           const nl = nlPorBimestre[b]?.[comp.id] || ''
-          const conc = nl ? getConclusion(nl) : ''
+          const conc = competencyComments[comp.id]?.[b] || ''
           const nlCol = NL_COLOR[nl] || [0, 0, 0]
           cell(nl, cx, ry, cNL, rHc, { bold: true, size: 6.5, align: 'center', fill: rFill, color: nlCol })
           cell(conc, cx + cNL, ry, cD, rHc, { size: 4, fill: rFill })
@@ -378,7 +441,7 @@ async function generarPDF({
         let cx = M + cA + cC
         for (let b = 1; b <= 4; b++) {
           const nl = nlPorBimestre[b]?.[comp.id] || ''
-          const conc = nl ? getConclusion(nl) : ''
+          const conc = competencyComments[comp.id]?.[b] || ''
           const nlCol = NL_COLOR[nl] || [0, 0, 0]
           cell(nl, cx, ry, cNL, rHc, { bold: true, size: 6.5, align: 'center', fill: rFill, color: nlCol })
           cell(conc, cx + cNL, ry, cD, rHc, { size: 4, fill: rFill })
@@ -413,7 +476,7 @@ async function generarPDF({
 
   // ── ASISTENCIA ─────────────────────────────────────────────────────────────
   checkPage(30)
-  const aCols = [18, 28, 28, 28, 28]  // total = 130
+  const aCols = [18, 28, 28, 28, 28]
   const aHdr = ['Período', 'Inasistencias\nJustificadas', 'Inasistencias\nInjustificadas', 'Tardanzas\nJustificadas', 'Tardanzas\nInjustificadas']
   let ax = M
   aHdr.forEach((h, i) => {
@@ -422,9 +485,17 @@ async function generarPDF({
   })
   y += 10
   for (let b = 1; b <= 4; b++) {
+    const a = asistenciaPorBimestre[b] || {}
     ax = M
-    ;['B' + b, '—', '—', '—', '—'].forEach((v, i) => {
-      cell(v, ax, y, aCols[i], 6, { size: 6, align: 'center' })
+    const fmt = (n) => (n > 0 ? String(n) : '')
+    ;[
+      `B${b}`,
+      fmt(a.faltasJustificadas),
+      fmt(a.faltasInjustificadas),
+      fmt(a.tardiasJustificadas),
+      fmt(a.tardiasInjustificadas),
+    ].forEach((v, i) => {
+      cell(v, ax, y, aCols[i], 6, { size: 6, align: i === 0 ? 'center' : 'center' })
       ax += aCols[i]
     })
     y += 6
@@ -441,21 +512,21 @@ async function generarPDF({
   cell('', M + halfW + 2, y, halfW, 12)
   y += 16
 
-  // ── FIRMAS ─────────────────────────────────────────────────────────────────
-  checkPage(18)
+  // ── FIRMAS — en flujo, debajo del contenido con espacio para firmar ─────────
+  checkPage(30)
+  y += 18
   doc.setDrawColor(0)
   doc.line(M + 10, y, M + 70, y)
   doc.line(PW - M - 70, y, PW - M - 10, y)
   setFont(false, 6.5)
   doc.text('Firma del Docente o Tutor(a)', M + 40, y + 4, { align: 'center' })
   doc.text('Firma y sello del Director(a)', PW - M - 40, y + 4, { align: 'center' })
-  y += 10
 
-  // ── PIE ────────────────────────────────────────────────────────────────────
+  // ── PIE — anclado al fondo de la última página ──────────────────────────────
   setFont(false, 5.5, [130, 130, 130])
   const fecha = new Date().toLocaleDateString('es-PE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-  doc.text('Fecha de Emisión: ' + fecha, PW / 2, y + 4, { align: 'center' })
-  doc.text('Versión del SIGEI: ' + academicYear + '.1', PW / 2, y + 8, { align: 'center' })
+  doc.text('Fecha de Emisión: ' + fecha, PW / 2, PH - 10, { align: 'center' })
+  doc.text('Versión del SIGEI: ' + academicYear + '.1', PW / 2, PH - 6, { align: 'center' })
 
   return doc.output('blob')
 }

@@ -141,7 +141,10 @@ export default function DailyEvaluationList() {
       setCourses(coursesMap)
       setCompetencies(competenciesMap)
       setCapacities(capacitiesMap)
-      setEvaluations(evaluationsWithDetails)
+      setEvaluations([...evaluationsWithDetails].sort((a, b) => {
+        const toNum = d => d ? d.slice(0, 10).replace(/-/g, '') : '0'
+        return toNum(b.evaluationDate) - toNum(a.evaluationDate)
+      }))
     } catch (err) {
       console.error('[DailyEvalList] Error:', err)
       setError('Error al cargar las evaluaciones diarias.')
@@ -377,11 +380,14 @@ export default function DailyEvaluationList() {
                       {competencyId ? (competencies[competencyId] || competencyId) : '—'}
                     </td>
                     <td className="px-5 py-3.5 text-sm text-gray-500">
-                      {new Date(ev.evaluationDate).toLocaleDateString('es-PE', { 
-                        day: 'numeric', 
-                        month: 'short',
-                        year: 'numeric'
-                      })}
+                      {ev.evaluationDate
+                        ? (() => {
+                            const [y, m, d] = ev.evaluationDate.slice(0, 10).split('-').map(Number)
+                            return new Date(y, m - 1, d).toLocaleDateString('es-PE', {
+                              day: 'numeric', month: 'short', year: 'numeric'
+                            })
+                          })()
+                        : '—'}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusClass(ev.status)}`}>

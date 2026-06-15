@@ -53,7 +53,7 @@ const DIAS_HABILITACION_BOLETAS = 5
 
 // Ventana temporal especial habilitada por solicitud del docente
 const VENTANA_ESPECIAL_START = new Date(2026, 5, 11)  // 11 de junio 2026
-const VENTANA_ESPECIAL_END   = new Date(2026, 5, 13, 23, 59, 59) // 13 de junio 2026
+const VENTANA_ESPECIAL_END   = new Date(2026, 5, 20, 23, 59, 59) // 20 de junio 2026
 
 /**
  * Retorna si hoy está dentro de la ventana permitida para generar boletas.

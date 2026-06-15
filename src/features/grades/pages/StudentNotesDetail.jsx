@@ -1,10 +1,23 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '@/core/auth/AuthContext'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, User } from 'lucide-react'
+import { ArrowLeft, User, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/core/api/apiClient'
 import { dailyEvaluationService } from '../services/DailyEvaluation.service'
+import { getCurrentPeriodNumber } from '@/core/utils/periodUtils'
+
+const COMMENTS_STORAGE_KEY = 'sigei_competency_comments'
+
+function loadComments() {
+  try { return JSON.parse(localStorage.getItem(COMMENTS_STORAGE_KEY) || '{}') } catch { return {} }
+}
+function saveComments(comments) {
+  localStorage.setItem(COMMENTS_STORAGE_KEY, JSON.stringify(comments))
+}
+function commentKey(studentId, competencyId, periodNumber) {
+  return `${studentId}__${competencyId}__B${periodNumber}`
+}
 
 // Función para calcular el promedio de notas
 const calculateAverage = (grades) => {
@@ -35,6 +48,17 @@ export default function StudentNotesDetail() {
   const [studentData, setStudentData] = useState(null)
   const [courses, setCourses] = useState({})
   const [studentName, setStudentName] = useState('')
+  const [comments, setComments] = useState(() => loadComments())
+  const currentPeriod = getCurrentPeriodNumber('BIMESTRE')
+
+  const handleCommentChange = useCallback((competencyId, value) => {
+    setComments(prev => {
+      const key = commentKey(studentId, competencyId, currentPeriod)
+      const updated = { ...prev, [key]: value }
+      saveComments(updated)
+      return updated
+    })
+  }, [studentId, currentPeriod])
 
   useEffect(() => {
     loadStudentData()
@@ -364,7 +388,32 @@ export default function StudentNotesDetail() {
                         </div>
                       </div>
 
-                      {/* Capacities */}
+                      {/* Conclusión descriptiva colapsable */}
+                      {(() => {
+                        const key = commentKey(studentId, competency.competencyId, currentPeriod)
+                        const hasComment = !!(comments[key] || '').trim()
+                        return (
+                          <details className="border-b border-slate-100 bg-amber-50 group">
+                            <summary className="flex items-center gap-1.5 px-4 py-1.5 cursor-pointer list-none select-none">
+                              <MessageSquare size={12} className="text-amber-600 flex-shrink-0" />
+                              <span className="text-xs font-semibold text-amber-700 flex-1">Conclusión descriptiva</span>
+                              {hasComment && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                              <ChevronDown size={13} className="text-amber-500 group-open:hidden" />
+                              <ChevronUp size={13} className="text-amber-500 hidden group-open:block" />
+                            </summary>
+                            <div className="px-4 pb-2">
+                              <textarea
+                                rows={2}
+                                placeholder="Escribe aquí la conclusión descriptiva de esta competencia para la boleta..."
+                                value={comments[key] || ''}
+                                onChange={e => handleCommentChange(competency.competencyId, e.target.value)}
+                                className="w-full text-xs text-slate-700 bg-white border border-amber-200 rounded px-2 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-amber-400 placeholder:text-slate-400"
+                              />
+                            </div>
+                          </details>
+                        )
+                      })()}
+
                       <div className="px-4 py-3 space-y-3">
                         {competency.capacities.map((capacity) => (
                           <div key={capacity.capacityId} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">

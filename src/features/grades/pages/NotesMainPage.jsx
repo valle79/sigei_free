@@ -143,23 +143,20 @@ export default function NotesMainPage() {
 
       console.log('Student data organized:', Object.keys(studentData).length, 'students')
 
-      // Convert to array format for rendering
+      // Convert to array format for rendering, sorted alphabetically by last name
       const studentGradesArray = Object.entries(studentData).map(([studentId, coursesData]) => {
         const courseGrades = Object.entries(coursesData).map(([courseId, grades]) => ({
           courseId,
           grades,
           average: calculateAverage(grades)
         }))
-        
-        // Calculate overall average
         const allGrades = courseGrades.flatMap(cg => cg.grades)
         const overallAverage = calculateAverage(allGrades)
-        
-        return {
-          studentId,
-          courseGrades,
-          overallAverage
-        }
+        return { studentId, courseGrades, overallAverage }
+      }).sort((a, b) => {
+        const nameA = (studentsMap[a.studentId] || '').toUpperCase()
+        const nameB = (studentsMap[b.studentId] || '').toUpperCase()
+        return nameA.localeCompare(nameB, 'es')
       })
 
       console.log('Final student grades array:', studentGradesArray.length)
