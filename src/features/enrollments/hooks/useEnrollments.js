@@ -6,6 +6,7 @@ import {
   alertCreated,
   alertUpdated,
   alertConfirmDelete,
+  alertConfirmUpdate,
   alertDeleted,
 } from "@/shared/components/feedback";
 import { extractData, isSuccessResponse } from "@/core/api/apiResponse";
@@ -209,6 +210,9 @@ export function useEnrollments() {
 
   const updateEnrollment = useCallback(async (id, payload) => {
     try {
+      const confirm = await alertConfirmUpdate("matrícula");
+      if (!confirm.isConfirmed) return null;
+
       const response = await enrollmentService.update(id, payload);
 
       await syncStudentClassroom(payload);

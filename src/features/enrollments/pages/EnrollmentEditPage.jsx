@@ -5,7 +5,8 @@ import { useEnrollments } from "../hooks/useEnrollments";
 import { useEnrollmentValidation } from "../hooks/useEnrollmentValidation";
 import { IntegratedEnrollmentForm } from "../components/enrollment-forms/IntegratedEnrollmentForm";
 import { EnrollmentValidation } from "../components/enrollment-forms/EnrollmentValidation";
-import { formatEnrollmentUpdateForApi, parseEnrollmentFromApi } from "../models/enrollmentModel";
+import { formatEnrollmentForApi, formatEnrollmentUpdateForApi, parseEnrollmentFromApi } from "../models/enrollmentModel";
+import { alertConfirmAction } from "@/shared/components/feedback";
 
 /**
  * Página para editar una matrícula existente
@@ -13,7 +14,7 @@ import { formatEnrollmentUpdateForApi, parseEnrollmentFromApi } from "../models/
 export default function EnrollmentEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { fetchById, updateEnrollment } = useEnrollments();
+  const { fetchById, updateEnrollment, createEnrollment } = useEnrollments();
   const { validationErrors, validateEnrollmentData } = useEnrollmentValidation();
   const [enrollment, setEnrollment] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,25 +42,40 @@ export default function EnrollmentEditPage() {
     setIsSubmitting(true);
 
     try {
-      // Validar datos
       const isValid = await validateEnrollmentData(enrollmentData);
       if (!isValid) {
         setIsSubmitting(false);
         return;
       }
 
-      // Formatear datos para la API
-      const payload = formatEnrollmentUpdateForApi(enrollmentData);
+      const periodChanged = enrollment?.academicPeriodId && enrollmentData.academicPeriodId &&
+        enrollment.academicPeriodId !== enrollmentData.academicPeriodId;
 
-      console.log("📤 Enviando payload al PUT /api/v1/enrollments/" + id + ":", JSON.stringify(payload, null, 2));
+      if (periodChanged) {
+        const result = await alertConfirmAction({
+          title: "Cambiar período académico",
+          message: `Se creará una nueva matrícula para este estudiante en el nuevo período. La matrícula actual en el período anterior se mantendrá como historial.`,
+          confirmText: "Crear nueva matrícula",
+          cancelText: "Cancelar",
+          icon: "warning",
+          confirmColor: "amber",
+        });
 
-      // Actualizar matrícula
-      await updateEnrollment(id, payload);
+        if (!result.isConfirmed) {
+          setIsSubmitting(false);
+          return;
+        }
 
-      // Navegar a la lista
+        const payload = formatEnrollmentForApi(enrollmentData);
+        await createEnrollment(payload);
+      } else {
+        const payload = formatEnrollmentUpdateForApi(enrollmentData);
+        await updateEnrollment(id, payload);
+      }
+
       navigate("/secretaria/matriculas");
     } catch (error) {
-      console.error("Error al actualizar matrícula:", error);
+      console.error("Error al guardar matrícula:", error);
       setIsSubmitting(false);
     }
   };

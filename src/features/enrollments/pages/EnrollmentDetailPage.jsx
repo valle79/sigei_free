@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Edit, Trash2, CheckCircle, Clock } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, CheckCircle, Clock, User, BookOpen, Building2, FileText, Calendar } from "lucide-react";
 import { useEnrollments } from "../hooks/useEnrollments";
 import { ExportEnrollmentDetailButton } from "../components/shared/EnrollmentReportButton";
 import { DocumentViewer } from "../components/shared/DocumentViewer";
@@ -8,13 +8,13 @@ import {
   parseEnrollmentFromApi,
   ENROLLMENT_STATUS_LABELS,
   ENROLLMENT_TYPE_LABELS,
-  REQUIRED_DOCUMENTS,
   calculateDocumentProgress,
 } from "../models/enrollmentModel";
+import Card from "@/shared/components/ui/Card";
+import Badge from "@/shared/components/ui/Badge";
+import Button from "@/shared/components/ui/Button";
+import { alertConfirmAction } from "@/shared/components/feedback";
 
-/**
- * Página de detalles de una matrícula
- */
 export default function EnrollmentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -36,20 +36,20 @@ export default function EnrollmentDetailPage() {
       setEnrollment(parsedEnrollment);
     } catch (error) {
       console.error("Error al cargar matrícula:", error);
-      navigate("/enrollments");
+      navigate("/secretaria/matriculas");
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleEdit = () => {
-    navigate(`/enrollments/${id}/edit`);
+    navigate(`/secretaria/matriculas/${id}/edit`);
   };
 
   const handleDelete = async () => {
     const result = await deleteEnrollment(id);
     if (result) {
-      navigate("/enrollments");
+      navigate("/secretaria/matriculas");
     }
   };
 
@@ -57,10 +57,7 @@ export default function EnrollmentDetailPage() {
     setIsActivating(true);
     try {
       const result = await activateEnrollment(id);
-      if (result) {
-        // Recargar los datos de la matrícula para mostrar el nuevo estado
-        loadEnrollment();
-      }
+      if (result) loadEnrollment();
     } finally {
       setIsActivating(false);
     }
@@ -70,10 +67,7 @@ export default function EnrollmentDetailPage() {
     setIsSettingPending(true);
     try {
       const result = await setPendingEnrollment(id);
-      if (result) {
-        // Recargar los datos de la matrícula para mostrar el nuevo estado
-        loadEnrollment();
-      }
+      if (result) loadEnrollment();
     } finally {
       setIsSettingPending(false);
     }
@@ -85,24 +79,10 @@ export default function EnrollmentDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex items-center justify-center py-12">
-          <div className="text-center">
-            <svg
-              className="animate-spin h-8 w-8 text-blue-600 mx-auto mb-4"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            <p className="text-gray-600">Cargando matrícula...</p>
-          </div>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-10 h-10 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Cargando matrícula...</p>
         </div>
       </div>
     );
@@ -110,12 +90,12 @@ export default function EnrollmentDetailPage() {
 
   if (!enrollment) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center py-12">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
           <p className="text-gray-600">No se encontró la matrícula</p>
-          <button onClick={handleBack} className="mt-4 text-blue-600 hover:text-blue-800">
+          <Button variant="primary" onClick={handleBack} className="mt-4">
             Volver a la lista
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -124,274 +104,271 @@ export default function EnrollmentDetailPage() {
   const documentProgress = calculateDocumentProgress(enrollment);
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-6">
+    <div className="min-h-screen bg-gray-50 pb-6">
+      <div className="container mx-auto px-4 py-8">
+        {/* Back button */}
         <button
           onClick={handleBack}
-          className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4"
+          className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors"
         >
           <ArrowLeft size={20} />
           Volver a la lista
         </button>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Detalles de Matrícula</h1>
-            <p className="text-gray-600 mt-1">
-              Código: {enrollment.enrollmentCode || enrollment.id}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <ExportEnrollmentDetailButton
-              enrollment={enrollment}
-              student={enrollment.student}
-              institution={enrollment.institution}
-              classroom={enrollment.classroom}
-              academicPeriod={enrollment.academicPeriod}
-              className="text-sm"
-            />
-            {/* Botón de activar solo para matrículas PENDING */}
-            {enrollment.enrollmentStatus === "PENDING" && (
-              <button
-                onClick={handleActivate}
-                disabled={isActivating}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isActivating ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Activando...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle size={18} />
-                    Activar
-                  </>
-                )}
-              </button>
-            )}
-            {/* Botón de cambiar a pendiente solo para matrículas INACTIVE */}
-            {enrollment.enrollmentStatus === "INACTIVE" && (
-              <button
-                onClick={handleSetPending}
-                disabled={isSettingPending}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSettingPending ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Cambiando...
-                  </>
-                ) : (
-                  <>
-                    <Clock size={18} />
-                    Cambiar a Pendiente
-                  </>
-                )}
-              </button>
-            )}
-            <button
-              onClick={handleEdit}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              <Edit size={18} />
-              Editar
-            </button>
-            {/* Botón de eliminar solo para matrículas que NO sean INACTIVE */}
-            {enrollment.enrollmentStatus !== "INACTIVE" && (
-              <button
-                onClick={handleDelete}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-              >
-                <Trash2 size={18} />
-                Eliminar
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Información Principal */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Información de Matrícula */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Información de Matrícula</h2>
-            <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Header Card with Actions */}
+        <Card className="mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-primary-100 rounded-xl flex-shrink-0">
+                <FileText className="w-7 h-7 text-primary-600" />
+              </div>
               <div>
-                <dt className="text-sm font-medium text-gray-500">Estado</dt>
-                <dd className="mt-1">
-                  <span
-                    className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadgeClass(
-                      enrollment.enrollmentStatus
-                    )}`}
-                  >
+                <h1 className="text-2xl font-bold text-gray-900">Detalles de Matrícula</h1>
+                <div className="flex items-center gap-3 mt-1">
+                  <p className="text-gray-500 text-sm">
+                    Código: <span className="font-medium text-gray-700">{enrollment.enrollmentCode || enrollment.id}</span>
+                  </p>
+                  <Badge variant={getBadgeVariant(enrollment.enrollmentStatus)} size="md">
                     {ENROLLMENT_STATUS_LABELS[enrollment.enrollmentStatus]}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Tipo</dt>
-                <dd className="mt-1 text-sm text-gray-900">
-                  {ENROLLMENT_TYPE_LABELS[enrollment.enrollmentType]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Fecha de Matrícula</dt>
-                <dd className="mt-1 text-sm text-gray-900">
-                  {enrollment.enrollmentDate
-                    ? new Date(enrollment.enrollmentDate).toLocaleDateString("es-PE")
-                    : "N/A"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Código</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.enrollmentCode || "Auto"}</dd>
-              </div>
-            </dl>
-          </div>
-
-          {/* Información Académica */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Información Académica</h2>
-            <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Año Académico</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.academicYear}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Período Académico</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.academicPeriodId}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Turno</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.shift}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Sección</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.section}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Modalidad</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.modality}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Grupo de Edad</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.ageGroup}</dd>
-              </div>
-            </dl>
-            {enrollment.observations && (
-              <div className="mt-4">
-                <dt className="text-sm font-medium text-gray-500">Observaciones</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.observations}</dd>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Información del Estudiante */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Estudiante</h2>
-            <dl className="space-y-3">
-              {enrollment.studentFullName && (
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Nombre</dt>
-                  <dd className="mt-1 text-sm font-medium text-gray-900">{enrollment.studentFullName}</dd>
+                  </Badge>
                 </div>
-              )}
-              {enrollment.studentDocumentNumber && (
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Documento</dt>
-                  <dd className="mt-1 text-sm text-gray-900">{enrollment.studentDocumentNumber}</dd>
-                </div>
-              )}
-              <div>
-                <dt className="text-sm font-medium text-gray-500">Edad</dt>
-                <dd className="mt-1 text-sm text-gray-900">{enrollment.studentAge || "N/A"} años</dd>
-              </div>
-            </dl>
-          </div>
-
-          {/* Información de Institución y Aula */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Institución y Aula</h2>
-            <dl className="space-y-3">
-              {enrollment.institutionName && (
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Institución</dt>
-                  <dd className="mt-1 text-sm font-medium text-gray-900">{enrollment.institutionName}</dd>
-                </div>
-              )}
-              {enrollment.institutionCode && (
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Código Institución</dt>
-                  <dd className="mt-1 text-sm text-gray-900">{enrollment.institutionCode}</dd>
-                </div>
-              )}
-              {enrollment.classroomName && (
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Aula</dt>
-                  <dd className="mt-1 text-sm font-medium text-gray-900">{enrollment.classroomName}</dd>
-                </div>
-              )}
-              {enrollment.classroomGrade && (
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">Grado</dt>
-                  <dd className="mt-1 text-sm text-gray-900">{enrollment.classroomGrade}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-
-          {/* Progreso de Documentos - Resumen */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Resumen de Documentos</h2>
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-gray-700">
-                  {documentProgress.completed} de {documentProgress.total}
-                </span>
-                <span className="text-sm font-medium text-gray-700">{documentProgress.percentage}%</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2.5">
-                <div
-                  className={`h-2.5 rounded-full ${
-                    documentProgress.percentage === 100
-                      ? "bg-green-600"
-                      : documentProgress.percentage >= 70
-                      ? "bg-yellow-500"
-                      : "bg-red-500"
-                  }`}
-                  style={{ width: `${documentProgress.percentage}%` }}
-                ></div>
               </div>
             </div>
-            <p className="text-xs text-gray-600">
-              Ver detalles completos de documentos abajo
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <ExportEnrollmentDetailButton
+                enrollment={enrollment}
+                student={enrollment.student}
+                institution={enrollment.institution}
+                classroom={enrollment.classroom}
+                academicPeriod={enrollment.academicPeriod}
+              />
+              {enrollment.enrollmentStatus === "PENDING" && (
+                <Button
+                  variant="success"
+                  size="sm"
+                  icon={CheckCircle}
+                  loading={isActivating}
+                  onClick={async () => {
+                    const result = await alertConfirmAction({
+                      title: "Activar matrícula",
+                      message: "¿Estás seguro de activar esta matrícula?",
+                      confirmText: "Activar",
+                      cancelText: "Cancelar",
+                      icon: "warning",
+                      confirmColor: "amber",
+                    });
+                    if (result.isConfirmed) handleActivate();
+                  }}
+                >
+                  Activar
+                </Button>
+              )}
+              {enrollment.enrollmentStatus === "INACTIVE" && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Clock}
+                  loading={isSettingPending}
+                  onClick={async () => {
+                    const result = await alertConfirmAction({
+                      title: "Cambiar a pendiente",
+                      message: "¿Estás seguro de cambiar esta matrícula a pendiente?",
+                      confirmText: "Cambiar",
+                      cancelText: "Cancelar",
+                      icon: "warning",
+                      confirmColor: "amber",
+                    });
+                    if (result.isConfirmed) handleSetPending();
+                  }}
+                >
+                  Pendiente
+                </Button>
+              )}
+              <Button variant="primary" size="sm" icon={Edit} onClick={handleEdit}>
+                Editar
+              </Button>
+              {enrollment.enrollmentStatus !== "INACTIVE" && (
+                <Button variant="danger" size="sm" icon={Trash2} onClick={handleDelete}>
+                  Eliminar
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+
+        {/* Main grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left column - Main info */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Enrollment Info Card */}
+            <Card>
+              <Card.Header>
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-primary-600" />
+                  <Card.Title>Información de Matrícula</Card.Title>
+                </div>
+              </Card.Header>
+              <Card.Content>
+                <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <InfoField label="Estado" value={ENROLLMENT_STATUS_LABELS[enrollment.enrollmentStatus]} badge={getBadgeVariant(enrollment.enrollmentStatus)} />
+                  <InfoField label="Tipo" value={ENROLLMENT_TYPE_LABELS[enrollment.enrollmentType]} />
+                  <InfoField label="Fecha de Matrícula" value={enrollment.enrollmentDate ? new Date(enrollment.enrollmentDate).toLocaleDateString("es-PE") : "N/A"} />
+                  <InfoField label="Código" value={enrollment.enrollmentCode || "Auto"} />
+                </dl>
+              </Card.Content>
+            </Card>
+
+            {/* Academic Info Card */}
+            <Card>
+              <Card.Header>
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary-600" />
+                  <Card.Title>Información Académica</Card.Title>
+                </div>
+              </Card.Header>
+              <Card.Content>
+                <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <InfoField label="Año Académico" value={enrollment.academicYear} />
+                  <InfoField label="Período Académico" value={enrollment.academicPeriodId} />
+                  <InfoField label="Turno" value={enrollment.shift} />
+                  <InfoField label="Sección" value={enrollment.section} />
+                  <InfoField label="Modalidad" value={enrollment.modality} />
+                  <InfoField label="Grupo de Edad" value={enrollment.ageGroup} />
+                </dl>
+                {enrollment.observations && (
+                  <div className="mt-4 pt-4 border-t border-gray-100">
+                    <dt className="text-sm font-medium text-gray-500 mb-1">Observaciones</dt>
+                    <dd className="text-sm text-gray-900 bg-gray-50 rounded-lg p-3">{enrollment.observations}</dd>
+                  </div>
+                )}
+              </Card.Content>
+            </Card>
+          </div>
+
+          {/* Right column - Sidebar */}
+          <div className="space-y-6">
+            {/* Student Card */}
+            <Card>
+              <Card.Header>
+                <div className="flex items-center gap-2">
+                  <User className="w-5 h-5 text-primary-600" />
+                  <Card.Title>Estudiante</Card.Title>
+                </div>
+              </Card.Header>
+              <Card.Content>
+                <dl className="space-y-3">
+                  {enrollment.studentFullName && (
+                    <InfoField label="Nombre" value={enrollment.studentFullName} bold />
+                  )}
+                  {enrollment.studentDocumentNumber && (
+                    <InfoField label="Documento" value={enrollment.studentDocumentNumber} />
+                  )}
+                  <InfoField label="Edad" value={enrollment.studentAge ? `${enrollment.studentAge} años` : "N/A"} />
+                </dl>
+              </Card.Content>
+            </Card>
+
+            {/* Institution Card */}
+            <Card>
+              <Card.Header>
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-primary-600" />
+                  <Card.Title>Institución y Aula</Card.Title>
+                </div>
+              </Card.Header>
+              <Card.Content>
+                <dl className="space-y-3">
+                  {enrollment.institutionName && (
+                    <InfoField label="Institución" value={enrollment.institutionName} bold />
+                  )}
+                  {enrollment.institutionCode && (
+                    <InfoField label="Código" value={enrollment.institutionCode} />
+                  )}
+                  {enrollment.classroomName && (
+                    <InfoField label="Aula" value={enrollment.classroomName} bold />
+                  )}
+                  {enrollment.classroomGrade && (
+                    <InfoField label="Grado" value={enrollment.classroomGrade} />
+                  )}
+                </dl>
+              </Card.Content>
+            </Card>
+
+            {/* Document Progress Card */}
+            <Card>
+              <Card.Header>
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary-600" />
+                  <Card.Title>Resumen de Documentos</Card.Title>
+                </div>
+              </Card.Header>
+              <Card.Content>
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-gray-700">
+                      {documentProgress.completed} de {documentProgress.total}
+                    </span>
+                    <Badge variant={documentProgress.percentage === 100 ? "success" : documentProgress.percentage >= 70 ? "warning" : "danger"} size="sm">
+                      {documentProgress.percentage}%
+                    </Badge>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2.5">
+                    <div
+                      className={`h-2.5 rounded-full transition-all ${
+                        documentProgress.percentage === 100 ? "bg-green-500" : documentProgress.percentage >= 70 ? "bg-yellow-500" : "bg-red-500"
+                      }`}
+                      style={{ width: `${documentProgress.percentage}%` }}
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Ver detalles completos de documentos abajo
+                </p>
+              </Card.Content>
+            </Card>
           </div>
         </div>
-      </div>
 
-      {/* Sección de Documentos Detallada */}
-      <div className="mt-6">
-        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Documentos de Matrícula</h2>
-          <DocumentViewer enrollment={enrollment} />
-        </div>
+        {/* Documents Section */}
+        <Card className="mt-6">
+          <Card.Header>
+            <div className="flex items-center gap-2">
+              <FileText className="w-5 h-5 text-primary-600" />
+              <Card.Title>Documentos de Matrícula</Card.Title>
+            </div>
+          </Card.Header>
+          <Card.Content>
+            <DocumentViewer enrollment={enrollment} />
+          </Card.Content>
+        </Card>
       </div>
     </div>
   );
 }
 
-function getStatusBadgeClass(status) {
-  const classes = {
-    ACTIVE: "bg-green-100 text-green-800",
-    INACTIVE: "bg-gray-100 text-gray-800",
-    PENDING: "bg-yellow-100 text-yellow-800",
-    CANCELLED: "bg-red-100 text-red-800",
+function InfoField({ label, value, bold = false, badge }) {
+  return (
+    <div>
+      <dt className="text-sm font-medium text-gray-500">{label}</dt>
+      <dd className="mt-0.5">
+        {badge ? (
+          <Badge variant={badge} size="sm">{value}</Badge>
+        ) : (
+          <span className={`text-sm ${bold ? "font-semibold" : ""} text-gray-900`}>
+            {value || <span className="text-gray-400">—</span>}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function getBadgeVariant(status) {
+  const variants = {
+    ACTIVE: "success",
+    INACTIVE: "gray",
+    PENDING: "warning",
+    CANCELLED: "danger",
   };
-  return classes[status] || "bg-gray-100 text-gray-800";
+  return variants[status] || "gray";
 }

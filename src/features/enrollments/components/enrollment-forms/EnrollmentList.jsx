@@ -9,10 +9,9 @@ import Card from "@/shared/components/ui/Card";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import SearchInput from "@/shared/components/form/SearchInput";
 import Spinner from "@/shared/components/ui/Spinner";
+import PaginatedTable from "@/shared/components/ui/PaginatedTable";
+import { alertConfirmAction } from "@/shared/components/feedback";
 
-/**
- * Lista de enrollments con componentes compartidos
- */
 export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActivate, onSetPending, isLoading = false, institution = null }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -25,7 +24,6 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
   // Filtrar enrollments
   const filteredEnrollments = useMemo(() => {
     return enrollments.filter((enrollment) => {
-      // Filtro de búsqueda
       if (searchTerm) {
         const term = searchTerm.toLowerCase();
         const studentId = enrollment.studentId?.toLowerCase() || "";
@@ -40,25 +38,12 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
                        enrollmentCode.includes(term) ||
                        institutionName.includes(term);
         
-        if (!matches) {
-          return false;
-        }
+        if (!matches) return false;
       }
 
-      // Filtro de estado
-      if (statusFilter && enrollment.enrollmentStatus !== statusFilter) {
-        return false;
-      }
-
-      // Filtro de año
-      if (yearFilter && enrollment.academicYear !== yearFilter) {
-        return false;
-      }
-
-      // Filtro de aula
-      if (classroomFilter && enrollment.classroomId !== classroomFilter) {
-        return false;
-      }
+      if (statusFilter && enrollment.enrollmentStatus !== statusFilter) return false;
+      if (yearFilter && enrollment.academicYear !== yearFilter) return false;
+      if (classroomFilter && enrollment.classroomId !== classroomFilter) return false;
 
       return true;
     });
@@ -75,14 +60,9 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
     const classrooms = enrollments
       .filter(e => e.classroomId && e.classroomName)
       .map(e => ({ id: e.classroomId, name: e.classroomName }));
-    
-    // Eliminar duplicados por ID
     const uniqueMap = new Map();
     classrooms.forEach(c => uniqueMap.set(c.id, c));
-    
-    return Array.from(uniqueMap.values()).sort((a, b) => 
-      a.name.localeCompare(b.name)
-    );
+    return Array.from(uniqueMap.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [enrollments]);
 
   const handleDelete = async (id) => {
@@ -124,6 +104,155 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
     }
   };
 
+  const showActivateConfirm = async (id) => {
+    const result = await alertConfirmAction({
+      title: "Activar matrícula",
+      message: "¿Estás seguro de activar esta matrícula?",
+      confirmText: "Activar",
+      cancelText: "Cancelar",
+      icon: "warning",
+      confirmColor: "amber",
+    });
+    if (result.isConfirmed) {
+      await handleActivate(id);
+    }
+  };
+
+  const showSetPendingConfirm = async (id) => {
+    const result = await alertConfirmAction({
+      title: "Cambiar a pendiente",
+      message: "¿Estás seguro de cambiar esta matrícula a pendiente?",
+      confirmText: "Cambiar",
+      cancelText: "Cancelar",
+      icon: "warning",
+      confirmColor: "amber",
+    });
+    if (result.isConfirmed) {
+      await handleSetPending(id);
+    }
+  };
+
+  const columns = [
+    {
+      key: "code",
+      label: "Código",
+      render: (row) => (
+        <span className="font-medium text-gray-900">{row.enrollmentCode || row.id}</span>
+      ),
+    },
+    {
+      key: "student",
+      label: "Estudiante",
+      render: (row) => (
+        <div>
+          <p className="font-medium text-gray-900">{row.studentFullName || row.studentId}</p>
+          {row.studentDocumentNumber && (
+            <p className="text-xs text-gray-500">DNI: {row.studentDocumentNumber}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "institution",
+      label: "Institución",
+      render: (row) => (
+        <div>
+          <p className="font-medium text-gray-900">{row.institutionName || row.institutionId}</p>
+          {row.institutionCode && (
+            <p className="text-xs text-gray-500">{row.institutionCode}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "classroom",
+      label: "Aula",
+      render: (row) => (
+        <div>
+          <p className="font-medium text-gray-900">{row.classroomName || row.classroomId}</p>
+          {row.classroomGrade && (
+            <p className="text-xs text-gray-500">Grado: {row.classroomGrade}</p>
+          )}
+        </div>
+      ),
+    },
+    { key: "shift", label: "Turno" },
+    {
+      key: "status",
+      label: "Estado",
+      render: (row) => (
+        <Badge variant={getStatusVariant(row.enrollmentStatus)} size="sm">
+          {ENROLLMENT_STATUS_LABELS[row.enrollmentStatus] || row.enrollmentStatus}
+        </Badge>
+      ),
+    },
+    {
+      key: "actions",
+      label: "Acciones",
+      width: "1%",
+      render: (row) => (
+        <div className="flex items-center justify-end gap-2">
+          <button onClick={() => onView(row.id)} className="p-1.5 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded-lg transition-colors" title="Ver detalles">
+            <Eye size={16} />
+          </button>
+          <button onClick={() => onEdit(row.id)} className="p-1.5 text-green-600 hover:text-green-900 hover:bg-green-50 rounded-lg transition-colors" title="Editar">
+            <Edit size={16} />
+          </button>
+          {row.enrollmentStatus === "PENDING" && (
+            <button
+              onClick={() => showActivateConfirm(row.id)}
+              disabled={activatingIds.has(row.id)}
+              className="p-1.5 text-orange-600 hover:text-orange-900 hover:bg-orange-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Activar matrícula"
+            >
+              {activatingIds.has(row.id) ? (
+                <div className="w-4 h-4 border-2 border-orange-600 border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <CheckCircle size={16} />
+              )}
+            </button>
+          )}
+          {row.enrollmentStatus === "INACTIVE" && (
+            <button
+              onClick={() => showSetPendingConfirm(row.id)}
+              disabled={pendingIds.has(row.id)}
+              className="p-1.5 text-yellow-600 hover:text-yellow-900 hover:bg-yellow-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Cambiar a pendiente"
+            >
+              {pendingIds.has(row.id) ? (
+                <div className="w-4 h-4 border-2 border-yellow-600 border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <Clock size={16} />
+              )}
+            </button>
+          )}
+          <ExportEnrollmentDetailButton
+            enrollment={row}
+            student={row.student}
+            institution={institution}
+            classroom={row.classroom}
+            academicPeriod={row.academicPeriod}
+            iconOnly={true}
+          />
+          {row.enrollmentStatus !== "INACTIVE" && (
+            <button
+              onClick={() => handleDelete(row.id)}
+              disabled={deletingIds.has(row.id)}
+              className="p-1.5 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Eliminar"
+            >
+              {deletingIds.has(row.id) ? (
+                <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <Trash2 size={16} />
+              )}
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -146,10 +275,9 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
 
   return (
     <div className="space-y-4">
-      {/* Filtros con componentes compartidos */}
+      {/* Filtros */}
       <Card>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Búsqueda con SearchInput compartido */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Buscar</label>
             <SearchInput
@@ -158,92 +286,67 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
               placeholder="Nombre, DNI, código..."
             />
           </div>
-
-          {/* Filtro de estado */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Estado</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white transition-colors"
             >
               <option value="">Todos los estados</option>
               {Object.entries(ENROLLMENT_STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
+                <option key={value} value={value}>{label}</option>
               ))}
             </select>
           </div>
-
-          {/* Filtro de año */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Año Académico</label>
             <select
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white transition-colors"
             >
               <option value="">Todos los años</option>
               {uniqueYears.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
+                <option key={year} value={year}>{year}</option>
               ))}
             </select>
           </div>
-
-          {/* Filtro de aula */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Aula</label>
             <select
               value={classroomFilter}
               onChange={(e) => setClassroomFilter(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 hover:bg-white transition-colors"
             >
               <option value="">Todas las aulas</option>
               {uniqueClassrooms.map((classroom) => (
-                <option key={classroom.id} value={classroom.id}>
-                  {classroom.name}
-                </option>
+                <option key={classroom.id} value={classroom.id}>{classroom.name}</option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Contador de resultados, botón exportar y botón limpiar */}
         <div className="mt-3 flex items-center justify-between">
           <div className="text-sm text-gray-600">
             Mostrando {filteredEnrollments.length} de {enrollments.length} matrículas
           </div>
-          
           <div className="flex items-center gap-2">
-            {/* Botón de exportar solo los datos filtrados */}
             {filteredEnrollments.length > 0 && institution && (
               <ExportEnrollmentsButton
                 enrollments={filteredEnrollments}
                 institution={institution}
-                filters={{
-                  searchTerm,
-                  statusFilter,
-                  yearFilter,
-                  classroomFilter
-                }}
+                filters={{ searchTerm, statusFilter, yearFilter, classroomFilter }}
                 className="text-sm"
               />
             )}
-            
             {(searchTerm || statusFilter || yearFilter || classroomFilter) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearchTerm("");
-                  setStatusFilter("");
-                  setYearFilter("");
-                  setClassroomFilter("");
-                }}
-              >
+              <Button variant="ghost" size="sm" onClick={() => {
+                setSearchTerm("");
+                setStatusFilter("");
+                setYearFilter("");
+                setClassroomFilter("");
+              }}>
                 Limpiar filtros
               </Button>
             )}
@@ -251,160 +354,14 @@ export function EnrollmentList({ enrollments, onEdit, onDelete, onView, onActiva
         </div>
       </Card>
 
-      {/* Tabla de enrollments */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Código
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Estudiante
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Institución
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Aula
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Turno
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Estado
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Acciones
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredEnrollments.map((enrollment) => (
-                <tr key={enrollment.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {enrollment.enrollmentCode || enrollment.id}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    <div>
-                      <p className="font-medium">{enrollment.studentFullName || enrollment.studentId}</p>
-                      {enrollment.studentDocumentNumber && (
-                        <p className="text-xs text-gray-500">DNI: {enrollment.studentDocumentNumber}</p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    <div>
-                      <p className="font-medium">{enrollment.institutionName || enrollment.institutionId}</p>
-                      {enrollment.institutionCode && (
-                        <p className="text-xs text-gray-500">{enrollment.institutionCode}</p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    <div>
-                      <p className="font-medium">{enrollment.classroomName || enrollment.classroomId}</p>
-                      {enrollment.classroomGrade && (
-                        <p className="text-xs text-gray-500">Grado: {enrollment.classroomGrade}</p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {enrollment.shift}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <Badge variant={getStatusVariant(enrollment.enrollmentStatus)} size="sm">
-                      {ENROLLMENT_STATUS_LABELS[enrollment.enrollmentStatus] || enrollment.enrollmentStatus}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => onView(enrollment.id)}
-                        className="text-blue-600 hover:text-blue-900"
-                        title="Ver detalles"
-                      >
-                        <Eye size={16} />
-                      </button>
-                      <button
-                        onClick={() => onEdit(enrollment.id)}
-                        className="text-green-600 hover:text-green-900"
-                        title="Editar"
-                      >
-                        <Edit size={16} />
-                      </button>
-                      {/* Botón de activar solo para matrículas PENDING */}
-                      {enrollment.enrollmentStatus === "PENDING" && (
-                        <button
-                          onClick={() => handleActivate(enrollment.id)}
-                          disabled={activatingIds.has(enrollment.id)}
-                          className="text-orange-600 hover:text-orange-900 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-                          title="Activar matrícula"
-                        >
-                          {activatingIds.has(enrollment.id) ? (
-                            <div className="w-4 h-4 border-2 border-orange-600 border-t-transparent rounded-full animate-spin"></div>
-                          ) : (
-                            <CheckCircle size={16} />
-                          )}
-                        </button>
-                      )}
-                      {/* Botón de cambiar a pendiente solo para matrículas INACTIVE */}
-                      {enrollment.enrollmentStatus === "INACTIVE" && (
-                        <button
-                          onClick={() => handleSetPending(enrollment.id)}
-                          disabled={pendingIds.has(enrollment.id)}
-                          className="text-yellow-600 hover:text-yellow-900 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-                          title="Cambiar a pendiente"
-                        >
-                          {pendingIds.has(enrollment.id) ? (
-                            <div className="w-4 h-4 border-2 border-yellow-600 border-t-transparent rounded-full animate-spin"></div>
-                          ) : (
-                            <Clock size={16} />
-                          )}
-                        </button>
-                      )}
-                      <ExportEnrollmentDetailButton
-                        enrollment={enrollment}
-                        student={enrollment.student}
-                        institution={institution}
-                        classroom={enrollment.classroom}
-                        academicPeriod={enrollment.academicPeriod}
-                        iconOnly={true}
-                      />
-                      {/* Botón de eliminar solo para matrículas que NO sean INACTIVE */}
-                      {enrollment.enrollmentStatus !== "INACTIVE" && (
-                        <button
-                          onClick={() => handleDelete(enrollment.id)}
-                          disabled={deletingIds.has(enrollment.id)}
-                          className="text-red-600 hover:text-red-900 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-                          title="Eliminar"
-                        >
-                          {deletingIds.has(enrollment.id) ? (
-                            <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-                          ) : (
-                            <Trash2 size={16} />
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mensaje cuando no hay resultados filtrados */}
-        {filteredEnrollments.length === 0 && (
-          <div className="text-center py-8">
-            <EmptyState
-              title="No se encontraron matrículas"
-              description="Intenta con otros filtros"
-            />
-          </div>
-        )}
-      </div>
+      <PaginatedTable
+        columns={columns}
+        data={filteredEnrollments}
+        showStatusFilter={false}
+        pageSize={10}
+        pageSizeOptions={[10, 20, 50]}
+        emptyMessage="No se encontraron matrículas"
+      />
     </div>
   );
 }
