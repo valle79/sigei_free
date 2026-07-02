@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'url'
 
 export default defineConfig({
-  base: '/SIGEI/',
+  base: '/',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

@@ -84,19 +84,23 @@ const familiaMenu = [
      { label: "Asistencia", path: ROUTES.FAMILIA.ASISTENCIA, icon: ClipboardList },
 ];
 
-const SIDEBAR_CONFIG = {
-     ADMINISTRADOR: adminMenu,
-     DIRECTOR: direccionMenu,
-     SUBDIRECTOR: direccionMenu,
-     SECRETARIA: secretariaMenu,
-     DOCENTE: docenteMenu,
-     AUXILIAR: auxiliarMenu,
-     PSICOLOGO: psicologoMenu,
-     APODERADO: familiaMenu,
-     PADRE: familiaMenu,
-     MADRE: familiaMenu,
-};
+function prefixMenu(menu, prefix) {
+     return menu.map((item) => ({
+          ...item,
+          label: `${prefix} / ${item.label}`,
+     }));
+}
 
-export function getSidebarMenu(role) {
-     return SIDEBAR_CONFIG[role] || [];
+const ALL_MENU = [
+      ...prefixMenu(adminMenu, "Admin"),
+      ...prefixMenu(direccionMenu, "Dirección"),
+      ...prefixMenu(secretariaMenu, "Secretaría"),
+      ...prefixMenu(docenteMenu, "Docente"),
+      ...prefixMenu(auxiliarMenu, "Auxiliar"),
+      ...prefixMenu(psicologoMenu, "Psicólogo"),
+      ...prefixMenu(familiaMenu, "Familia"),
+];
+
+export function getSidebarMenu() {
+     return ALL_MENU;
 }

@@ -1,18 +1,15 @@
 import axios from "axios";
-import { setupInterceptors } from "./interceptors";
-
-const API_BASE_URL = window.APP_CONFIG?.API_URL || import.meta.env.VITE_API_URL
-
-console.log("[ApiClient] BASE_URL:", API_BASE_URL);
+import { mockAdapter } from "./mockAdapter";
 
 const apiClient = axios.create({
-     baseURL: API_BASE_URL,
+     baseURL: "/",
      headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Accept": "application/json; charset=utf-8",
      },
      responseEncoding: "utf8",
-     timeout: 15000,
+     timeout: 30000,
+     adapter: mockAdapter,
 });
 
 // Log para todas las requests
@@ -51,6 +48,6 @@ apiClient.interceptors.response.use((response) => {
      return Promise.reject(error);
 });
 
-setupInterceptors(apiClient);
+// setupInterceptors(apiClient);
 
 export default apiClient;

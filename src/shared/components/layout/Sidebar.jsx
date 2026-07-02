@@ -28,7 +28,7 @@ function darkenRgb({ r, g, b }, factor) {
 
 export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, themeColor, logoSrc, institutionName }) {
      const { role } = useAuth();
-     const menuItems = getSidebarMenu(role);
+     const menuItems = getSidebarMenu();
      const expanded = mobileOpen || !collapsed;
      const roleLabel = getRoleLabel(role);
 
